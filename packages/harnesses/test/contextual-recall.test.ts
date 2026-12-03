@@ -1,7 +1,11 @@
 import { describe, it, expect } from "@effect/vitest";
 import { Deferred, Effect, Exit, Fiber, Option } from "effect";
 import { ConfigRepo, EngramStore, type Engram, type Scope } from "@engram/core";
-import { contextualRecallOp, type ContextualRecallOptions } from "../src/shared/index.js";
+import {
+  contextualRecallOp,
+  contextualRecallPreviewOp,
+  type ContextualRecallOptions,
+} from "../src/shared/index.js";
 
 const memory = (id: string, title: string, over: Partial<Engram> = {}): Engram => ({
   id,
@@ -26,9 +30,9 @@ function harness(
   root: string | null = "/repo",
 ) {
   const reads: Scope[] = [];
-  const run = (opts: ContextualRecallOptions = options) =>
+  const run = (opts: ContextualRecallOptions = options, preview = false) =>
     Effect.runPromise(
-      contextualRecallOp(opts).pipe(
+      (preview ? contextualRecallPreviewOp(opts) : contextualRecallOp(opts)).pipe(
         Effect.provideService(ConfigRepo, { loadGlobal: () => config } as never),
         Effect.provideService(EngramStore, {
           projectRoot: () => Effect.succeed(Option.fromNullishOr(root)),
@@ -66,6 +70,27 @@ describe("shared contextual recall", () => {
     });
     expect(reads).toEqual(["project", "personal", "project", "personal", "project", "personal"]);
     expect(JSON.stringify(entries)).toBe(before);
+  });
+
+  it("previews the same framed block and accounts for both output limits", async () => {
+    const make = (large: boolean) =>
+      Array.from({ length: 8 }, (_, i) =>
+        memory(String(i + 1).padStart(4, "0"), `Decision ${i}` + (large ? "<".repeat(240) : ""), {
+          triggers: [options.prompt],
+          body: large ? "<".repeat(240) : `Short advice ${i}`,
+        }),
+      );
+    for (const large of [false, true]) {
+      const { run } = harness(make(large));
+      const preview = await run(options, true);
+      expect(preview.text).toBe((await run()).text);
+      expect(preview.details).toMatchObject(
+        large
+          ? { confidentCount: 8, limitedCount: 0, outputLimitedCount: 7 }
+          : { confidentCount: 8, limitedCount: 3, outputLimitedCount: 0 },
+      );
+      expect(preview.text.length).toBeLessThanOrEqual(4096);
+    }
   });
 
   it("abstains on weak, pinned-only, empty, and type-only evidence", async () => {

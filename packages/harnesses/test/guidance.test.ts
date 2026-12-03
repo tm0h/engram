@@ -226,6 +226,8 @@ describe("guidance / skills stay aligned", () => {
       const search = reference(dir, "search");
       expect(search).toMatch(/quoted phrase/i);
       expect(search).toMatch(/bounded prefix/i);
+      expect(search).toContain("engram recall <prompt> --explain");
+      expect(search).toContain("does not prove that the harness injected");
       for (const token of ["tag:", "title:", "type:", "body:", "AND", "OR", "--all"]) {
         expect(search, dir).toContain(token);
       }

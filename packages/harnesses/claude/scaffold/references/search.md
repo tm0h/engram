@@ -54,6 +54,12 @@ At most 20 patterns, 256 characters each. `engram edit <id> --triggers ""` or
 round-trip through Markdown. These flags belong to the CLI; use the CLI to manage
 them from harnesses.
 
+### Preview automatic recall
+
+If the CLI is available, use `engram recall <prompt> --explain` to preview
+shared recall, with `--path <repo-relative-path>` for path-specific memories.
+This does not prove that the harness injected the preview.
+
 ### Ranking
 
 BM25 field weights are tag 5, alias 4, title 3, type 2, body 1, with

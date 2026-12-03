@@ -19,6 +19,7 @@ import * as Init from "./commands/init.js";
 import * as Add from "./commands/add.js";
 import * as List from "./commands/list.js";
 import * as Search from "./commands/search.js";
+import { recallCommand, type RecallOptions } from "./commands/recall.js";
 import * as Show from "./commands/show.js";
 import * as Links from "./commands/links.js";
 import * as Edit from "./commands/edit.js";
@@ -422,6 +423,13 @@ program
       }),
     ),
   );
+
+program
+  .command("recall <prompt>")
+  .description("Preview shared automatic memory recall for a prompt.")
+  .option("--path <path>", "Repository-relative path for applicability filtering.")
+  .option("--explain", "Report why memories were selected or skipped on stderr.")
+  .action((prompt: string, opts: RecallOptions) => run(recallCommand(prompt, opts)));
 
 program
   .command("context")

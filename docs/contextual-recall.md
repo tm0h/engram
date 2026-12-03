@@ -37,6 +37,30 @@ selection. There is no implicit repeat-call suppression or process-global
 session cache: identical inputs and stores select identical entries; a changed
 prompt is ranked afresh. Adapters own session delivery state.
 
+## Preview from the CLI
+
+```sh
+engram recall "How do we package the Pi extension?" \
+  --path packages/cli/package.json --explain
+```
+
+`engram recall` runs the shared query-aware recall operation for the current
+workspace. It prints the selected, bounded excerpts and their IDs to stdout,
+or a no-selection message. It respects the automatic recall toggle and scope.
+An optional repository-relative `--path` supplies task evidence; without it,
+memories with `appliesTo` patterns are ineligible.
+
+`--explain` prints counts to stderr: entries filtered by path before ranking,
+ranked matches that were too weak, and confident matches skipped by the result
+or output limit. It does not expose unselected memory bodies or echo the
+prompt. A preview with no selection still exits successfully; invalid input
+exits nonzero.
+
+This previews the shared query-aware block, not what Pi or OpenCode actually
+injected. It does not reproduce host-specific prompt expansion, pinned
+fallbacks, previously delivered memories, or model budgets. It does not call
+a model, modify memory, or record a usage event.
+
 ## Retrieval and confidence
 
 Read each configured scope once, filter path-specific entries against the union

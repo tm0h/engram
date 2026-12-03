@@ -75,7 +75,7 @@ const empty = (reason: string, details: Record<string, unknown> = {}): OpResult 
   details: { ...details, reason, selected: [] },
 });
 
-const retrieve = (opts: ContextualRecallOptions, automatic: boolean) =>
+const retrieve = (opts: ContextualRecallOptions, automatic: boolean, preview: boolean) =>
   Effect.gen(function* () {
     if (!validInput(opts)) return empty("invalid-input");
     const query = contextualQuery(opts.prompt);
@@ -193,6 +193,12 @@ const retrieve = (opts: ContextualRecallOptions, automatic: boolean) =>
       duplicateCount,
       limitedCount,
       intent: opts.intent,
+      ...(preview
+        ? {
+            pathExcludedCount: entries.length - eligible.length,
+            outputLimitedCount: confidentCount - duplicateCount - limitedCount - selected.length,
+          }
+        : {}),
     };
     const result = selected.length
       ? {
@@ -253,14 +259,15 @@ const retrieve = (opts: ContextualRecallOptions, automatic: boolean) =>
 /** Automatic recall fails open on ordinary failures and internal timeout, while
  * caller interruption propagates. The deadline surrounds config AND store reads.
  * A final monotonic-clock check also discards synchronous ranking overruns. */
-export const contextualRecallOp = (
+const runContextualRecall = (
   opts: ContextualRecallOptions,
-  automatic = false,
+  automatic: boolean,
+  preview: boolean,
 ): Effect.Effect<AutomaticContextResult, never, EngramStore | ConfigRepo> =>
   Effect.gen(function* () {
     const started = performance.now();
     const exit = yield* Effect.exit(
-      retrieve(opts, automatic).pipe(
+      retrieve(opts, automatic, preview).pipe(
         Effect.timeoutOption(Duration.millis(CONTEXTUAL_RECALL_LIMITS.timeoutMs)),
       ),
     );
@@ -271,6 +278,13 @@ export const contextualRecallOp = (
       : Option.isNone(exit.value) || elapsedMs >= CONTEXTUAL_RECALL_LIMITS.timeoutMs
         ? empty("timeout")
         : exit.value.value;
-    if (!automatic) yield* recordRecallUsage(Math.round(elapsedMs), result);
+    if (!automatic && !preview) yield* recordRecallUsage(Math.round(elapsedMs), result);
     return { ...result, details: { schemaVersion: 1, ...result.details, elapsedMs } };
   });
+
+export const contextualRecallOp = (opts: ContextualRecallOptions, automatic = false) =>
+  runContextualRecall(opts, automatic, false);
+
+/** Diagnostic preview of the shared recall block, without recording a usage event. */
+export const contextualRecallPreviewOp = (opts: ContextualRecallOptions) =>
+  runContextualRecall(opts, false, true);

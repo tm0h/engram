@@ -77,6 +77,38 @@ printf '%s\n' "$where_output"
 [[ "$where_output" == *"/home/node/.engram"* ]] || fail "personal scope escaped the container home"
 engram init --tracked | grep -F "Already initialized"
 
+(
+  step "Shared recall preview explains path filtering without writing"
+  export HOME="$run_root/recall-home" ENGRAM_STATS=on
+  mkdir -p "$HOME" "$run_root/recall-project"
+  cd "$run_root/recall-project"
+  git init --quiet
+  engram init --tracked
+  recall_id=$(engram add --title "Quartz packaging" --applies-to "packages/cli/**" \
+    "The quartz packaging uses the violet manifest." | entry_id)
+  [[ -n "$recall_id" ]] || fail "recall scenario did not create an entry"
+
+  cp -R .engram "$run_root/recall-project-before"
+  cp -R "$HOME" "$run_root/recall-home-before"
+  if ! recall=$(engram recall "quartz packaging" --path packages/cli/package.json --explain \
+    2>"$run_root/recall-match.err"); then
+    fail "matching recall preview did not exit successfully"
+  fi
+  grep -F '"id":"'"$recall_id"'"' <<<"$recall"
+  grep -F "violet manifest" <<<"$recall"
+  grep -F "1 selected; 0 filtered by path" "$run_root/recall-match.err"
+
+  if ! recall=$(engram recall "quartz packaging" --path apps/site/index.ts --explain \
+    2>"$run_root/recall-skip.err"); then
+    fail "path-excluded recall preview did not exit successfully"
+  fi
+  grep -F "No memories selected" <<<"$recall"
+  grep -F "0 selected; 1 filtered by path" "$run_root/recall-skip.err"
+  [[ "$recall" != *"violet manifest"* ]] || fail "recall preview leaked an excluded excerpt"
+  diff -r "$run_root/recall-project-before" .engram
+  diff -r "$run_root/recall-home-before" "$HOME"
+)
+
 # The queue has no public intake command. Seed it with the offline fixture
 # and exercise retrieval and review through the installed package.
 fixture_dir="packages/core/node_modules/.cache/engram-pending-e2e"

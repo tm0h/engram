@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `engram recall <prompt>` previews the shared automatic recall selection.
+  Use `--path` to check path applicability and `--explain` to see why
+  entries were selected or skipped without changing the memory store.
+
 ## [0.7.0] - 2026-11-26
 
 ### Added
