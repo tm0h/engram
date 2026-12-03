@@ -346,7 +346,7 @@ fi
 engram list --all | grep -F "Legacy release endpoint"
 engram context | grep -F "Use the release database"
 engram context --query release | grep -F "Release checks use an isolated database."
-engram context --help | grep -F "engram context --tokens 4000"
+engram context --help | grep -F "foretext context --tokens 4000"
 engram context --tokens 512 --query release > "$run_root/context.txt"
 grep -F "Release checks use an isolated database." "$run_root/context.txt"
 [[ $(wc -c < "$run_root/context.txt") -le 512 ]] || fail "context exceeded its byte budget"
