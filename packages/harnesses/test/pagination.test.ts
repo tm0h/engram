@@ -74,9 +74,9 @@ describe("pageFooter", () => {
       to: 50,
       total: 87,
       nextOffset: 50,
-      nextCall: "engram_context({offset: 50})",
+      nextCall: "foretext_context({offset: 50})",
     });
-    expect(footer).toBe("(showing 26-50 of 87 - call engram_context({offset: 50}) for more)");
+    expect(footer).toBe("(showing 26-50 of 87 - call foretext_context({offset: 50}) for more)");
   });
 
   it("omits the call when on the last page", () => {

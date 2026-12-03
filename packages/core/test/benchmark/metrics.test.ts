@@ -9,9 +9,9 @@ import {
   reciprocalRank,
   round6,
 } from "../../src/benchmark/metrics.js";
-import type { Engram } from "../../src/domain.js";
+import type { Note } from "../../src/domain.js";
 import type { QueryCase, QueryOutcome } from "../../src/benchmark/types.js";
-import { engram, queryCase } from "./helpers.js";
+import { note, queryCase } from "./helpers.js";
 
 const outcome = (over: Partial<QueryOutcome> & { queryId: string }): QueryOutcome => ({
   rankedIds: [],
@@ -21,8 +21,8 @@ const outcome = (over: Partial<QueryOutcome> & { queryId: string }): QueryOutcom
   ...over,
 });
 
-const byId = (engrams: ReadonlyArray<Engram>): Map<string, Engram> =>
-  new Map(engrams.map((e) => [e.id, e] as const));
+const byId = (notes: ReadonlyArray<Note>): Map<string, Note> =>
+  new Map(notes.map((e) => [e.id, e] as const));
 
 describe("recallAtK", () => {
   it("counts relevant ids within the top k", () => {
@@ -147,9 +147,9 @@ describe("computeMetrics", () => {
    * e1: explicitly superseded -> inactive at any instant.
    * e2: expired 2026-01-01 -> inactive at NOW_JUN, active at NOW_JAN.
    * e3: no lifecycle metadata -> always active. */
-  const e1 = engram({ id: "e1", status: "superseded" });
-  const e2 = engram({ id: "e2", expires: "2026-01-01T00:00:00.000Z" });
-  const e3 = engram({ id: "e3" });
+  const e1 = note({ id: "e1", status: "superseded" });
+  const e2 = note({ id: "e2", expires: "2026-01-01T00:00:00.000Z" });
+  const e3 = note({ id: "e3" });
   const corpus = [e1, e2, e3];
   const NOW_JUN = Date.parse("2026-06-01T00:00:00.000Z");
   const NOW_JAN = Date.parse("2026-01-01T00:00:00.000Z");

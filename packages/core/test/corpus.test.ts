@@ -23,7 +23,7 @@ import {
   validateCorpusManifest,
 } from "../src/corpus.js";
 import type { CorpusCase } from "../src/corpus.js";
-import type { Engram } from "../src/domain.js";
+import type { Note } from "../src/domain.js";
 
 const CORPUS_DIR = fileURLToPath(new URL("../../../corpus/", import.meta.url));
 
@@ -195,8 +195,8 @@ describe("validateCorpusManifest", () => {
 
 const corpus = loadCorpus(CORPUS_DIR);
 const corpusAgain = loadCorpus(CORPUS_DIR);
-const engramIds = new Set(corpus.engrams.map((e) => e.engram.id));
-const engrams = corpus.engrams.map((e) => e.engram);
+const noteIds = new Set(corpus.notes.map((e) => e.note.id));
+const notes = corpus.notes.map((e) => e.note);
 
 const perCategory = (): Map<string, number> => {
   const counts = new Map<string, number>(CORPUS_CATEGORIES.map((c) => [c, 0]));
@@ -213,9 +213,9 @@ describe("corpus fixtures: manifest", () => {
   });
 
   it("loader rejects a manifest whose schemaVersion differs from the supported one", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "engram-corpus-test-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "foretext-corpus-test-"));
     try {
-      mkdirSync(path.join(dir, "engrams"), { recursive: true });
+      mkdirSync(path.join(dir, "notes"), { recursive: true });
       mkdirSync(path.join(dir, "cases"), { recursive: true });
       writeFileSync(
         path.join(dir, "manifest.json"),
@@ -234,39 +234,37 @@ describe("corpus fixtures: manifest", () => {
   });
 });
 
-describe("corpus fixtures: engram files", () => {
-  it("loads at least 20 fixture engrams with zero issues", () => {
-    expect(corpus.engrams.length).toBeGreaterThanOrEqual(20);
+describe("corpus fixtures: note files", () => {
+  it("loads at least 20 fixture notes with zero issues", () => {
+    expect(corpus.notes.length).toBeGreaterThanOrEqual(20);
     expect(corpus.issues).toEqual([]);
   });
 
   it("fixture ids are unique and valid", () => {
-    expect(engramIds.size).toBe(corpus.engrams.length);
+    expect(noteIds.size).toBe(corpus.notes.length);
   });
 
   it("every fixture passes the same validation the store scan uses", () => {
     // loadCorpus runs validateEntry plus the filename/duplicate/supersedes
     // cross-checks; a non-empty issue list fails above. Assert the
     // cross-check inputs directly so the guarantee is visible here too.
-    for (const e of engrams) {
+    for (const e of notes) {
       expect(e.id).toMatch(/^([0-9]{4}|[0-9a-hjkmnp-tv-z]{26})$/);
       expect(e.path).toMatch(new RegExp(`${e.id}-[^/]+\\.md$`));
     }
   });
 
   it("no fixture supersedes a missing id", () => {
-    for (const e of engrams) {
+    for (const e of notes) {
       if (e.supersedes !== undefined) {
-        expect(engramIds.has(e.supersedes), `${e.id} supersedes missing ${e.supersedes}`).toBe(
-          true,
-        );
+        expect(noteIds.has(e.supersedes), `${e.id} supersedes missing ${e.supersedes}`).toBe(true);
       }
     }
   });
 
   it("fixtures exist in both scopes", () => {
-    expect(engrams.some((e) => e.scope === "personal")).toBe(true);
-    expect(engrams.some((e) => e.scope === "project")).toBe(true);
+    expect(notes.some((e) => e.scope === "personal")).toBe(true);
+    expect(notes.some((e) => e.scope === "project")).toBe(true);
   });
 });
 
@@ -299,16 +297,16 @@ describe("corpus fixtures: case files", () => {
     expect(byQuery.size).toBeLessThan(corpus.cases.length); // the pair exists
   });
 
-  it("every referenced id resolves to a fixture engram", () => {
+  it("every referenced id resolves to a fixture note", () => {
     for (const c of corpus.cases) {
       for (const id of [...c.requiredIds, ...c.supportingIds, ...c.forbiddenIds]) {
-        expect(engramIds.has(id), `${c.id} references missing engram ${id}`).toBe(true);
+        expect(noteIds.has(id), `${c.id} references missing note ${id}`).toBe(true);
       }
     }
   });
 
   it("every referenced id matches the case scope", () => {
-    const scopeById = new Map(engrams.map((e) => [e.id, e.scope]));
+    const scopeById = new Map(notes.map((e) => [e.id, e.scope]));
     for (const c of corpus.cases) {
       for (const id of [...c.requiredIds, ...c.supportingIds, ...c.forbiddenIds]) {
         expect(scopeById.get(id), `${c.id} references ${id} across scopes`).toBe(c.scope);
@@ -354,9 +352,9 @@ describe("corpus fixtures: case files", () => {
 
 describe("corpus fixtures: loader cross-checks", () => {
   it("loader rejects duplicate case ids across files", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "engram-corpus-dup-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "foretext-corpus-dup-"));
     try {
-      mkdirSync(path.join(dir, "engrams"));
+      mkdirSync(path.join(dir, "notes"));
       mkdirSync(path.join(dir, "cases"));
       writeFileSync(
         path.join(dir, "manifest.json"),
@@ -393,7 +391,7 @@ describe("corpus fixtures: loader cross-checks", () => {
 });
 
 describe("evaluateCase mechanics (small fixtures, no corpus)", () => {
-  const mem = (over: Partial<Engram> & { id: string }): Engram => ({
+  const mem = (over: Partial<Note> & { id: string }): Note => ({
     title: over.id,
     type: "note",
     tags: [],
@@ -445,8 +443,7 @@ describe("evaluateCase mechanics (small fixtures, no corpus)", () => {
     notes: "unit probe",
     ...over,
   });
-  const ids = (results: ReturnType<typeof evaluateCase>): string[] =>
-    results.map((r) => r.engram.id);
+  const ids = (results: ReturnType<typeof evaluateCase>): string[] => results.map((r) => r.note.id);
 
   it("filters candidates to the case scope", () => {
     expect(
@@ -491,7 +488,7 @@ describe("corpus fixtures: counts", () => {
   it("reports seed and per-category counts", () => {
     const counts = perCategory();
     console.log(
-      `[corpus] corpus scale: ${corpus.cases.length} cases, ${corpus.engrams.length} engram fixtures, ` +
+      `[corpus] corpus scale: ${corpus.cases.length} cases, ${corpus.notes.length} note fixtures, ` +
         `corpusVersion ${corpus.manifest?.corpusVersion}`,
     );
     for (const category of CORPUS_CATEGORIES) {
@@ -504,17 +501,17 @@ describe("corpus fixtures: counts", () => {
 describe("corpus fixtures: snapshot identity", () => {
   /** The recorded snapshot hash per the README "Snapshot identity"
    * recipe: sha256 over manifest.json, every cases/*.json, every
-   * engrams/*.md in code-unit lexicographic path order, fed as
+   * notes/*.md in code-unit lexicographic path order, fed as
    * <relpath>\n<byte length>\n<bytes>. Any byte change to the corpus
    * requires updating this constant in the same reviewed change. */
   const RECORDED_SNAPSHOT_SHA256 =
-    "42ae522bac8d5396c103674c13baa8d4ffa1342d22c1ce5bea277329b5e48387";
+    "e3215a4c6d34ab8c2828c5026d20f7ee4c64766658c5e2a1412135ff9b1df461";
 
   const snapshotHash = (dir: string): string => {
     const entries: Array<{ rel: string; bytes: Buffer }> = [
       { rel: "manifest.json", bytes: readFileSync(path.join(dir, "manifest.json")) },
     ];
-    for (const sub of ["cases", "engrams"]) {
+    for (const sub of ["cases", "notes"]) {
       for (const name of readdirSync(path.join(dir, sub)).sort()) {
         entries.push({
           rel: `${sub}/${name}`,
@@ -555,7 +552,7 @@ describe("unicode case data integrity", () => {
 
   const COMBINING = /[\u0300-\u036f]/;
   const byId = new Map(corpus.cases.map((c) => [c.id, c]));
-  const fixtureById = new Map(corpus.engrams.map((r) => [r.engram.id, r.engram]));
+  const fixtureById = new Map(corpus.notes.map((r) => [r.note.id, r.note]));
 
   it("queries match their declared unicode form and phrase", () => {
     for (const row of UNICODE_CASES) {
@@ -595,9 +592,7 @@ describe("unicode case data integrity", () => {
     for (const id of nfdFixtures) {
       const e = fixtureById.get(id);
       expect(e, `${id} present`).toBeDefined();
-      expect(COMBINING.test((e as Engram).body), `${id}: NFD fixture has combining marks`).toBe(
-        true,
-      );
+      expect(COMBINING.test((e as Note).body), `${id}: NFD fixture has combining marks`).toBe(true);
     }
     expect(fixtureById.get("01jwq5mkw0000000000000003m")?.body.normalize("NFC")).toContain(
       "Résumé",
@@ -607,7 +602,7 @@ describe("unicode case data integrity", () => {
     for (const id of nfcFixtures) {
       const e = fixtureById.get(id);
       expect(e, `${id} present`).toBeDefined();
-      expect(COMBINING.test((e as Engram).body), `${id}: NFC fixture has no combining marks`).toBe(
+      expect(COMBINING.test((e as Note).body), `${id}: NFC fixture has no combining marks`).toBe(
         false,
       );
     }
@@ -639,23 +634,23 @@ describe("corpus fixtures: binding quotas (turn 2)", () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* ENG-41: entry schemaVersion on loaded corpus engrams                */
+/* ENG-41: entry schemaVersion on loaded corpus notes                */
 /* ------------------------------------------------------------------ */
 
 describe("loadCorpus / entry schemaVersion (ENG-41)", () => {
-  it("every shipped fixture engram exposes the effective version 1", () => {
+  it("every shipped fixture note exposes the effective version 1", () => {
     // No shipped fixture carries a schemaVersion key; loadCorpus must
     // normalize them through the same contract as store reads.
     expect(corpus.issues).toEqual([]);
-    for (const e of corpus.engrams) {
-      expect(e.engram.schemaVersion, `${e.file}: effective version`).toBe(1);
+    for (const e of corpus.notes) {
+      expect(e.note.schemaVersion, `${e.file}: effective version`).toBe(1);
     }
   });
 
   it("unversioned temp fixtures normalize to 1 and an unsupported integer is preserved", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "engram-corpus-schemaver-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "foretext-corpus-schemaver-"));
     try {
-      mkdirSync(path.join(dir, "engrams"), { recursive: true });
+      mkdirSync(path.join(dir, "notes"), { recursive: true });
       mkdirSync(path.join(dir, "cases"), { recursive: true });
       writeFileSync(
         path.join(dir, "manifest.json"),
@@ -683,11 +678,11 @@ describe("loadCorpus / entry schemaVersion (ENG-41)", () => {
         ].join("\n");
       };
       writeFileSync(
-        path.join(dir, "engrams", "01jwpz07000000000000000001-unversioned-note.md"),
+        path.join(dir, "notes", "01jwpz07000000000000000001-unversioned-note.md"),
         entry("01jwpz07000000000000000001", "Unversioned note"),
       );
       writeFileSync(
-        path.join(dir, "engrams", "01jwpz07000000000000000002-future-format-note.md"),
+        path.join(dir, "notes", "01jwpz07000000000000000002-future-format-note.md"),
         entry("01jwpz07000000000000000002", "Future format note", "2"),
       );
 
@@ -700,8 +695,8 @@ describe("loadCorpus / entry schemaVersion (ENG-41)", () => {
           message: "schema_version_unsupported: unsupported entry schema version 2 (supported: 1)",
         },
       ]);
-      expect(loaded.engrams).toHaveLength(2);
-      const byId = new Map(loaded.engrams.map((r) => [r.engram.id, r.engram.schemaVersion]));
+      expect(loaded.notes).toHaveLength(2);
+      const byId = new Map(loaded.notes.map((r) => [r.note.id, r.note.schemaVersion]));
       expect(byId.get("01jwpz07000000000000000001")).toBe(1);
       expect(byId.get("01jwpz07000000000000000002")).toBe(2);
     } finally {

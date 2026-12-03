@@ -1,7 +1,7 @@
 # Shared contextual recall
 
 `contextualRecallOp` is a stateless, harness-neutral operation exported by
-`@engram/harnesses/shared`. Adapters inject its `text` only when nonempty.
+`@foretext/harnesses/shared`. Adapters inject its `text` only when nonempty.
 Pi delivers recall through its full-prompt lifecycle hook. See the
 [Pi extension guide](../packages/harnesses/src/pi/README.md#automatic-contextual-recall).
 OpenCode delivers recall through its system transform. See the
@@ -9,7 +9,7 @@ OpenCode delivers recall through its system transform. See the
 for request resolution, fallback behavior, and cache invalidation.
 
 ```ts
-import { contextualRecallOp, runOpAtDirectory } from "@engram/harnesses/shared";
+import { contextualRecallOp, runOpAtDirectory } from "@foretext/harnesses/shared";
 
 const result = await runOpAtDirectory(
   sessionDirectory,
@@ -71,7 +71,7 @@ remain excluded; old active durable facts do not expire merely because of age.
 Path applicability grants eligibility, never confidence. No related entries
 are expanded automatically.
 
-The core `searchEngrams` option `literal: true` removes query syntax from prompt
+The core `searchNotes` option `literal: true` removes query syntax from prompt
 interpretation: quotes, colons and stars become separators, uppercase boolean
 operators become ordinary words. CamelCase and call-form token expansion remain
 shared with manual search. Whole-query authored triggers still compare against

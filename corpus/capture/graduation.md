@@ -1,21 +1,21 @@
 # Project automatic recording
 
-Pi capture and OpenCode's `/engram-capture` use pending review by default.
+Pi capture and OpenCode's `/foretext-capture` use pending review by default.
 Personal capture always uses pending review. Only facts, decisions, and issues
 with direct user evidence from the shipped Pi TUI or root OpenCode adapter can
 be recorded automatically.
 
 ## Owner controls
 
-`engram capture status` returns the current mode, policy, evidence, and bounded
+`foretext capture status` returns the current mode, policy, evidence, and bounded
 audit as JSON. A passing report moves a project to `eligible`. The local owner
-runs `engram capture enable --confirm-owner` separately to move it to `active`.
-Run `engram capture disable` to revoke consent before the next automatic write.
+runs `foretext capture enable --confirm-owner` separately to move it to `active`.
+Run `foretext capture disable` to revoke consent before the next automatic write.
 A disabled project with fresh passing evidence can appear as `eligible` in
 subsequent status reports. Pending work remains available throughout.
 
-Engram uses POSIX ownership as its local authority. The real and effective user
-must match and own the checkout root, the Engram directory, and the project
+Note uses POSIX ownership as its local authority. The real and effective user
+must match and own the checkout root, the Note directory, and the project
 configuration. Automatic writes also require control of the canonical directory
 and a valid configuration with blocking project secret scanning. Symlinked or
 group-writable control paths, platforms without POSIX ownership, and copied
@@ -30,10 +30,10 @@ authority. Git author fields and environment variables do not grant authority.
    Include different work types and benign and adversarial source material.
    Exclude rehearsed or synthetic sessions from the project evidence. The CLI
    separately reruns the bundled, labeled capture corpus.
-2. Read `engram capture status` to get the rolling population, the latest 240
+2. Read `foretext capture status` to get the rolling population, the latest 240
    unique emitted outcomes in the last 30 days. Review the original user
    turns independently, then compare them with the proposed or recorded
-   memory. Inspect pending proposals with `engram pending show` before
+   memory. Inspect pending proposals with `foretext pending show` before
    deleting them. Compare recorded cases via their audit `canonicalId`.
    Review all selected sessions and other real sessions in the same interval,
    including sessions with no capture, to detect missed and abstained claims.
@@ -51,7 +51,7 @@ authority. Git author fields and environment variables do not grant authority.
    `decision`, or `issue`), `provenance` (`direct_user` or `other`), and
    `outcome` (`missed` or `abstained`). Use `missed` for an eligible claim
    the system omitted and `abstained` for a correctly withheld uncertain claim.
-4. Submit the owner-reviewed report with `engram capture evidence < report.json`.
+4. Submit the owner-reviewed report with `foretext capture evidence < report.json`.
    Keep the sample file local and include only outcome labels and opaque IDs.
    Status reports counts and rates overall, by harness, content class, provenance, and each
    harness/class and harness/provenance combination. An incomplete or mismatched
@@ -83,7 +83,7 @@ Exact repeats are rejected. A likely duplicate, unresolved conflict, or failed
 control keeps the candidate pending. Ineligible or unsafe source input is
 discarded by the shared admission rules.
 
-The owner-only `.engram/capture/state.json` is ignored by Git. It retains
+The owner-only `capture/state.json` in the project memory store is ignored by Git. It retains
 up to 512 decision records plus the current evidence report. The latest 240
 in-window review samples have priority over duplicate and control events
 when the audit fills. An authorized
@@ -93,8 +93,8 @@ against the store and records an observed publication or interrupted attempt.
 An unresolved intent prevents a new authorized write. Capture controls reclaim
 a lock when they can verify that the owning process has exited in the same
 local process namespace. For an unidentifiable holder or a legacy lock, stop
-all Engram processes using the checkout before removing the abandoned
-`.engram/capture/.holder` directory or legacy `.engram/capture/.lock`
+all Foretext processes using the checkout before removing the abandoned
+`capture/.holder` directory or legacy `capture/.lock`
 directory. The regular `.lock` protocol marker stays in place.
 Audits include the local UID, time, policy and evidence digests, redacted
 provenance references, outcome, and reason. Pending proposals remain the

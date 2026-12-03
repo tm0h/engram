@@ -1,10 +1,10 @@
 import { Effect } from "effect";
-import { ValidationError, validRetrievalPath } from "@engram/core";
+import { ValidationError, validRetrievalPath } from "@foretext/core";
 import {
   CONTEXTUAL_RECALL_LIMITS,
   previewContextualRecallOp,
   type OpResult,
-} from "@engram/harnesses/shared";
+} from "@foretext/harnesses/shared";
 import { err, out } from "../io.js";
 
 export interface RecallOptions {

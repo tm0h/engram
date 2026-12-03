@@ -32,7 +32,7 @@ pnpm dev                                  # run the CLI from source
 pnpm check                                # format, lint, and typecheck
 TMPDIR=/var/tmp pnpm test                 # run all Vitest suites in isolation
 pnpm exec vp test run packages/core/test/search.test.ts
-pnpm --filter @engram/core benchmark      # evaluate the retrieval corpus
+pnpm --filter @foretext/core benchmark      # evaluate the retrieval corpus
 pnpm --filter foretext build            # canonical CLI build
 pnpm test:e2e:docker                       # isolated release and CLI audit
 ```
@@ -51,4 +51,4 @@ Run `pnpm test:e2e:docker` before a release and after changes to CLI commands, p
 
 ## Commit and Pull Request Guidelines
 
-Branch before editing and never commit directly to `main`. Use Conventional Commits such as `feat(core):`, `fix(cli):`, and `docs:`. PRs need a concise public description, linked issue when applicable, and exact verification commands. CI requires `pnpm check`, `pnpm test`, the canonical CLI build, and the Docker E2E audit. Follow `RELEASING.md` for releases. Never commit credentials or real personal engrams.
+Branch before editing and never commit directly to `main`. Use Conventional Commits such as `feat(core):`, `fix(cli):`, and `docs:`. PRs need a concise public description, linked issue when applicable, and exact verification commands. CI requires `pnpm check`, `pnpm test`, the canonical CLI build, and the Docker E2E audit. Follow `RELEASING.md` for releases. Never commit credentials or real personal notes.

@@ -20,10 +20,10 @@ hermes -p work skills list
 ```
 
 Open a fresh Hermes session for that profile and invoke
-`/engram-project-memory` without project data in the prompt. Hermes can also
-load the instructions via `skill_view("engram-project-memory")`. The profile
+`/foretext-project-memory` without project data in the prompt. Hermes can also
+load the instructions via `skill_view("foretext-project-memory")`. The profile
 directory and the task checkout are independent. Installation manages only
-`skills/engram-project-memory/SKILL.md` under the explicit profile root.
+`skills/foretext-project-memory/SKILL.md` under the explicit profile root.
 
 Hermes settings can disable a skill. A same-name skill in a trusted project's
 `.hermes/skills` or `.agents/skills` can also take precedence over the profile
@@ -34,7 +34,7 @@ before using it.
 
 Open a local shell on the machine that holds the checkout, outside Hermes.
 Confirm the task checkout with `git rev-parse --show-toplevel` and run the
-commands from that root with an initialized `.foretext/` or `.engram/` store. If the
+commands from that root with initialized project memory. If the
 project has opted into Git-tracked memory and needs initialization, run
 `foretext init --tracked` there.
 

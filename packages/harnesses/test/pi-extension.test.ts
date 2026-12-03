@@ -3,13 +3,13 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-import { projectConfigPath, projectEngramsDir } from "@engram/core";
+import { projectConfigPath, projectNotesDir } from "@foretext/core";
 import { Value } from "typebox/value";
 import { z } from "zod";
-import engramExtension from "../src/pi/index.js";
-import { registerEngramCommand } from "../src/pi/commands.js";
-import { registerEngramTools, engramSearchTool } from "../src/pi/tools.js";
-import { engramAddTool as ocAddTool, engramEditTool as ocEditTool } from "../src/opencode/tools.js";
+import noteExtension from "../src/pi/index.js";
+import { registerNoteCommand } from "../src/pi/commands.js";
+import { registerNoteTools, noteSearchTool } from "../src/pi/tools.js";
+import { noteAddTool as ocAddTool, noteEditTool as ocEditTool } from "../src/opencode/tools.js";
 
 /* --------------------------- fake pi harness --------------------------- */
 
@@ -82,14 +82,14 @@ const seedEntry = (
     "updated: 2026-08-16T10:00:00.000Z",
   ].join("\n");
   fs.writeFileSync(
-    path.join(projectEngramsDir(root), `${id}-entry.md`),
+    path.join(projectNotesDir(root), `${id}-entry.md`),
     `---\n${fm}\n---\nBody of ${title}\n`,
   );
 };
 
 const mkProject = (): string => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-pi-"));
-  fs.mkdirSync(projectEngramsDir(tmp), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-pi-"));
+  fs.mkdirSync(projectNotesDir(tmp), { recursive: true });
   fs.writeFileSync(
     projectConfigPath(tmp),
     JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
@@ -97,44 +97,42 @@ const mkProject = (): string => {
   return tmp;
 };
 
-describe("engram extension / registration", () => {
-  it("registers the five engram tools and the /engram command", () => {
+describe("note extension / registration", () => {
+  it("registers the five note tools and the /foretext command", () => {
     const { pi, tools, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
 
     expect(tools.map((t) => t.name)).toEqual([
-      "engram_context",
-      "engram_search",
-      "engram_show",
-      "engram_add",
-      "engram_edit",
+      "foretext_context",
+      "foretext_search",
+      "foretext_show",
+      "foretext_add",
+      "foretext_edit",
     ]);
     for (const tool of tools) {
       expect(tool.description?.length).toBeGreaterThan(40);
       expect(tool.promptSnippet?.length).toBeGreaterThan(10);
       expect(tool.parameters.properties).toBeDefined();
     }
-    expect(commands.has("engram")).toBe(true);
+    expect(commands.has("foretext")).toBe(true);
   });
 
   it("schemas expose the expected params", () => {
     const { pi, tools } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const byName = new Map(tools.map((t) => [t.name, t]));
-    expect(Object.keys(byName.get("engram_context")!.parameters.properties!)).toEqual([
+    expect(Object.keys(byName.get("foretext_context")!.parameters.properties!)).toEqual([
       "scope",
       "limit",
       "offset",
       "tokens",
     ]);
-    expect(Object.keys(byName.get("engram_search")!.parameters.properties!)).toContain("query");
-    expect(Object.keys(byName.get("engram_search")!.parameters.properties!)).toContain("explain");
-    expect(Value.Check(engramSearchTool.parameters, { query: "auth", explain: true })).toBe(true);
-    expect(Value.Check(engramSearchTool.parameters, { query: "auth", explain: "true" })).toBe(
-      false,
-    );
-    expect(Object.keys(byName.get("engram_show")!.parameters.properties!)).toContain("id");
-    expect(Object.keys(byName.get("engram_add")!.parameters.properties!)).toEqual([
+    expect(Object.keys(byName.get("foretext_search")!.parameters.properties!)).toContain("query");
+    expect(Object.keys(byName.get("foretext_search")!.parameters.properties!)).toContain("explain");
+    expect(Value.Check(noteSearchTool.parameters, { query: "auth", explain: true })).toBe(true);
+    expect(Value.Check(noteSearchTool.parameters, { query: "auth", explain: "true" })).toBe(false);
+    expect(Object.keys(byName.get("foretext_show")!.parameters.properties!)).toContain("id");
+    expect(Object.keys(byName.get("foretext_add")!.parameters.properties!)).toEqual([
       "title",
       "body",
       "type",
@@ -152,7 +150,7 @@ describe("engram extension / registration", () => {
       "confirmWrite",
       "allowSecrets",
     ]);
-    expect(Object.keys(byName.get("engram_edit")!.parameters.properties!)).toEqual([
+    expect(Object.keys(byName.get("foretext_edit")!.parameters.properties!)).toEqual([
       "id",
       "scope",
       "title",
@@ -174,14 +172,14 @@ describe("engram extension / registration", () => {
     ]);
     // ENG-15: allowSecrets validates as a strict boolean
     expect(
-      Value.Check(byName.get("engram_add")!.parameters, {
+      Value.Check(byName.get("foretext_add")!.parameters, {
         title: "t",
         body: "b",
         allowSecrets: true,
       }),
     ).toBe(true);
     expect(
-      Value.Check(byName.get("engram_add")!.parameters, {
+      Value.Check(byName.get("foretext_add")!.parameters, {
         title: "t",
         body: "b",
         allowSecrets: "yes",
@@ -190,7 +188,7 @@ describe("engram extension / registration", () => {
   });
 });
 
-describe("engram extension / tool execution", () => {
+describe("note extension / tool execution", () => {
   let orig = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -199,7 +197,7 @@ describe("engram extension / tool execution", () => {
     orig = process.cwd();
     origHome = process.env.HOME;
     tmp = mkProject();
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "engram-pihome-"));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-pihome-"));
     process.chdir(tmp);
     process.env.HOME = home;
   });
@@ -210,11 +208,11 @@ describe("engram extension / tool execution", () => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
-  it("engram_context returns the digest as tool content", async () => {
+  it("foretext_context returns the digest as tool content", async () => {
     seedEntry(tmp, "0001", "Use pnpm catalogs", "decision");
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    const tool = tools.find((t) => t.name === "engram_context")!;
+    noteExtension(pi);
+    const tool = tools.find((t) => t.name === "foretext_context")!;
 
     const res = (await tool.execute("call-1", {})) as {
       content: Array<{ type: string; text: string }>;
@@ -232,11 +230,11 @@ describe("engram extension / tool execution", () => {
     expect(bounded.details).toMatchObject({ budget: { requested: 512, shown: 1 } });
   });
 
-  it("engram_add writes, then engram_context lists the new entry", async () => {
+  it("foretext_add writes, then foretext_context lists the new entry", async () => {
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    const add = tools.find((t) => t.name === "engram_add")!;
-    const context = tools.find((t) => t.name === "engram_context")!;
+    noteExtension(pi);
+    const add = tools.find((t) => t.name === "foretext_add")!;
+    const context = tools.find((t) => t.name === "foretext_context")!;
 
     const res = (await add.execute("call-1", {
       title: "Chose Vitest over Jest",
@@ -253,10 +251,10 @@ describe("engram extension / tool execution", () => {
     expect(digest.content[0].text).toContain("Chose Vitest over Jest");
   });
 
-  it("engram_add passes lifecycle params through to the store", async () => {
+  it("foretext_add passes lifecycle params through to the store", async () => {
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    const add = tools.find((t) => t.name === "engram_add")!;
+    noteExtension(pi);
+    const add = tools.find((t) => t.name === "foretext_add")!;
     // ENG-17 R5: supersedes must resolve to an existing active entry
     seedEntry(tmp, "0001", "Predecessor");
 
@@ -277,11 +275,11 @@ describe("engram extension / tool execution", () => {
     expect(content).toContain("sourceType: file");
   });
 
-  it("engram_edit replaces ordinary fields including pinned and author", async () => {
+  it("foretext_edit replaces ordinary fields including pinned and author", async () => {
     seedEntry(tmp, "0001", "Original title");
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    const edit = tools.find((t) => t.name === "engram_edit")!;
+    noteExtension(pi);
+    const edit = tools.find((t) => t.name === "foretext_edit")!;
 
     const res = (await edit.execute("call-1", {
       id: "0001",
@@ -304,18 +302,18 @@ describe("engram extension / tool execution", () => {
     expect(content).toMatch(/^type: decision$/m);
     expect(content).toMatch(/^pinned: true$/m);
     expect(content).toMatch(/^author: New Author$/m);
-    expect(fs.existsSync(path.join(projectEngramsDir(tmp), "0001-entry.md"))).toBe(false);
+    expect(fs.existsSync(path.join(projectNotesDir(tmp), "0001-entry.md"))).toBe(false);
   });
 
-  it("engram_edit sets, changes, and clears all six lifecycle fields", async () => {
+  it("foretext_edit sets, changes, and clears all six lifecycle fields", async () => {
     seedEntry(tmp, "0001", "Lifecycle target");
     // ENG-17 R5: supersedes targets must exist; R1: re-pointing is rejected,
     // so the change step clears the link before setting the new target.
     seedEntry(tmp, "0002", "First target");
     seedEntry(tmp, "0003", "Second target");
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    const edit = tools.find((t) => t.name === "engram_edit")!;
+    noteExtension(pi);
+    const edit = tools.find((t) => t.name === "foretext_edit")!;
 
     type EditResult = { isError: boolean; details: Record<string, unknown> };
     const keys = ["status", "supersedes", "reviewAfter", "expires", "sourceType", "sourceRef"];
@@ -376,11 +374,11 @@ describe("engram extension / tool execution", () => {
     }
   });
 
-  it("engram_edit unpinning with pinned: false works", async () => {
+  it("foretext_edit unpinning with pinned: false works", async () => {
     seedEntry(tmp, "0001", "Pinned once");
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    const edit = tools.find((t) => t.name === "engram_edit")!;
+    noteExtension(pi);
+    const edit = tools.find((t) => t.name === "foretext_edit")!;
 
     const pin = (await edit.execute("call-1", {
       id: "0001",
@@ -397,10 +395,10 @@ describe("engram extension / tool execution", () => {
     expect(fs.readFileSync(unpin.details.path as string, "utf8")).not.toMatch(/^pinned:/m);
   });
 
-  it("engram_edit on an unknown id is an isError result", async () => {
+  it("foretext_edit on an unknown id is an isError result", async () => {
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    const edit = tools.find((t) => t.name === "engram_edit")!;
+    noteExtension(pi);
+    const edit = tools.find((t) => t.name === "foretext_edit")!;
     const res = (await edit.execute("call-1", { id: "9999", title: "X" })) as {
       isError: boolean;
       content: Array<{ text: string }>;
@@ -409,10 +407,10 @@ describe("engram extension / tool execution", () => {
     expect(res.content[0].text).toContain("9999");
   });
 
-  it("engram_show on an unknown id is an isError result", async () => {
+  it("foretext_show on an unknown id is an isError result", async () => {
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    const show = tools.find((t) => t.name === "engram_show")!;
+    noteExtension(pi);
+    const show = tools.find((t) => t.name === "foretext_show")!;
     const res = (await show.execute("call-1", { id: "9999" })) as {
       isError: boolean;
       content: Array<{ text: string }>;
@@ -422,7 +420,7 @@ describe("engram extension / tool execution", () => {
   });
 });
 
-describe("engram extension / /engram command", () => {
+describe("note extension / /foretext command", () => {
   let orig = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -431,7 +429,7 @@ describe("engram extension / /engram command", () => {
     orig = process.cwd();
     origHome = process.env.HOME;
     tmp = mkProject();
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "engram-pihome-"));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-pihome-"));
     process.chdir(tmp);
     process.env.HOME = home;
   });
@@ -445,10 +443,10 @@ describe("engram extension / /engram command", () => {
   it("default subcommand shows the digest via notify", async () => {
     seedEntry(tmp, "0001", "Digest visible", "decision");
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
 
     const ctx = fakeCtx();
-    await commands.get("engram")!.handler("", ctx);
+    await commands.get("foretext")!.handler("", ctx);
     const notes = notified(ctx);
     expect(notes).toHaveLength(1);
     expect(notes[0].level).toBe("info");
@@ -458,20 +456,20 @@ describe("engram extension / /engram command", () => {
   it("search subcommand passes the query through", async () => {
     seedEntry(tmp, "0001", "Auth uses JWT");
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
 
     const ctx = fakeCtx();
-    await commands.get("engram")!.handler("search auth", ctx);
+    await commands.get("foretext")!.handler("search auth", ctx);
     expect(notified(ctx)[0].text).toContain("Auth uses JWT");
   });
 
   it("add subcommand parses title/body and flags", async () => {
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
 
     const ctx = fakeCtx();
     await commands
-      .get("engram")!
+      .get("foretext")!
       .handler(
         "add Pinned the runner -- Runs on GitHub Actions --type decision --tags ci,build --pinned",
         ctx,
@@ -490,8 +488,8 @@ describe("engram extension / /engram command", () => {
   /** The single 0001 entry's current file (title edits rename it). */
   const entryFile = (): string =>
     path.join(
-      projectEngramsDir(tmp),
-      fs.readdirSync(projectEngramsDir(tmp)).find((f) => f.startsWith("0001"))!,
+      projectNotesDir(tmp),
+      fs.readdirSync(projectNotesDir(tmp)).find((f) => f.startsWith("0001"))!,
     );
 
   const editFixture = (): {
@@ -501,9 +499,9 @@ describe("engram extension / /engram command", () => {
     seedEntry(tmp, "0001", "Editable");
     let count = 0;
     const fake = fakePi();
-    registerEngramCommand(fake.pi, { onWriteSuccess: () => (count += 1) });
+    registerNoteCommand(fake.pi, { onWriteSuccess: () => (count += 1) });
     return {
-      handler: fake.commands.get("engram")!.handler,
+      handler: fake.commands.get("foretext")!.handler,
       refreshes: () => count,
     };
   };
@@ -724,11 +722,11 @@ describe("engram extension / /engram command", () => {
 
   it("help documents the edit grammar", async () => {
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const ctx = fakeCtx();
-    await commands.get("engram")!.handler("help", ctx);
+    await commands.get("foretext")!.handler("help", ctx);
     const text = notified(ctx)[0].text;
-    expect(text).toContain("/engram edit");
+    expect(text).toContain("/foretext edit");
     for (const flag of [
       "--title",
       "--type",
@@ -760,13 +758,13 @@ describe("engram extension / /engram command", () => {
   });
 
   it("init subcommand initializes .foretext after confirm", async () => {
-    const empty = fs.mkdtempSync(path.join(os.tmpdir(), "engram-empty-"));
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-empty-"));
     process.chdir(empty);
     try {
       const { pi, commands } = fakePi();
-      engramExtension(pi);
+      noteExtension(pi);
       const ctx = fakeCtx();
-      await commands.get("engram")!.handler("init", ctx);
+      await commands.get("foretext")!.handler("init", ctx);
       expect(fs.existsSync(projectConfigPath(empty))).toBe(true);
       expect(notified(ctx)[0].text).toContain(".foretext");
     } finally {
@@ -776,53 +774,53 @@ describe("engram extension / /engram command", () => {
 
   it("help subcommand prints usage", async () => {
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const ctx = fakeCtx();
-    await commands.get("engram")!.handler("help", ctx);
-    expect(notified(ctx)[0].text).toContain("/engram search");
+    await commands.get("foretext")!.handler("help", ctx);
+    expect(notified(ctx)[0].text).toContain("/foretext search");
   });
 
   it("usage errors notify at error level", async () => {
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const ctx = fakeCtx();
-    await commands.get("engram")!.handler("search", ctx);
+    await commands.get("foretext")!.handler("search", ctx);
     expect(notified(ctx)[0].level).toBe("error");
   });
 
   it("invalid --scope is rejected, not silently defaulted", async () => {
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const ctx = fakeCtx();
-    await commands.get("engram")!.handler("add Should not record --scope persoanl -- body", ctx);
+    await commands.get("foretext")!.handler("add Should not record --scope persoanl -- body", ctx);
     const notes = notified(ctx);
     expect(notes).toHaveLength(1);
     expect(notes[0].level).toBe("error");
     expect(notes[0].text).toContain('"persoanl"');
     // nothing was written: the project store stays empty
-    expect(fs.readdirSync(projectEngramsDir(tmp))).toEqual([]);
+    expect(fs.readdirSync(projectNotesDir(tmp))).toEqual([]);
   });
 
   it("invalid --type is rejected, not silently defaulted", async () => {
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const ctx = fakeCtx();
-    await commands.get("engram")!.handler("add Also not recorded --type descision -- body", ctx);
+    await commands.get("foretext")!.handler("add Also not recorded --type descision -- body", ctx);
     const notes = notified(ctx);
     expect(notes).toHaveLength(1);
     expect(notes[0].level).toBe("error");
     expect(notes[0].text).toContain('"descision"');
-    expect(fs.readdirSync(projectEngramsDir(tmp))).toEqual([]);
+    expect(fs.readdirSync(projectNotesDir(tmp))).toEqual([]);
   });
 
   it("add subcommand accepts the six lifecycle value flags", async () => {
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     // ENG-17 R5: supersedes must resolve to an existing active entry
     seedEntry(tmp, "0001", "Add predecessor");
     const ctx = fakeCtx();
     await commands
-      .get("engram")!
+      .get("foretext")!
       .handler(
         "add Superseded pick -- the new guidance --status superseded --supersedes 0001 " +
           "--review-after 2026-01-01T00:00:00.000Z --expires 2026-06-01T00:00:00.000Z " +
@@ -844,10 +842,10 @@ describe("engram extension / /engram command", () => {
 
   it("--source-ref accepts a quoted multiword reference verbatim", async () => {
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const ctx = fakeCtx();
     await commands
-      .get("engram")!
+      .get("foretext")!
       .handler(
         'add Quoted ref -- body --source-type conversation --source-ref "deps standup, 2025-01-14"',
         ctx,
@@ -863,34 +861,36 @@ describe("engram extension / /engram command", () => {
 
   it("invalid --status is rejected, not silently defaulted", async () => {
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const ctx = fakeCtx();
-    await commands.get("engram")!.handler("add Never recorded --status bogus -- body", ctx);
+    await commands.get("foretext")!.handler("add Never recorded --status bogus -- body", ctx);
     const notes = notified(ctx);
     expect(notes).toHaveLength(1);
     expect(notes[0].level).toBe("error");
     expect(notes[0].text).toContain('"bogus"');
     expect(notes[0].text).toContain("active | superseded | archived");
-    expect(fs.readdirSync(projectEngramsDir(tmp))).toEqual([]);
+    expect(fs.readdirSync(projectNotesDir(tmp))).toEqual([]);
   });
 
   it("invalid --source-type is rejected, not silently defaulted", async () => {
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const ctx = fakeCtx();
-    await commands.get("engram")!.handler("add Never recorded --source-type website -- body", ctx);
+    await commands
+      .get("foretext")!
+      .handler("add Never recorded --source-type website -- body", ctx);
     const notes = notified(ctx);
     expect(notes).toHaveLength(1);
     expect(notes[0].level).toBe("error");
     expect(notes[0].text).toContain('"website"');
-    expect(fs.readdirSync(projectEngramsDir(tmp))).toEqual([]);
+    expect(fs.readdirSync(projectNotesDir(tmp))).toEqual([]);
   });
 
   it("help discloses the lifecycle flags and the quoted source-ref rule", async () => {
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const ctx = fakeCtx();
-    await commands.get("engram")!.handler("help", ctx);
+    await commands.get("foretext")!.handler("help", ctx);
     const help = notified(ctx)[0].text;
     expect(help).toContain("--status active|superseded|archived");
     expect(help).toContain("--supersedes");
@@ -904,8 +904,8 @@ describe("engram extension / /engram command", () => {
   it("command adds refresh the cache on success only", async () => {
     let refreshes = 0;
     const fake = fakePi();
-    registerEngramCommand(fake.pi, { onWriteSuccess: () => refreshes++ });
-    const handler = fake.commands.get("engram")!.handler;
+    registerNoteCommand(fake.pi, { onWriteSuccess: () => refreshes++ });
+    const handler = fake.commands.get("foretext")!.handler;
 
     const bad = fakeCtx();
     await handler("add Never recorded --status bogus -- body", bad);
@@ -917,22 +917,22 @@ describe("engram extension / /engram command", () => {
   });
 });
 
-describe("engram extension / lifecycle schema contract", () => {
+describe("note extension / lifecycle schema contract", () => {
   const baseParams = { title: "T", body: "b" };
 
   const piAddTool = () => {
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    return tools.find((t) => t.name === "engram_add")!;
+    noteExtension(pi);
+    return tools.find((t) => t.name === "foretext_add")!;
   };
 
   const piEditTool = () => {
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    return tools.find((t) => t.name === "engram_edit")!;
+    noteExtension(pi);
+    return tools.find((t) => t.name === "foretext_edit")!;
   };
 
-  it("engram_add schema enforces the lifecycle enums (TypeBox Value.Check)", () => {
+  it("foretext_add schema enforces the lifecycle enums (TypeBox Value.Check)", () => {
     const parameters = piAddTool().parameters;
     const accepts = {
       ...baseParams,
@@ -969,7 +969,7 @@ describe("engram extension / lifecycle schema contract", () => {
     }
   });
 
-  it("engram_edit schema accepts the three-state lifecycle and rejects bad shapes (TypeBox Value.Check)", () => {
+  it("foretext_edit schema accepts the three-state lifecycle and rejects bad shapes (TypeBox Value.Check)", () => {
     const parameters = piEditTool().parameters;
     const base = { id: "0001" };
     // omission-only edits are schema-valid; id is the only required field
@@ -1015,7 +1015,7 @@ describe("engram extension / lifecycle schema contract", () => {
     expect(Value.Check(parameters, { ...base, id: 5 })).toBe(false);
   });
 
-  it("engram_edit param descriptions state the real contract without overclaims", () => {
+  it("foretext_edit param descriptions state the real contract without overclaims", () => {
     const props = piEditTool().parameters.properties as Record<
       string,
       { description?: string } | undefined
@@ -1121,7 +1121,7 @@ describe("engram extension / lifecycle schema contract", () => {
   });
 });
 
-describe("engram extension / write refresh hook", () => {
+describe("note extension / write refresh hook", () => {
   let orig = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -1130,7 +1130,7 @@ describe("engram extension / write refresh hook", () => {
     orig = process.cwd();
     origHome = process.env.HOME;
     tmp = mkProject();
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "engram-pihome-"));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-pihome-"));
     process.chdir(tmp);
     process.env.HOME = home;
   });
@@ -1144,9 +1144,9 @@ describe("engram extension / write refresh hook", () => {
   it("refreshes the cache on successful add or edit only", async () => {
     let refreshes = 0;
     const fake = fakePi();
-    registerEngramTools(fake.pi, { onWriteSuccess: () => refreshes++ });
-    const add = fake.tools.find((t) => t.name === "engram_add")!;
-    const edit = fake.tools.find((t) => t.name === "engram_edit")!;
+    registerNoteTools(fake.pi, { onWriteSuccess: () => refreshes++ });
+    const add = fake.tools.find((t) => t.name === "foretext_add")!;
+    const edit = fake.tools.find((t) => t.name === "foretext_edit")!;
 
     await add.execute("c1", { title: "T", body: "b", status: "bogus" });
     expect(refreshes).toBe(0);
@@ -1167,7 +1167,7 @@ describe("engram extension / write refresh hook", () => {
   });
 });
 
-describe("engram extension / related schema contract (ENG-42)", () => {
+describe("note extension / related schema contract (ENG-42)", () => {
   let orig = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -1176,7 +1176,7 @@ describe("engram extension / related schema contract (ENG-42)", () => {
     orig = process.cwd();
     origHome = process.env.HOME;
     tmp = mkProject();
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "engram-pihome-"));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-pihome-"));
     process.chdir(tmp);
     process.env.HOME = home;
   });
@@ -1191,17 +1191,17 @@ describe("engram extension / related schema contract (ENG-42)", () => {
 
   const piAddTool = () => {
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    return tools.find((t) => t.name === "engram_add")!;
+    noteExtension(pi);
+    return tools.find((t) => t.name === "foretext_add")!;
   };
 
   const piEditTool = () => {
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    return tools.find((t) => t.name === "engram_edit")!;
+    noteExtension(pi);
+    return tools.find((t) => t.name === "foretext_edit")!;
   };
 
-  it("engram_add schema accepts exact string arrays only", () => {
+  it("foretext_add schema accepts exact string arrays only", () => {
     const parameters = piAddTool().parameters;
     expect(Value.Check(parameters, { ...baseParams, related: ["0002", "0003"] })).toBe(true);
     expect(Value.Check(parameters, { ...baseParams, related: [] })).toBe(true);
@@ -1210,7 +1210,7 @@ describe("engram extension / related schema contract (ENG-42)", () => {
     expect(Value.Check(parameters, { ...baseParams, related: null })).toBe(false);
   });
 
-  it("engram_edit schema accepts array, null, or omission and rejects bad members", () => {
+  it("foretext_edit schema accepts array, null, or omission and rejects bad members", () => {
     const parameters = piEditTool().parameters;
     const base = { id: "0001" };
     expect(Value.Check(parameters, base)).toBe(true);
@@ -1242,9 +1242,9 @@ describe("engram extension / related schema contract (ENG-42)", () => {
     seedEntry(tmp, "0001", "Related edit target");
     seedEntry(tmp, "0002", "Related other");
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    const add = tools.find((t) => t.name === "engram_add")!;
-    const edit = tools.find((t) => t.name === "engram_edit")!;
+    noteExtension(pi);
+    const add = tools.find((t) => t.name === "foretext_add")!;
+    const edit = tools.find((t) => t.name === "foretext_edit")!;
 
     const added = (await add.execute("c1", {
       title: "Related add",
@@ -1274,7 +1274,7 @@ describe("engram extension / related schema contract (ENG-42)", () => {
   });
 });
 
-describe("engram extension / /engram links (ENG-45)", () => {
+describe("note extension / /foretext links (ENG-45)", () => {
   let orig = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -1283,7 +1283,7 @@ describe("engram extension / /engram links (ENG-45)", () => {
     orig = process.cwd();
     origHome = process.env.HOME;
     tmp = mkProject();
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "engram-pilinks-"));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-pilinks-"));
     process.chdir(tmp);
     process.env.HOME = home;
   });
@@ -1307,7 +1307,7 @@ describe("engram extension / /engram links (ENG-45)", () => {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "")
-        .slice(0, 60) || "engram";
+        .slice(0, 60) || "foretext";
     const fm = [
       `id: "${id}"`,
       `title: ${JSON.stringify(title)}`,
@@ -1322,35 +1322,35 @@ describe("engram extension / /engram links (ENG-45)", () => {
         : []),
     ].join("\n");
     fs.writeFileSync(
-      path.join(projectEngramsDir(tmp), `${id}-${slug}.md`),
+      path.join(projectNotesDir(tmp), `${id}-${slug}.md`),
       `---\n${fm}\n---\nBody of ${title}\n`,
     );
   };
 
   const handler = async (args: string): Promise<ExtensionCommandContext> => {
     const { pi, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const ctx = fakeCtx();
-    await commands.get("engram")!.handler(args, ctx);
+    await commands.get("foretext")!.handler(args, ctx);
     return ctx;
   };
 
   it("keeps the registered LLM tool surface at exactly the five tools", () => {
     const { pi, tools, commands } = fakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     expect(tools.map((t) => t.name)).toEqual([
-      "engram_context",
-      "engram_search",
-      "engram_show",
-      "engram_add",
-      "engram_edit",
+      "foretext_context",
+      "foretext_search",
+      "foretext_show",
+      "foretext_add",
+      "foretext_edit",
     ]);
-    expect(commands.has("engram")).toBe(true);
+    expect(commands.has("foretext")).toBe(true);
   });
 
   it("help text documents the links arm", async () => {
     const ctx = await handler("help");
-    expect(notified(ctx)[0].text).toContain("/engram links <id>");
+    expect(notified(ctx)[0].text).toContain("/foretext links <id>");
     expect(notified(ctx)[0].text).toContain("--scope project|personal");
   });
 
@@ -1392,7 +1392,7 @@ describe("engram extension / /engram links (ENG-45)", () => {
     const note = notified(ctx)[0]!;
     expect(note.level).toBe("info");
     expect(note.text).toContain(
-      "(showing 1-10 of 12 - call /engram links 0001 --scope project --offset 10 --limit 10 for more)",
+      "(showing 1-10 of 12 - call /foretext links 0001 --scope project --offset 10 --limit 10 for more)",
     );
     expect(note.text.length).toBeLessThanOrEqual(8192);
 
@@ -1409,7 +1409,7 @@ describe("engram extension / /engram links (ENG-45)", () => {
 
   it("rejects a missing id, unknown flags, repeated flags, trailing positionals, and bad numbers", async () => {
     for (const [args, expected] of [
-      ["links", "Usage: /engram links"],
+      ["links", "Usage: /foretext links"],
       ["links --scope project", "Missing id"],
       ["links 0001 --wat 3", 'Unknown flag "--wat"'],
       ["links 0001 --scope project --scope personal", "Repeated flag --scope"],
@@ -1434,7 +1434,7 @@ describe("engram extension / /engram links (ENG-45)", () => {
   });
 
   it("surfaces the degraded project error as a notification", async () => {
-    const empty = fs.mkdtempSync(path.join(os.tmpdir(), "engram-pilinks-empty-"));
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-pilinks-empty-"));
     process.chdir(empty);
     try {
       const ctx = await handler("links 0001 --scope project");
@@ -1457,7 +1457,7 @@ describe("engram extension / /engram links (ENG-45)", () => {
   });
 });
 
-describe("engram extension / aliases (ENG-46)", () => {
+describe("note extension / aliases (ENG-46)", () => {
   let orig = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -1466,7 +1466,7 @@ describe("engram extension / aliases (ENG-46)", () => {
     orig = process.cwd();
     origHome = process.env.HOME;
     tmp = mkProject();
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "engram-pialiases-"));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-pialiases-"));
     process.chdir(tmp);
     process.env.HOME = home;
   });
@@ -1480,19 +1480,19 @@ describe("engram extension / aliases (ENG-46)", () => {
 
   const piAddTool = () => {
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    return tools.find((t) => t.name === "engram_add")!;
+    noteExtension(pi);
+    return tools.find((t) => t.name === "foretext_add")!;
   };
 
   const piEditTool = () => {
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    return tools.find((t) => t.name === "engram_edit")!;
+    noteExtension(pi);
+    return tools.find((t) => t.name === "foretext_edit")!;
   };
 
   const baseParams = { title: "T", body: "b" };
 
-  it("engram_add schema caps the array at 20 items of at most 80 characters", () => {
+  it("foretext_add schema caps the array at 20 items of at most 80 characters", () => {
     const parameters = piAddTool().parameters;
     expect(Value.Check(parameters, { ...baseParams, aliases: ["pg"] })).toBe(true);
     expect(Value.Check(parameters, { ...baseParams, aliases: [] })).toBe(true);
@@ -1509,7 +1509,7 @@ describe("engram extension / aliases (ENG-46)", () => {
     expect(Value.Check(parameters, { ...baseParams, aliases: null })).toBe(false);
   });
 
-  it("engram_edit schema accepts array, null, or omission with the same caps", () => {
+  it("foretext_edit schema accepts array, null, or omission with the same caps", () => {
     const parameters = piEditTool().parameters;
     const base = { id: "0001" };
     expect(Value.Check(parameters, base)).toBe(true);
@@ -1543,9 +1543,9 @@ describe("engram extension / aliases (ENG-46)", () => {
   it("execution normalizes through the store and maps the three edit states", async () => {
     seedEntry(tmp, "0001", "Alias edit target");
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    const add = tools.find((t) => t.name === "engram_add")!;
-    const edit = tools.find((t) => t.name === "engram_edit")!;
+    noteExtension(pi);
+    const add = tools.find((t) => t.name === "foretext_add")!;
+    const edit = tools.find((t) => t.name === "foretext_edit")!;
 
     const added = (await add.execute("c1", {
       title: "Aliased add",
@@ -1576,8 +1576,8 @@ describe("engram extension / aliases (ENG-46)", () => {
 
   it("execution surfaces rule violations as errors without writing", async () => {
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    const add = tools.find((t) => t.name === "engram_add")!;
+    noteExtension(pi);
+    const add = tools.find((t) => t.name === "foretext_add")!;
     const res = (await add.execute("c1", {
       title: "Bad aliases",
       body: "b",
@@ -1590,14 +1590,14 @@ describe("engram extension / aliases (ENG-46)", () => {
   it("slash add carries --aliases; empty members surface the core wording", async () => {
     seedEntry(tmp, "0001", "Slash alias target");
     const { pi, commands } = fakePi();
-    registerEngramCommand(pi);
-    const handler = commands.get("engram")!.handler;
+    registerNoteCommand(pi);
+    const handler = commands.get("foretext")!.handler;
 
     const okCtx = fakeCtx();
     await handler("add Slash aliased --aliases PG,fresh -- body", okCtx);
     const okNote = notified(okCtx)[0]!;
     expect(okNote.level).toBe("info");
-    const dir = projectEngramsDir(tmp);
+    const dir = projectNotesDir(tmp);
     const written = fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), "utf8"));
     expect(written.join("\n")).toMatch(/^aliases:\n  - pg\n  - fresh$/m);
   });
@@ -1605,12 +1605,12 @@ describe("engram extension / aliases (ENG-46)", () => {
   it("slash edit replaces, clears, conflicts, and reports missing values", async () => {
     seedEntry(tmp, "0001", "Slash edit target");
     const { pi, commands } = fakePi();
-    registerEngramCommand(pi);
-    const handler = commands.get("engram")!.handler;
+    registerNoteCommand(pi);
+    const handler = commands.get("foretext")!.handler;
     const entryFile = (): string =>
       path.join(
-        projectEngramsDir(tmp),
-        fs.readdirSync(projectEngramsDir(tmp)).find((f) => f.startsWith("0001"))!,
+        projectNotesDir(tmp),
+        fs.readdirSync(projectNotesDir(tmp)).find((f) => f.startsWith("0001"))!,
       );
 
     // replace
@@ -1651,11 +1651,11 @@ describe("engram extension / aliases (ENG-46)", () => {
     seedEntry(tmp, "0001", "Slash guard");
     let refreshes = 0;
     const fake = fakePi();
-    registerEngramCommand(fake.pi, { onWriteSuccess: () => (refreshes += 1) });
-    const handler = fake.commands.get("engram")!.handler;
+    registerNoteCommand(fake.pi, { onWriteSuccess: () => (refreshes += 1) });
+    const handler = fake.commands.get("foretext")!.handler;
     const entryFile = path.join(
-      projectEngramsDir(tmp),
-      fs.readdirSync(projectEngramsDir(tmp)).find((f) => f.startsWith("0001"))!,
+      projectNotesDir(tmp),
+      fs.readdirSync(projectNotesDir(tmp)).find((f) => f.startsWith("0001"))!,
     );
     const before = fs.readFileSync(entryFile, "utf8");
 
@@ -1670,14 +1670,14 @@ describe("engram extension / aliases (ENG-46)", () => {
 
   it("slash add parses a quoted multiword --aliases as one alias (P1-2, R16)", async () => {
     const { pi, commands } = fakePi();
-    registerEngramCommand(pi);
-    const handler = commands.get("engram")!.handler;
+    registerNoteCommand(pi);
+    const handler = commands.get("foretext")!.handler;
 
     const ctx = fakeCtx();
     await handler('add Row note --aliases "row level security" -- body', ctx);
     expect(notified(ctx)).toHaveLength(1);
     expect(notified(ctx)[0]!.level).toBe("info");
-    const dir = projectEngramsDir(tmp);
+    const dir = projectNotesDir(tmp);
     const raw = fs
       .readdirSync(dir)
       .map((f) => fs.readFileSync(path.join(dir, f), "utf8"))
@@ -1689,30 +1689,30 @@ describe("engram extension / aliases (ENG-46)", () => {
 
   it("slash add errors on a missing --aliases value without consuming a flag (P1-2, R16)", async () => {
     const { pi, commands } = fakePi();
-    registerEngramCommand(pi);
-    const handler = commands.get("engram")!.handler;
+    registerNoteCommand(pi);
+    const handler = commands.get("foretext")!.handler;
 
     const ctx = fakeCtx();
     await handler("add T --aliases --pinned -- body", ctx);
     expect(notified(ctx)).toHaveLength(1);
     expect(notified(ctx)[0]!.level).toBe("error");
     expect(notified(ctx)[0]!.text).toContain("Missing value for --aliases");
-    const dir = projectEngramsDir(tmp);
+    const dir = projectNotesDir(tmp);
     expect(fs.readdirSync(dir).filter((f) => f.endsWith(".md"))).toHaveLength(0);
   });
 
   it("HELP documents the aliases flags", async () => {
     const { pi, commands } = fakePi();
-    registerEngramCommand(pi);
+    registerNoteCommand(pi);
     const ctx = fakeCtx();
-    await commands.get("engram")!.handler("help", ctx);
+    await commands.get("foretext")!.handler("help", ctx);
     const help = notified(ctx)[0]!.text;
     expect(help).toContain("--aliases");
     expect(help).toContain("--clear-aliases");
   });
 });
 
-describe("engram extension / search aliases (ENG-47)", () => {
+describe("note extension / search aliases (ENG-47)", () => {
   let orig = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -1721,7 +1721,7 @@ describe("engram extension / search aliases (ENG-47)", () => {
     orig = process.cwd();
     origHome = process.env.HOME;
     tmp = mkProject();
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "engram-pi-aliassearch-"));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-pi-aliassearch-"));
     process.chdir(tmp);
     process.env.HOME = home;
   });
@@ -1735,11 +1735,11 @@ describe("engram extension / search aliases (ENG-47)", () => {
 
   const searchTool = (): RegisteredTool => {
     const { pi, tools } = fakePi();
-    engramExtension(pi);
-    return tools.find((t) => t.name === "engram_search")!;
+    noteExtension(pi);
+    return tools.find((t) => t.name === "foretext_search")!;
   };
 
-  it("engram_search description mentions alias scoring without alias: syntax (ENG-47)", () => {
+  it("foretext_search description mentions alias scoring without alias: syntax (ENG-47)", () => {
     const search = searchTool();
     expect(search.description).toMatch(/aliases/i);
     expect(search.description).toMatch(/tags score highest, then aliases/i);

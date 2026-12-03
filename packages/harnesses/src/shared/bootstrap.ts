@@ -1,14 +1,14 @@
-import { effectiveStatus, type Engram } from "@engram/core";
+import { effectiveStatus, type Note } from "@foretext/core";
 
 export type BootstrapReason = "pinned" | "important-decision" | "critical-preference";
 export interface BootstrapCandidate {
-  entry: Engram;
+  entry: Note;
   reason: BootstrapReason;
 }
 
 /** Stable author-curated priority, independent of filesystem chronology. */
 export function bootstrapCandidates(
-  entries: ReadonlyArray<Engram>,
+  entries: ReadonlyArray<Note>,
   options: { now: number; includeInactive: boolean; includeScoped: boolean },
 ): { candidates: BootstrapCandidate[]; excluded: Record<string, number> } {
   const candidates: BootstrapCandidate[] = [];

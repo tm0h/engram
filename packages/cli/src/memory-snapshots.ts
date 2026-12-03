@@ -5,11 +5,14 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { promisify } from "node:util";
 import {
+  DEFAULT_NOTES_NAME,
   DEFAULT_STORE_NAME,
+  LEGACY_NOTES_NAME,
   LEGACY_STORE_NAME,
+  notesDirectoryName,
   projectStoreName,
   ValidationError,
-} from "@engram/core";
+} from "@foretext/core";
 import { Effect, Result } from "effect";
 
 const exec = promisify(execFile);
@@ -174,12 +177,12 @@ export function memorySnapshots(cwd: string, revision?: string) {
     );
     if (Result.isFailure(found))
       return yield* Effect.fail(
-        new ValidationError({ message: "Run engram diff inside a Git working tree." }),
+        new ValidationError({ message: "Run foretext diff inside a Git working tree." }),
       );
     const root = found.success;
     const prefix = yield* projectPrefix(root, start);
     const storeName = projectStoreName(join(root, ...prefix));
-    const segments = [...prefix, storeName, "engrams"];
+    const segments = [...prefix, storeName, notesDirectoryName(join(root, ...prefix, storeName))];
     const git = gitAt(root);
     const comparison = yield* resolveComparison(git, revision);
     const blobs = new GitBlobReader(root, git);
@@ -187,10 +190,10 @@ export function memorySnapshots(cwd: string, revision?: string) {
       close: blobs.close(),
       comparison,
       project: prefix.join("/") || ".",
-      from: gitSnapshot(git, blobs, comparison.from, prefix, storeName),
+      from: gitSnapshot(git, blobs, comparison.from, prefix, segments),
       to:
         comparison.to.kind === "commit"
-          ? gitSnapshot(git, blobs, comparison.to, prefix, storeName)
+          ? gitSnapshot(git, blobs, comparison.to, prefix, segments)
           : workingSnapshot(root, segments),
     };
   });
@@ -358,10 +361,10 @@ function gitSnapshot(
   blobs: GitBlobReader,
   commit: Commit,
   prefix: string[],
-  storeName: string,
+  workingSegments: string[],
 ): SnapshotSource {
   return {
-    directory: [...prefix, storeName, "engrams"].join("/"),
+    directory: workingSegments.join("/"),
     list: () =>
       Effect.gen(function* () {
         let tree = commit.sha;
@@ -394,13 +397,20 @@ function gitSnapshot(
         if (store.mode !== "040000" || name === null) {
           return yield* Effect.fail(new Error("Expected a Git tree at the store path"));
         }
-        const [engrams] = yield* treeEntries(git, store.sha, "engrams");
-        if (!engrams) return [];
-        if (engrams.mode !== "040000") {
+        const [legacyNotes] = yield* treeEntries(git, store.sha, LEGACY_NOTES_NAME);
+        const [notes] = legacyNotes
+          ? [legacyNotes]
+          : yield* treeEntries(git, store.sha, DEFAULT_NOTES_NAME);
+        if (!notes) return [];
+        if (notes.mode !== "040000") {
           return yield* Effect.fail(new Error("Expected a Git tree at the store path"));
         }
-        tree = engrams.sha;
-        const directory = [...prefix, name, "engrams"].join("/");
+        tree = notes.sha;
+        const directory = [
+          ...prefix,
+          name,
+          legacyNotes ? LEGACY_NOTES_NAME : DEFAULT_NOTES_NAME,
+        ].join("/");
         return (yield* treeEntries(git, tree))
           .filter(({ name }) => name.endsWith(".md"))
           .map(({ name, mode, sha }) => {

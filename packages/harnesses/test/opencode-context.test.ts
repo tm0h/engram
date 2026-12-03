@@ -4,18 +4,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Hooks, PluginInput } from "@opencode-ai/plugin";
-import { projectConfigPath, projectEngramsDir } from "@engram/core";
+import { projectConfigPath, projectNotesDir } from "@foretext/core";
 import {
   createContextTransform,
   MAX_SESSIONS,
   type ActiveRequest,
 } from "../src/opencode/context-transform.js";
-import engramPlugin from "../src/opencode/index.js";
+import notePlugin from "../src/opencode/index.js";
 
 import { frameRecall } from "../src/shared/recall-frame.js";
 import { readStats } from "../src/shared/stats.js";
 
-const MARKER = "<engram-memory>";
+const MARKER = "<foretext-memory>";
 const block = (text: string) => frameRecall(`project/0001 note ${JSON.stringify(text)}`);
 const source = (title: string) => ({
   source: "recall" as const,
@@ -253,7 +253,7 @@ describe("OpenCode plugin contextual delivery", () => {
 
   const project = (name: string) => {
     const directory = path.join(root, name);
-    fs.mkdirSync(projectEngramsDir(directory), { recursive: true });
+    fs.mkdirSync(projectNotesDir(directory), { recursive: true });
     fs.writeFileSync(
       projectConfigPath(directory),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
@@ -262,7 +262,7 @@ describe("OpenCode plugin contextual delivery", () => {
   };
 
   const seed = (directory: string, id: string, title: string, body: string, pinned = false) => {
-    const filename = path.join(projectEngramsDir(directory), `${id}-${title.toLowerCase()}.md`);
+    const filename = path.join(projectNotesDir(directory), `${id}-${title.toLowerCase()}.md`);
     fs.writeFileSync(
       filename,
       [
@@ -282,22 +282,22 @@ describe("OpenCode plugin contextual delivery", () => {
   };
 
   const setup = async (client?: ReturnType<typeof fakeClient>) => {
-    const hooks = await engramPlugin({ directory: workspace, client } as unknown as PluginInput);
+    const hooks = await notePlugin({ directory: workspace, client } as unknown as PluginInput);
     const render = async (id = "s1", out = base()) => {
       await hooks["experimental.chat.system.transform"]!(input(id), out);
       return out.system;
     };
-    const write = (tool: "engram_add" | "engram_edit", args: unknown, directory = worktree) =>
+    const write = (tool: "foretext_add" | "foretext_edit", args: unknown, directory = worktree) =>
       hooks.tool![tool].execute(args as never, { sessionID: "s1", directory } as never);
     return { hooks, render, write };
   };
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), "engram-octx-"));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-octx-"));
     workspace = project("init");
     worktree = project("worktree");
     const home = path.join(root, "home");
-    fs.mkdirSync(path.join(home, ".engram"), { recursive: true });
+    fs.mkdirSync(path.join(home, ".foretext"), { recursive: true });
     vi.stubEnv("HOME", home);
     turns = new Map([
       ["s1", { directory: worktree, text: "bluebird" }],
@@ -342,7 +342,7 @@ describe("OpenCode plugin contextual delivery", () => {
   });
 
   it("records delivered context per transform, including a fallback and an exhausted cached budget", async () => {
-    vi.stubEnv("ENGRAM_STATS", "on");
+    vi.stubEnv("FORETEXT_STATS", "on");
     seed(worktree, "0001", "Bluebird", "bluebird rollout advice", true);
     const { hooks, render } = await setup(fakeClient(turns));
     const recalled = (await render()).at(-1)!;
@@ -363,9 +363,9 @@ describe("OpenCode plugin contextual delivery", () => {
       });
     });
     const context = { sessionID: "s1", directory: worktree } as never;
-    await hooks.tool!.engram_context.execute({}, context);
-    await hooks.tool!.engram_search.execute({ query: "bluebird", offset: 1 }, context);
-    await hooks.tool!.engram_show.execute({ id: "0001" }, context);
+    await hooks.tool!.foretext_context.execute({}, context);
+    await hooks.tool!.foretext_search.execute({ query: "bluebird", offset: 1 }, context);
+    await hooks.tool!.foretext_show.execute({ id: "0001" }, context);
     expect(await Effect.runPromise(readStats())).toMatchObject({
       events: 6,
       loads: { total: 4, withContext: 3 },
@@ -376,13 +376,13 @@ describe("OpenCode plugin contextual delivery", () => {
 
   it("delivers the skipped-file warning on weak requests with no usable rows", async () => {
     fs.writeFileSync(
-      path.join(projectEngramsDir(worktree), "0001-broken.md"),
+      path.join(projectNotesDir(worktree), "0001-broken.md"),
       "---\ninvalid: [\n---",
     );
     const { render } = await setup(fakeClient(turns));
     const rendered = (await render()).join("\n");
     expect(rendered).toContain(
-      "Engram memory is incomplete. Skipped 1 unreadable or invalid file.",
+      "Foretext memory is incomplete. Skipped 1 unreadable or invalid file.",
     );
     expect(occurrences([rendered])).toBe(1);
   });
@@ -394,9 +394,9 @@ describe("OpenCode plugin contextual delivery", () => {
     await render("s2");
     seed(worktree, "0002", "Bluebird2", "bluebird out-of-band advice");
     for (const [tool, args] of [
-      ["engram_add", { title: " ", body: "invalid" }],
-      ["engram_edit", { id: "0001", title: " " }],
-      ["engram_add", { title: "Bluebird blocked", body: "AKIAIOSFODNN7EXAMPLE" }],
+      ["foretext_add", { title: " ", body: "invalid" }],
+      ["foretext_edit", { id: "0001", title: " " }],
+      ["foretext_add", { title: "Bluebird blocked", body: "AKIAIOSFODNN7EXAMPLE" }],
     ] as const) {
       const failed = await write(tool, args);
       expect(failed).toMatchObject({ metadata: { isError: true } });
@@ -406,13 +406,13 @@ describe("OpenCode plugin contextual delivery", () => {
       expect((await render()).join("\n")).not.toContain("out-of-band advice");
     }
     expect(
-      await write("engram_add", { title: "Bluebird new", body: "bluebird new advice" }),
+      await write("foretext_add", { title: "Bluebird new", body: "bluebird new advice" }),
     ).toMatchObject({ metadata: { isError: false } });
     for (const id of ["s1", "s2"]) {
       expect((await render(id)).join("\n")).toContain("bluebird new advice");
     }
     expect(
-      await write("engram_edit", { id: "0001", body: "bluebird corrected advice" }),
+      await write("foretext_edit", { id: "0001", body: "bluebird corrected advice" }),
     ).toMatchObject({ metadata: { isError: false } });
     expect((await render("s2")).join("\n")).toContain("bluebird corrected advice");
     expect((await render("s2")).join("\n")).not.toContain("bluebird initial advice");
@@ -439,7 +439,7 @@ describe("OpenCode plugin contextual delivery", () => {
     expect(await render()).toEqual(base().system);
     turns.set("s1", { directory: worktree, text: "bluebird" });
     fs.writeFileSync(
-      path.join(root, "home", ".engram", "config.json"),
+      path.join(root, "home", ".foretext", "config.json"),
       JSON.stringify({ version: 1, autoContext: "off" }),
     );
     expect(await (await setup(client)).render()).toEqual(base().system);

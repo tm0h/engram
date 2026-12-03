@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { ValidationError } from "@engram/core";
+import { ValidationError } from "@foretext/core";
 import { out } from "../io.js";
 import { compareProjectMemory, maxDiffDetails, type MemoryDiff } from "../memory-diff.js";
 

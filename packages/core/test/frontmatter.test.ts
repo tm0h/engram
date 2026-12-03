@@ -261,7 +261,7 @@ describe("validateEntry", () => {
   });
 
   it("validates accepted timestamp forms", () => {
-    // canonical UTC (what engram writes), no-milliseconds, and explicit offsets
+    // canonical UTC (what note writes), no-milliseconds, and explicit offsets
     expect(validateEntry(raw({ created: "2025-08-15T10:00:00.000Z" })).issues).toEqual([]);
     expect(validateEntry(raw({ created: "2025-08-15T10:00:00Z" })).issues).toEqual([]);
     expect(validateEntry(raw({ created: "2025-08-15T12:00:00+02:00" })).issues).toEqual([]);
@@ -297,7 +297,7 @@ describe("validateEntry", () => {
   it("rejects updated before created but keeps the entry usable", () => {
     const v = validateEntry(raw({ updated: "2025-08-15T09:59:59.000Z" })); // before created 10:00
     expect(codes(v)).toEqual(["updated_before_created"]);
-    // the defect is diagnosed, not hidden: the entry still becomes an Engram
+    // the defect is diagnosed, not hidden: the entry still becomes an Note
     expect(v.frontmatter).toBeDefined();
   });
 

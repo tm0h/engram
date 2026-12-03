@@ -1,4 +1,4 @@
-import { evaluateCase } from "@engram/core/corpus";
+import { evaluateCase } from "@foretext/core/corpus";
 import { abstentionEligible } from "../../abstention.js";
 import { parseQuery } from "../../query.js";
 import { normalizeText } from "../../tokenize.js";
@@ -27,14 +27,14 @@ export const evaluateIntentAbstention: EvaluateFn = (entries, query, now) => {
 
   const exactQuery = normalizeText(query.query.trim());
   if (
-    results.some(({ engram }) =>
-      engram.triggers?.some((trigger) => normalizeText(trigger.trim()) === exactQuery),
+    results.some(({ note }) =>
+      note.triggers?.some((trigger) => normalizeText(trigger.trim()) === exactQuery),
     )
   ) {
     return results;
   }
 
-  const evidence = results.map(({ engram }) => [fold(engram.title), fold(engram.body)]);
+  const evidence = results.map(({ note }) => [fold(note.title), fold(note.body)]);
   // Require all requested relations in one result. Scan title and body
   // independently so words across field boundaries cannot form a phrase.
   return evidence.some((fields) =>

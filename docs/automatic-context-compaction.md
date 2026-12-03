@@ -49,7 +49,7 @@ sentence does not suppress a row. The next request can receive the same
 memory when its prompt lacks that evidence. The hooks cache retrieval inputs
 independently of compaction and recalculate fit against the live prompt.
 
-`ENGRAM_DEBUG=1` emits one JSON record per compaction to stderr. It reports
+`FORETEXT_DEBUG=1` emits one JSON record per compaction to stderr. It reports
 the method, headroom source, effective and used units, selected, deduplicated,
 omitted and truncated scoped IDs, and counts for skipped files and candidate
 windows. These records contain no titles, excerpts, or prompt text.
@@ -60,7 +60,7 @@ windows. These records contain no titles, excerpts, or prompt text.
 Run the fixture comparison with:
 
 ```sh
-ENGRAM_PRINT_COMPACTION_EVAL=1 pnpm exec vp test run packages/harnesses/test/automatic-compaction-application.test.ts
+FORETEXT_PRINT_COMPACTION_EVAL=1 pnpm exec vp test run packages/harnesses/test/automatic-compaction-application.test.ts
 ```
 
 Each adapter receives the same four tasks and store in both arms. The

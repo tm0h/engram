@@ -5,10 +5,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const [root, fixture] = process.argv.slice(2);
-const bin = process.env.ENGRAM_E2E_BIN!;
+const bin = process.env.FORETEXT_E2E_BIN!;
 const text = "Remember that Violet uses signed fixture bundles.";
 const decision = "We decided to use whole snapshots so the mirror can recover offline.";
-const notice = "Engram staged 1 candidate for review. Run engram pending list --scope all.";
+const notice = "Note staged 1 candidate for review. Run foretext pending list --scope all.";
 
 if (fixture) {
   const dist = dirname(realpathSync(bin));
@@ -77,7 +77,7 @@ if (fixture) {
     const cwd = join(root, name);
     mkdirSync(cwd);
     cli(cwd, ["init", "--untracked"]);
-    const canonical = join(cwd, ".foretext/engrams");
+    const canonical = join(cwd, ".foretext/notes");
     const queue = join(cwd, ".foretext/pending");
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), cwd, name], {
       cwd,

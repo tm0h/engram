@@ -1,8 +1,8 @@
 import { it, expect } from "vite-plus/test";
 import { bootstrapCandidates } from "../src/shared/bootstrap.js";
-import type { Engram } from "@engram/core";
+import type { Note } from "@foretext/core";
 const now = Date.parse("2026-11-16T12:00:00Z");
-const entry = (id: string, extra: Partial<Engram> = {}): Engram => ({
+const entry = (id: string, extra: Partial<Note> = {}): Note => ({
   id,
   title: "Entry",
   type: "note",

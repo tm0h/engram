@@ -48,7 +48,7 @@ export interface FooterArgs {
   readonly to: number;
   readonly total: number;
   readonly nextOffset: number | null;
-  /** Pre-rendered next call, e.g. `engram_context({"offset":25})`. */
+  /** Pre-rendered next call, e.g. `foretext_context({"offset":25})`. */
   readonly nextCall?: string;
 }
 

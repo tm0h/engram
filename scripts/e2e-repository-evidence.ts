@@ -65,7 +65,7 @@ const original = add(
   "Run pnpm release:quartz.",
 );
 const legacy = add("Existing file reference", "release.txt", "Read the migration report.");
-const canonical = join(root, ".foretext", "engrams");
+const canonical = join(root, ".foretext", "notes");
 const originalPath = join(
   canonical,
   readdirSync(canonical).find((name) => name.startsWith(original))!,

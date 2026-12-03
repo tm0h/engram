@@ -12,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { stringifyFrontmatter } from "@engram/core";
+import { stringifyFrontmatter } from "@foretext/core";
 import { Effect } from "effect";
 import { compareProjectMemory as compareEffect } from "../src/memory-diff.js";
 
@@ -38,7 +38,7 @@ const put = (name: string, id: string, fields: Record<string, unknown> = {}) =>
   );
 
 beforeEach(() => {
-  repo = mkdtempSync(join(tmpdir(), "engram-diff-"));
+  repo = mkdtempSync(join(tmpdir(), "foretext-diff-"));
   git("init", "--quiet");
   git("config", "user.email", "fixture@example.invalid");
   git("config", "user.name", "Diff Fixture");
@@ -58,6 +58,7 @@ describe("project memory diff", () => {
     put("0001-original.md", "0001");
     const from = commit();
     renameSync(join(repo, ".engram"), join(repo, ".foretext"));
+    renameSync(join(repo, ".foretext/engrams"), join(repo, ".foretext/notes"));
     const to = commit();
 
     for (const revision of [undefined, `${from}..${to}`]) {
@@ -177,7 +178,7 @@ describe("project memory diff", () => {
     put("0122-readable.md", "0122", { pinned: true });
     const to = commit();
 
-    const toolDir = mkdtempSync(join(tmpdir(), "engram-diff-git-"));
+    const toolDir = mkdtempSync(join(tmpdir(), "foretext-diff-git-"));
     const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
     const log = join(toolDir, "requests");
     const wrapper = join(toolDir, "git");
@@ -250,7 +251,7 @@ fi
     put("0001-entry.md", "0001", { pinned: true });
     const to = commit();
 
-    const toolDir = mkdtempSync(join(tmpdir(), "engram-diff-legacy-git-"));
+    const toolDir = mkdtempSync(join(tmpdir(), "foretext-diff-legacy-git-"));
     const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
     const wrapper = join(toolDir, "git");
     writeFileSync(

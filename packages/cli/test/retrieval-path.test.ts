@@ -10,7 +10,7 @@ const cli = join(repo, "packages/cli/src/index.ts");
 // Load TypeScript in Node directly; the tsx executable requires an IPC socket.
 const loader = join(repo, "node_modules/tsx/dist/loader.mjs");
 it("accepts path filtering on search and rejects it on unsupported commands", () => {
-  const root = mkdtempSync(join(tmpdir(), "engram-path-review-"));
+  const root = mkdtempSync(join(tmpdir(), "foretext-path-review-"));
   const env = { ...process.env, HOME: root };
   const run = (...args: string[]) =>
     execFileSync(process.execPath, ["--import", loader, cli, ...args], {

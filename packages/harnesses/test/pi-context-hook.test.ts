@@ -8,13 +8,13 @@ import type {
   ExtensionContext,
   SessionStartEvent,
 } from "@earendil-works/pi-coding-agent";
-import { projectConfigPath, projectEngramsDir } from "@engram/core";
+import { projectConfigPath, projectNotesDir } from "@foretext/core";
 import type { AutomaticContextResult } from "../src/shared/automatic-compaction.js";
 import { frameRecall } from "../src/shared/recall-frame.js";
 import { registerAutoContext, type AutoContextLoader } from "../src/pi/context-hook.js";
-import engramExtension from "../src/pi/index.js";
-import { registerEngramCommand } from "../src/pi/commands.js";
-import { registerEngramTools } from "../src/pi/tools.js";
+import noteExtension from "../src/pi/index.js";
+import { registerNoteCommand } from "../src/pi/commands.js";
+import { registerNoteTools } from "../src/pi/tools.js";
 
 /* --------------------------- fake pi harness --------------------------- */
 
@@ -289,12 +289,12 @@ const seedEntry = (root: string, id: string, title: string): void => {
     "created: 2026-08-16T10:00:00.000Z",
     "updated: 2026-08-16T10:00:00.000Z",
   ].join("\n");
-  fs.writeFileSync(path.join(projectEngramsDir(root), `${id}-entry.md`), `---\n${fm}\n---\nbody\n`);
+  fs.writeFileSync(path.join(projectNotesDir(root), `${id}-entry.md`), `---\n${fm}\n---\nbody\n`);
 };
 
 const mkProject = (): string => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-pihook-"));
-  fs.mkdirSync(projectEngramsDir(tmp), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-pihook-"));
+  fs.mkdirSync(projectNotesDir(tmp), { recursive: true });
   fs.writeFileSync(
     projectConfigPath(tmp),
     JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
@@ -311,8 +311,8 @@ describe("pi extension / auto-context integration", () => {
     orig = process.cwd();
     origHome = process.env.HOME;
     tmp = mkProject();
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "engram-pihookhome-"));
-    fs.mkdirSync(path.join(home, ".engram", "engrams"), { recursive: true });
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-pihookhome-"));
+    fs.mkdirSync(path.join(home, ".foretext", "notes"), { recursive: true });
     process.chdir(tmp);
     process.env.HOME = home;
   });
@@ -327,7 +327,7 @@ describe("pi extension / auto-context integration", () => {
   it("delivers relevant excerpts into the first system prompt", async () => {
     seedEntry(tmp, "0001", "Seeded decision");
     const { pi, handlers } = fullFakePi();
-    engramExtension(pi);
+    noteExtension(pi);
 
     const { ctx } = evtCtx({ cwd: tmp });
     handlers.get("session_start")!(sessionStart("startup"), ctx);
@@ -336,17 +336,17 @@ describe("pi extension / auto-context integration", () => {
     };
 
     expect(res.systemPrompt).toContain('project/0001 decision "Seeded decision" — "body"');
-    expect(countOf(res.systemPrompt!, "<engram-memory>")).toBe(1);
+    expect(countOf(res.systemPrompt!, "<foretext-memory>")).toBe(1);
     await expect(
       handlers.get("before_agent_start")!(agentStart(BASE, "volcano"), ctx),
     ).resolves.toBeUndefined();
   });
 
-  it("a successful engram_add invalidates the cache; the next prompt sees the new entry", async () => {
+  it("a successful foretext_add invalidates the cache; the next prompt sees the new entry", async () => {
     seedEntry(tmp, "0001", "Seeded decision");
     const { pi, handlers, tools } = fullFakePi();
-    engramExtension(pi);
-    const add = tools.find((t) => t.name === "engram_add")!;
+    noteExtension(pi);
+    const add = tools.find((t) => t.name === "foretext_add")!;
 
     const { ctx } = evtCtx({ cwd: tmp });
     handlers.get("session_start")!(sessionStart("startup"), ctx);
@@ -371,14 +371,14 @@ describe("pi extension / auto-context integration", () => {
       systemPrompt?: string;
     };
     expect(second.systemPrompt).toContain("Chose Postgres");
-    expect(countOf(second.systemPrompt!, "<engram-memory>")).toBe(1);
+    expect(countOf(second.systemPrompt!, "<foretext-memory>")).toBe(1);
   });
 
-  it("a successful engram_edit invalidates the cache; the next prompt sees the edited title", async () => {
+  it("a successful foretext_edit invalidates the cache; the next prompt sees the edited title", async () => {
     seedEntry(tmp, "0001", "Seeded decision");
     const { pi, handlers, tools } = fullFakePi();
-    engramExtension(pi);
-    const edit = tools.find((t) => t.name === "engram_edit")!;
+    noteExtension(pi);
+    const edit = tools.find((t) => t.name === "foretext_edit")!;
 
     const { ctx } = evtCtx({ cwd: tmp });
     handlers.get("session_start")!(sessionStart("startup"), ctx);
@@ -404,19 +404,19 @@ describe("pi extension / auto-context integration", () => {
     };
     expect(second.systemPrompt).toContain("Edited decision");
     expect(second.systemPrompt).not.toContain("Seeded decision");
-    expect(countOf(second.systemPrompt!, "<engram-memory>")).toBe(1);
+    expect(countOf(second.systemPrompt!, "<foretext-memory>")).toBe(1);
   });
 
   it("abstains after disabling recall even when the same query just matched", async () => {
     seedEntry(tmp, "0001", "Seeded decision");
     const { pi, handlers } = fullFakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const { ctx } = evtCtx({ cwd: tmp });
     const before = handlers.get("before_agent_start")!;
     const event = agentStart(BASE);
     await expect(before(event, ctx)).resolves.toHaveProperty("systemPrompt");
     fs.writeFileSync(
-      path.join(home, ".engram", "config.json"),
+      path.join(home, ".foretext", "config.json"),
       JSON.stringify({ version: 1, autoContext: "off" }),
     );
     await expect(before(event, ctx)).resolves.toBeUndefined();
@@ -424,13 +424,13 @@ describe("pi extension / auto-context integration", () => {
 
   it("fails open on an empty store or unreadable configuration", async () => {
     const { pi, handlers } = fullFakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const { ctx } = evtCtx({ cwd: tmp, hasUI: false });
     const before = handlers.get("before_agent_start")!;
     await expect(before(agentStart(BASE), ctx)).resolves.toBeUndefined();
 
     seedEntry(tmp, "0001", "Seeded decision");
-    fs.writeFileSync(path.join(home, ".engram", "config.json"), "{broken");
+    fs.writeFileSync(path.join(home, ".foretext", "config.json"), "{broken");
     await expect(before(agentStart(BASE), ctx)).resolves.toBeUndefined();
   });
 
@@ -443,13 +443,13 @@ describe("pi extension / auto-context integration", () => {
           resolve = done;
         }),
     });
-    registerEngramTools(pi, { onWriteSuccess: invalidate });
-    registerEngramCommand(pi, { onWriteSuccess: invalidate });
+    registerNoteTools(pi, { onWriteSuccess: invalidate });
+    registerNoteCommand(pi, { onWriteSuccess: invalidate });
 
     const { ctx } = evtCtx({ cwd: tmp });
     const before = handlers.get("before_agent_start")!;
-    const add = tools.find((tool) => tool.name === "engram_add")!;
-    const slash = commands.get("engram")!;
+    const add = tools.find((tool) => tool.name === "foretext_add")!;
+    const slash = commands.get("foretext")!;
     const event = agentStart(BASE);
 
     const surviving = before(event, ctx);
@@ -481,12 +481,12 @@ describe("pi extension / auto-context integration", () => {
     await expect(beforeSlashWrite).resolves.toBeUndefined();
   });
 
-  it("recalls successful /engram add and edit writes on following prompts", async () => {
+  it("recalls successful /foretext add and edit writes on following prompts", async () => {
     const { pi, handlers, commands } = fullFakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     const { ctx } = evtCtx({ cwd: tmp });
     const before = handlers.get("before_agent_start")!;
-    const slash = commands.get("engram")!;
+    const slash = commands.get("foretext")!;
     const event = agentStart(BASE, "slash");
 
     await expect(before(event, ctx)).resolves.toBeUndefined();
@@ -504,21 +504,21 @@ describe("pi extension / auto-context integration", () => {
   it("still registers the five tools and keeps their results unchanged", async () => {
     seedEntry(tmp, "0001", "Seeded decision");
     const { pi, tools } = fullFakePi();
-    engramExtension(pi);
+    noteExtension(pi);
     expect(tools.map((t) => t.name)).toEqual([
-      "engram_context",
-      "engram_search",
-      "engram_show",
-      "engram_add",
-      "engram_edit",
+      "foretext_context",
+      "foretext_search",
+      "foretext_show",
+      "foretext_add",
+      "foretext_edit",
     ]);
-    const context = tools.find((t) => t.name === "engram_context")!;
+    const context = tools.find((t) => t.name === "foretext_context")!;
     const digest = (await context.execute("call-1", {})) as {
       content: Array<{ text: string }>;
       isError: boolean;
     };
     expect(digest.isError).toBe(false);
     expect(digest.content[0].text).toContain("Seeded decision");
-    expect(digest.content[0].text).not.toContain("<engram-memory>");
+    expect(digest.content[0].text).not.toContain("<foretext-memory>");
   });
 });

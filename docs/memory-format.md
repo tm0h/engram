@@ -1,8 +1,8 @@
 # Memory file format
 
-Each engram is `<scope-dir>/<id>-<slug>.md`. Ids are ULID-style (timestamp +
+Each note is `<scope-dir>/<id>-<slug>.md`. Ids are ULID-style (timestamp +
 randomness): collision-resistant across machines without coordination,
-sortable by creation time to the millisecond, so new engrams merge cleanly in
+sortable by creation time to the millisecond, so new notes merge cleanly in
 git. Legacy `NNNN`-style ids from older versions still work; if you ever hit
 duplicates (hand-written or legacy `0001`-style), `foretext dedupe` repairs
 them.
@@ -54,12 +54,12 @@ and the [manual context budget](context-token-budget.md#selection-and-flags).
   `superseded` without naming its replacement.
 - `reviewAfter` / `expires`: ISO 8601 timestamps with an explicit zone (the
   same forms as `created`/`updated`, e.g. `2026-01-01T00:00:00.000Z`). They are
-  advisory: engram never deletes or rewrites an entry because a date passed.
+  advisory: note never deletes or rewrites an entry because a date passed.
 - `sourceType`: exactly `conversation`, `file`, `url`, `command`, or `other`.
   `sourceRef`: a non-empty reference such as a relative path, URL, command, or
   conversation note. The two are independent; neither is required.
 - `related`: an optional ordered list of exact entry ids in the same scope.
-  Links are directional one-way metadata: engram never writes a reciprocal
+  Links are directional one-way metadata: note never writes a reciprocal
   key to the target, target existence is advisory (a missing id is only a
   `related_not_found` warning, and an id claimed by two same-scope files is
   a `related_ambiguous` warning, so forward references are fine), and

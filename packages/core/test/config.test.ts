@@ -93,7 +93,7 @@ describe("ConfigRepo / global auto-context keys", () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  const globalPath = () => path.join(tmp, ".engram", "config.json");
+  const globalPath = () => path.join(tmp, ".foretext", "config.json");
   const writeGlobal = (data: unknown) => {
     fs.mkdirSync(path.dirname(globalPath()), { recursive: true });
     fs.writeFileSync(globalPath(), typeof data === "string" ? data : JSON.stringify(data));
@@ -447,11 +447,11 @@ describe("ConfigRepo / secret-scan keys (ENG-15)", () => {
   });
 
   const writeProject = (data: unknown) => {
-    fs.mkdirSync(path.join(proj, ".engram"), { recursive: true });
+    fs.mkdirSync(path.join(proj, ".foretext"), { recursive: true });
     fs.writeFileSync(projectConfigPath(proj), JSON.stringify(data, null, 2));
   };
   const writeGlobal = (data: unknown) => {
-    fs.mkdirSync(path.join(home, ".engram"), { recursive: true });
+    fs.mkdirSync(path.join(home, ".foretext"), { recursive: true });
     fs.writeFileSync(globalConfigPath(), JSON.stringify(data, null, 2));
   };
 

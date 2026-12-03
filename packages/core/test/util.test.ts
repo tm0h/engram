@@ -19,8 +19,8 @@ describe("slugify", () => {
   it("collapses non-alphanumerics", () => {
     expect(slugify("auth / oauth 2.0")).toBe("auth-oauth-2-0");
   });
-  it("falls back to 'engram' when empty", () => {
-    expect(slugify("!!!")).toBe("engram");
+  it("falls back to 'note' when empty", () => {
+    expect(slugify("!!!")).toBe("note");
   });
   it("caps length at 60", () => {
     expect(slugify("x".repeat(200)).length).toBe(60);

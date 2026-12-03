@@ -1,5 +1,5 @@
 {
-  "name": "engram",
+  "name": "foretext",
   "description": "Git-native memory for Claude Code: record and recall decisions, gotchas, and conventions with Foretext. Project memory is committed and shared with the team; personal memory stays on your machine.",
   "version": "0.7.0",
   "author": {

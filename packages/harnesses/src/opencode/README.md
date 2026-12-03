@@ -2,7 +2,7 @@
 
 The published [`foretext`](https://www.npmjs.com/package/foretext) npm
 package doubles as an [OpenCode](https://opencode.ai) plugin. Adding it to
-OpenCode gives the agent native engram tools with typed, validated parameters.
+OpenCode gives the agent native note tools with typed, validated parameters.
 The tools run in-process against the same store as the CLI—no CLI-on-PATH
 shelling out and no prompt pasting.
 
@@ -35,7 +35,7 @@ OpenCode session directory, so separate workspaces do not share project scope.
 ## Automatic context (experimental)
 
 OpenCode's `experimental.chat.system.transform` hook can add one
-`<engram-memory>` block per model request. Foretext uses the active assistant
+`<foretext-memory>` block per model request. Foretext uses the active assistant
 turn's working directory and the user text from its parent message. Follow-up
 requests can retrieve different memories in the same session. The native
 tools use the directory supplied on each tool call.
@@ -46,7 +46,7 @@ tools use the directory supplied on each tool call.
   and global context cap, skips evidence already in the active prompt, and
   keeps each excerpt tied to its scope and ID.
 - The plugin caches the latest result per session for up to 30 seconds and
-  retains at most 100 sessions. An approved `engram_add` or `engram_edit`
+  retains at most 100 sessions. An approved `foretext_add` or `foretext_edit`
   clears the plugin's cache because sessions can share a project or personal
   store. Session deletion clears that session's entry.
 - Automatic delivery leaves the prompt usable when the session or SDK data is
@@ -64,12 +64,12 @@ foretext config set autoContextScope both      # project (default) | personal | 
 foretext config set autoContextLimit 10        # entries per digest, 1..100 (default 25)
 ```
 
-Use `engram_context` to read the workspace digest on demand and
-`engram_search` when you need more detailed recall.
+Use `foretext_context` to read the workspace digest on demand and
+`foretext_search` when you need more detailed recall.
 
 ## Capture for review
 
-Run `/engram-capture` without arguments in the OpenCode TUI to stage eligible
+Run `/foretext-capture` without arguments in the OpenCode TUI to stage eligible
 statements from the current root session. Foretext reports the result in a toast.
 Use `foretext pending list --scope all` to review the suggestions. The shared
 admission rules choose the scope and candidate text. Canonical memory changes
@@ -102,20 +102,20 @@ none of these surfaces identifies the end of a particular conversation.
 
 ## What you get
 
-| Tool             | What it does                                                                                                    |
-| ---------------- | --------------------------------------------------------------------------------------------------------------- |
-| `engram_context` | Digest one-liners (id · type · title · tags), decisions and pinned entries first, with `limit`/`offset` paging. |
-| `engram_search`  | Relevance search (tags > alias > title > type > body), paginated.                                               |
-| `engram_show`    | Full entry by id (unique prefixes work); long bodies are character-sliced with a next-call footer.              |
-| `engram_add`     | Record an entry (type defaults from project config; `scope` defaults to `project`, including outside a repo).   |
+| Tool               | What it does                                                                                                    |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `foretext_context` | Digest one-liners (id · type · title · tags), decisions and pinned entries first, with `limit`/`offset` paging. |
+| `foretext_search`  | Relevance search (tags > alias > title > type > body), paginated.                                               |
+| `foretext_show`    | Full entry by id (unique prefixes work); long bodies are character-sliced with a next-call footer.              |
+| `foretext_add`     | Record an entry (type defaults from project config; `scope` defaults to `project`, including outside a repo).   |
 
 ## Behavior notes
 
 Result footers name the exact next call (for example,
-`engram_context({"offset":25})`), and every result is capped at roughly 8 kB
+`foretext_context({"offset":25})`), and every result is capped at roughly 8 kB
 so a growing store cannot flood the context window. Outside a project, reads
 fall back to personal scope with a note; writes to an uninitialized project
-scope return an actionable `engram init` hint using the compatibility alias.
+scope return an actionable `foretext init` hint using the compatibility alias.
 
 Tool failures are returned as readable output with `metadata.isError: true`
 instead of throwing an opaque plugin error.

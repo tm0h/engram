@@ -26,11 +26,11 @@ describe("findProjectRoot", () => {
   });
   afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-  it("walks up to the dir containing .engram/config.json", async () => {
+  it("walks up to the dir containing .foretext/config.json", async () => {
     const root = path.join(tmp, "proj");
     const nested = path.join(root, "apps", "web");
     fs.mkdirSync(nested, { recursive: true });
-    fs.mkdirSync(path.join(root, ".engram"), { recursive: true });
+    fs.mkdirSync(path.join(root, ".foretext"), { recursive: true });
     fs.writeFileSync(projectConfigPath(root), "{}");
 
     const result = await withFsPath((fs, path) => findProjectRoot(fs, path, nested)).pipe(
@@ -41,12 +41,12 @@ describe("findProjectRoot", () => {
   });
 
   it("a malformed but present project config still identifies the project root", async () => {
-    // presence, not validity, marks an initialized project — so `engram check`
+    // presence, not validity, marks an initialized project — so `foretext check`
     // can report the actual config defect instead of "not initialized"
     const root = path.join(tmp, "proj");
     const nested = path.join(root, "apps", "web");
     fs.mkdirSync(nested, { recursive: true });
-    fs.mkdirSync(path.join(root, ".engram"), { recursive: true });
+    fs.mkdirSync(path.join(root, ".foretext"), { recursive: true });
     fs.writeFileSync(projectConfigPath(root), "{not json");
 
     const result = await withFsPath((fs, path) => findProjectRoot(fs, path, nested)).pipe(
@@ -64,12 +64,12 @@ describe("findProjectRoot", () => {
     expect(result).toBeNull();
   });
 
-  it("returns the repo root when .engram sits next to .git", async () => {
+  it("returns the repo root when .foretext sits next to .git", async () => {
     const root = path.join(tmp, "repo");
     const nested = path.join(root, "a", "b");
     fs.mkdirSync(nested, { recursive: true });
     fs.mkdirSync(path.join(root, ".git"), { recursive: true });
-    fs.mkdirSync(path.join(root, ".engram"), { recursive: true });
+    fs.mkdirSync(path.join(root, ".foretext"), { recursive: true });
     fs.writeFileSync(projectConfigPath(root), "{}");
 
     const result = await withFsPath((fs, path) => findProjectRoot(fs, path, nested)).pipe(
@@ -79,14 +79,14 @@ describe("findProjectRoot", () => {
     expect(result).toBe(root);
   });
 
-  it("does not cross a git boundary to find an outer .engram", async () => {
-    // Simulates a repo under $HOME while ~/.engram (the global setup) exists:
+  it("does not cross a git boundary to find an outer .foretext", async () => {
+    // Simulates a repo under $HOME while ~/.foretext (the global setup) exists:
     // discovery from inside the repo must not climb out of it.
     const outer = path.join(tmp, "home");
     const repo = path.join(outer, "code", "repo");
     fs.mkdirSync(path.join(repo, "apps", "web"), { recursive: true });
     fs.mkdirSync(path.join(repo, ".git"), { recursive: true });
-    fs.mkdirSync(path.join(outer, ".engram"), { recursive: true });
+    fs.mkdirSync(path.join(outer, ".foretext"), { recursive: true });
     fs.writeFileSync(projectConfigPath(outer), "{}");
 
     const result = await withFsPath((fs, path) =>
@@ -100,7 +100,7 @@ describe("findProjectRoot", () => {
     const repo = path.join(outer, "code", "repo");
     fs.mkdirSync(repo, { recursive: true });
     fs.mkdirSync(path.join(repo, ".git"), { recursive: true });
-    fs.mkdirSync(path.join(outer, ".engram"), { recursive: true });
+    fs.mkdirSync(path.join(outer, ".foretext"), { recursive: true });
     fs.writeFileSync(projectConfigPath(outer), "{}");
 
     const result = await withFsPath((fs, path) => findProjectRoot(fs, path, repo)).pipe(
@@ -110,10 +110,10 @@ describe("findProjectRoot", () => {
     expect(result).toBeNull();
   });
 
-  it("never treats the global ~/.engram as a project root", async () => {
+  it("never treats the global ~/.foretext as a project root", async () => {
     const homeSpy = vi.spyOn(os, "homedir").mockReturnValue(tmp);
     try {
-      fs.mkdirSync(path.join(tmp, ".engram"), { recursive: true });
+      fs.mkdirSync(path.join(tmp, ".foretext"), { recursive: true });
       fs.writeFileSync(projectConfigPath(tmp), "{}");
       const nested = path.join(tmp, "plain");
       fs.mkdirSync(nested, { recursive: true });

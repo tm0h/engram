@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { Engram, Scope } from "../src/domain.js";
+import type { Note, Scope } from "../src/domain.js";
 import type { DuplicateIdClaim, StoreDiagnostic, StoreScan } from "../src/integrity.js";
 import {
   computeLinkAdjacency,
@@ -16,7 +16,7 @@ import {
 /** New-format ids: 26 lowercase Crockford-base32 chars (timestamp + randomness). */
 const ULID26 = "01j2k3n4p5q6r7s8t9v0w1x2z";
 
-const mem = (over: Partial<Engram> & { id: string; title: string }): Engram => ({
+const mem = (over: Partial<Note> & { id: string; title: string }): Note => ({
   type: "note",
   tags: [],
   scope: "project",
@@ -44,7 +44,7 @@ const diag = (file: string): StoreDiagnostic => ({
 
 const scan = (over: {
   scope?: Scope;
-  entries?: ReadonlyArray<Engram>;
+  entries?: ReadonlyArray<Note>;
   duplicateIds?: ReadonlyArray<DuplicateIdClaim>;
   diagnostics?: ReadonlyArray<StoreDiagnostic>;
   omittedFiles?: number;
@@ -431,7 +431,7 @@ describe("computeLinkAdjacency (ENG-43)", () => {
       id: "0100",
       title: "Personal target",
       scope: "personal",
-      path: "/home/x/.engram/engrams/0100.md",
+      path: "/home/x/.foretext/engrams/0100.md",
     });
     const personalReferrer = mem({
       id: "0102",

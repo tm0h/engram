@@ -1,5 +1,5 @@
 import { effectiveStatus } from "./domain.js";
-import type { Engram, Scope } from "./domain.js";
+import type { Note, Scope } from "./domain.js";
 import { normalizeText } from "./tokenize.js";
 
 export interface WriteCandidate {
@@ -10,7 +10,7 @@ export interface WriteCandidate {
 
 const exactText = (value: string): string => value.replace(/\r\n?/g, "\n").trim().normalize("NFC");
 
-export const sameWriteContent = (a: Engram, b: Engram): boolean =>
+export const sameWriteContent = (a: Note, b: Note): boolean =>
   exactText(a.title) === exactText(b.title) && exactText(a.body) === exactText(b.body);
 
 const stopWords = new Set(
@@ -35,10 +35,10 @@ const overlap = (a: ReadonlySet<string>, b: ReadonlySet<string>) => {
 };
 
 export function findWriteCandidates(
-  proposed: Engram,
-  entries: ReadonlyArray<Engram>,
+  proposed: Note,
+  entries: ReadonlyArray<Note>,
   nowMs: number,
-  previous?: Engram,
+  previous?: Note,
   supersededId?: string,
 ): WriteCandidate[] {
   const contentChanged = previous === undefined || !sameWriteContent(previous, proposed);

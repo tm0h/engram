@@ -1,6 +1,6 @@
 /**
  * Scope resolution helpers. These are pure functions that take the already-
- * resolved project-root option (from EngramStore.projectRoot) so they stay free
+ * resolved project-root option (from NoteStore.projectRoot) so they stay free
  * of filesystem requirements.
  */
 import { Option } from "effect";

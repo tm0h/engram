@@ -2,30 +2,30 @@
  * ENG-37 shared CLI-variant guidance template (SPEC decision 5): one
  * bounded constant reused by project-local install targets that embed
  * agent guidance text (generic AGENTS.md block now, cursor rules body
- * later). Written for the `engram` CLI only: no harness tool names, no
+ * later). Written for the `foretext` CLI only: no harness tool names, no
  * hook targets, and never a claim that memory loads automatically. Bounded
  * at roughly 40 rendered lines; `install-targets.test.ts` pins the bound
  * and the required semantic elements.
  */
-export const ENGRAM_GUIDANCE_TEMPLATE = [
-  "# engram: recorded project memory",
+export const FORETEXT_GUIDANCE_TEMPLATE = [
+  "# foretext: recorded project memory",
   "",
   "Durable knowledge for this project (decisions, gotchas, conventions)",
-  "lives under `.foretext/` or an existing `.engram/` and is read and written with the `engram` CLI.",
+  "lives in the project memory store. Use `foretext where` to locate it.",
   "",
-  "- Session start: run `engram context` to load the recorded digest",
+  "- Session start: run `foretext context` to load the recorded digest",
   "  (decisions and pinned entries first). This is a manual step; nothing",
   "  loads it for you.",
-  '- Need specifics? `engram search "<keywords>"`, then `engram show <id>`',
+  '- Need specifics? `foretext search "<keywords>"`, then `foretext show <id>`',
   "  (unique id prefixes work).",
-  "- Record durable knowledge with `engram add`; pass `--type decision` for",
+  "- Record durable knowledge with `foretext add`; pass `--type decision` for",
   "  important choices and put the rationale plus rejected alternatives in",
   "  the body.",
   "  - Do record: decisions, debugging gotchas, conventions, durable facts.",
   "  - Do not record: transient state, secrets or credentials, anything the",
   "    user says not to store.",
-  "- Never hand-create files under the project store’s `engrams/` directory and never guess an",
-  "  id: `engram add` mints ids; change entries with `engram edit`.",
+  "- Never hand-create files in the project memory store and never guess an",
+  "  id: `foretext add` mints ids; change entries with `foretext edit`.",
   "- `--scope personal` keeps a note on this machine only (never",
   "  committed). The default project scope is committed and team-shared.",
   "",

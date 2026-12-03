@@ -11,8 +11,8 @@ const otherWorkspace = join(root, "personal workspace");
 const checkout = join(root, "project checkout");
 const host = join(root, "openclaw-state");
 const config = join(host, "openclaw.json");
-const skill = join(workspace, "skills", "engram-project-memory", "SKILL.md");
-const otherSkill = join(otherWorkspace, "skills", "engram-project-memory", "SKILL.md");
+const skill = join(workspace, "skills", "foretext-project-memory", "SKILL.md");
+const otherSkill = join(otherWorkspace, "skills", "foretext-project-memory", "SKILL.md");
 const personalMemory = join(otherWorkspace, "MEMORY.md");
 const hostMemory = join(workspace, "MEMORY.md");
 const read = (file: string) => readFileSync(file, "utf8");
@@ -29,7 +29,7 @@ const settings = `{
     defaults: { workspace: ${JSON.stringify(otherWorkspace)} },
     entries: {
       personal: {},
-      work: { workspace: ${JSON.stringify(workspace)}, skills: ["engram-project-memory"] },
+      work: { workspace: ${JSON.stringify(workspace)}, skills: ["foretext-project-memory"] },
     },
   },
   memory: { search: { provider: "openai", extraPaths: ["memory/reference.md"] } },
@@ -50,25 +50,25 @@ function run(command: string, args: string[], cwd: string) {
 const install = (...args: string[]) =>
   run(bin, ["install", "openclaw", "--root", workspace, ...args], checkout);
 const git = (...args: string[]) => run("git", args, checkout);
-const engram = (...args: string[]) => run(bin, args, checkout);
+const note = (...args: string[]) => run(bin, args, checkout);
 
-assert.match(install("--dry-run"), /write skills\/engram-project-memory\/SKILL\.md/);
+assert.match(install("--dry-run"), /write skills\/foretext-project-memory\/SKILL\.md/);
 assert.deepEqual(readdirSync(workspace), ["MEMORY.md"]);
 assert.equal(read(config), settings);
 
 assert.match(install("--yes"), /Installed 1 change\(s\) for openclaw/);
 const installed = read(skill);
-assert.match(installed, /^---\nname: engram-project-memory\n/);
-assert.match(installed, /engram context --scope project/);
-assert.match(installed, /engram search --scope project/);
+assert.match(installed, /^---\nname: foretext-project-memory\n/);
+assert.match(installed, /foretext context --scope project/);
+assert.match(installed, /foretext search --scope project/);
 assert.equal(read(config), settings);
 assert.equal(existsSync(otherSkill), false);
 assert.equal(existsSync(join(checkout, "skills")), false);
 
 git("init", "-q");
-engram("init", "--tracked");
+note("init", "--tracked");
 assert.match(
-  engram(
+  note(
     "add",
     "--scope",
     "project",
@@ -79,15 +79,15 @@ assert.match(
   ),
   /Project retry policy/,
 );
-const canonical = join(checkout, ".foretext", "engrams");
+const canonical = join(checkout, ".foretext", "notes");
 const entries = readdirSync(canonical);
 assert.equal(entries.length, 1);
 const memory = join(canonical, entries[0]);
 const recorded = read(memory);
 assert.match(recorded, /Retry only idempotent jobs/);
 git("add", ".foretext");
-assert.match(git("ls-files", ".foretext/engrams"), /project-retry-policy\.md/);
-engram(
+assert.match(git("ls-files", ".foretext/notes"), /project-retry-policy\.md/);
+note(
   "add",
   "--scope",
   "personal",
@@ -96,28 +96,28 @@ engram(
   "--",
   "Private idempotent job.",
 );
-const projectContext = engram("context", "--scope", "project", "--limit", "5");
+const projectContext = note("context", "--scope", "project", "--limit", "5");
 assert.match(projectContext, /Project retry policy/);
 assert.doesNotMatch(projectContext, /Personal retry note/);
-const projectSearch = engram("search", "--scope", "project", "--limit", "5", "--", "idempotent");
+const projectSearch = note("search", "--scope", "project", "--limit", "5", "--", "idempotent");
 assert.match(projectSearch, /Project retry policy/);
 assert.doesNotMatch(projectSearch, /Personal retry note/);
 const id = /^id:\s*(\S+)/m.exec(recorded)?.[1];
 assert.ok(id);
-assert.match(engram("show", "--scope", "project", id), /Retry only idempotent jobs/);
+assert.match(note("show", "--scope", "project", id), /Retry only idempotent jobs/);
 
 const editedSettings = settings.replace(
   '"memory/reference.md"',
   '"memory/reference.md", "memory/user-added.md"',
 );
 writeFileSync(config, editedSettings);
-const noteInSkillDirectory = join(workspace, "skills", "engram-project-memory", "notes.txt");
+const noteInSkillDirectory = join(workspace, "skills", "foretext-project-memory", "notes.txt");
 writeFileSync(noteInSkillDirectory, "User-owned sibling.\n");
 assert.match(install("--yes"), /already up to date/);
 assert.equal(read(skill), installed);
 assert.match(
   install("--dry-run", "--uninstall"),
-  /remove skills\/engram-project-memory\/SKILL\.md/,
+  /remove skills\/foretext-project-memory\/SKILL\.md/,
 );
 assert.equal(read(skill), installed);
 assert.match(install("--yes", "--uninstall"), /Uninstalled 1 change\(s\) for openclaw/);

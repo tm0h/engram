@@ -20,7 +20,7 @@ describe("local diagnostics and statistics", () => {
     env: {
       ...process.env,
       HOME: home,
-      ENGRAM_STATS: "on",
+      FORETEXT_STATS: "on",
       CODEX_HOME: join(home, ".codex"),
       CLAUDE_CONFIG_DIR: join(home, ".claude"),
     },
@@ -30,7 +30,7 @@ describe("local diagnostics and statistics", () => {
   const json = (...args: string[]) => JSON.parse(cli(...args, "--json"));
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "engram-diagnostics-"));
+    root = mkdtempSync(join(tmpdir(), "foretext-diagnostics-"));
     home = join(root, "home");
     project = join(root, "project");
     events = join(home, ".foretext", "stats", "events.json");
@@ -54,7 +54,7 @@ describe("local diagnostics and statistics", () => {
     cli("config", "set", "autoContext", "off");
     expect(json("doctor").configuration.automaticContext).toBe("disabled");
     cli("install", "claude-code", "--yes");
-    mkdirSync(join(home, ".foretext", "engrams"), { recursive: true });
+    mkdirSync(join(home, ".foretext", "notes"), { recursive: true });
     cli(
       "add",
       "Lifecycle example",
@@ -67,7 +67,7 @@ describe("local diagnostics and statistics", () => {
       state: "healthy",
       diagnostics: [expect.objectContaining({ code: "review_due", severity: "warning" })],
     });
-    writeFileSync(join(project, ".foretext", "engrams", "0001-broken.md"), "malformed");
+    writeFileSync(join(project, ".foretext", "notes", "0001-broken.md"), "malformed");
     writeFileSync(join(home, ".foretext", "config.json"), "{");
     expect(json("doctor")).toMatchObject({
       configuration: { automaticContext: "unavailable", personal: "unhealthy" },

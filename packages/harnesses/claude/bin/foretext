@@ -1,9 +1,9 @@
 #!/bin/sh
-# engram launcher for the Claude Code plugin.
+# Foretext launcher for the Claude Code plugin.
 # Claude Code puts this plugin's bin/ directory on the Bash tool's PATH, so a
-# plain `command -v engram` would find *this script* and recurse forever.
+# plain `command -v foretext` would find *this script* and recurse forever.
 # Walk PATH manually, skip our own directory, and fall back to npx (pinned to
-# the CLI version) when no real engram exists elsewhere.
+# the CLI version) when no real foretext exists elsewhere.
 self_dir=$(CDPATH= cd -- "$(dirname -- "$0")" 2>/dev/null && pwd -P) || self_dir=""
 
 found=""
@@ -11,11 +11,11 @@ ifs_save=$IFS
 IFS=:
 for dir in $PATH; do
   [ -n "$dir" ] || dir=.
-  [ -x "$dir/engram" ] || continue
-  [ -d "$dir/engram" ] && continue
+  [ -x "$dir/foretext" ] || continue
+  [ -d "$dir/foretext" ] && continue
   resolved=$(CDPATH= cd -- "$dir" 2>/dev/null && pwd -P) || resolved=""
   [ -n "$self_dir" ] && [ "$resolved" = "$self_dir" ] && continue
-  found="$dir/engram"
+  found="$dir/foretext"
   break
 done
 IFS=$ifs_save

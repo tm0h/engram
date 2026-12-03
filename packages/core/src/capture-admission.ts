@@ -10,7 +10,7 @@ import {
 } from "./pending-store.js";
 import { evaluateCapture, isDuplicate } from "./capture-rules.js";
 import { auditCaptureDuplicate, recordProjectCapture } from "./capture-control.js";
-import { EngramStore } from "./store.js";
+import { NoteStore } from "./store.js";
 
 export { CAPTURE_RULES_VERSION, evaluateCapture } from "./capture-rules.js";
 type CaptureSourceInput =
@@ -49,7 +49,7 @@ export const stageCapture = Effect.fnUntraced(function* (
   if (captureSource && !Schema.is(CaptureSource)(captureSource)) {
     return { status: "rejected", reason: "ineligible" } as const;
   }
-  const store = yield* EngramStore;
+  const store = yield* NoteStore;
   return yield* withPendingAdmissionLock(
     scope,
     Effect.gen(function* () {

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Effect, Result } from "effect";
 import {
-  EngramStore,
+  NoteStore,
   ValidationError,
   formatWriteAdvisory,
   inspectPendingCandidate,
@@ -15,8 +15,8 @@ import {
   removePendingCandidate,
   scopesToQuery,
   withPendingCandidateLock,
-} from "@engram/core";
-import type { Scope, SecretScanBlockedError, WriteAdvisoryError } from "@engram/core";
+} from "@foretext/core";
+import type { Scope, SecretScanBlockedError, WriteAdvisoryError } from "@foretext/core";
 import { isInteractive, promptConfirm } from "../interactive.js";
 import { err, out, readStdin } from "../io.js";
 
@@ -77,7 +77,7 @@ const reviewError = (error: unknown) => {
     case "ProjectNotInitializedError":
       return {
         code: "project_missing",
-        message: "Initialize project memory with engram init or use --scope personal.",
+        message: "Initialize project memory with foretext init or use --scope personal.",
       };
     case "PlatformError":
       if (
@@ -87,7 +87,7 @@ const reviewError = (error: unknown) => {
         return {
           code: "not_found",
           message:
-            "Candidate is no longer pending or is missing in this scope. Run engram pending list.",
+            "Candidate is no longer pending or is missing in this scope. Run foretext pending list.",
         };
       }
       break;
@@ -124,7 +124,7 @@ export const pendingCommand = (action: Action, ids: string[], opts: PendingOptio
           }),
         );
       }
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scopes = scopesToQuery(opts.scope, yield* store.projectRoot());
       const patch =
         action === "edit"

@@ -5,14 +5,14 @@ import path from "node:path";
 import { Effect } from "effect";
 import { z } from "zod";
 import {
-  ENGRAM_TYPES,
+  NOTE_TYPES,
   SUPPORTED_ENTRY_SCHEMA_VERSION,
   packEntryPath,
   packSlug,
   parseTimestamp,
   scanContent,
   type ImportProposal,
-} from "@engram/core";
+} from "@foretext/core";
 
 const maxFileBytes = 256 * 1024;
 const maxProposalBytes = 8 * 1024;
@@ -32,7 +32,7 @@ const manifestSchema = z.strictObject({
 const timestamp = z.string().refine((value) => parseTimestamp(value) !== undefined);
 const entrySchema = z.strictObject({
   schemaVersion: z.literal(SUPPORTED_ENTRY_SCHEMA_VERSION),
-  type: z.enum(ENGRAM_TYPES),
+  type: z.enum(NOTE_TYPES),
   title: z
     .string()
     .trim()
@@ -210,4 +210,6 @@ const readPackInputs = async (
 };
 
 export const loadPack = (name: string) =>
-  Effect.promise(() => readPackInputs(name, process.env.ENGRAM_PACK_DIR));
+  Effect.promise(() =>
+    readPackInputs(name, process.env.FORETEXT_PACK_DIR ?? process.env.ENGRAM_PACK_DIR),
+  );

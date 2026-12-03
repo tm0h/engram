@@ -1,7 +1,7 @@
 /**
- * The EngramStore service: CRUD over Markdown files with YAML frontmatter.
+ * The NoteStore service: CRUD over Markdown files with YAML frontmatter.
  *
- * File layout per engram:   <scope-dir>/<id>-<slug>.md
+ * File layout per note:   <scope-dir>/<id>-<slug>.md
  *
  * `id` is a ULID-style string (timestamp + randomness, see `newId`) — unique
  * across machines without coordination, and lexicographically sortable by
@@ -30,13 +30,13 @@ import { writeAtomicFile } from "./atomic-file.js";
 import { pendingSourceRef, type PendingCandidate } from "./pending-store.js";
 import { canonicalPackSource, samePackEntry } from "./pack-source.js";
 import { correctionBaseline, parseRepositoryReference } from "./repository-reference.js";
-import type { Engram, EngramInput, EngramPatch, Scope, Frontmatter } from "./domain.js";
+import type { Note, NoteInput, NotePatch, Scope, Frontmatter } from "./domain.js";
 import { effectiveStatus, SUPPORTED_ENTRY_SCHEMA_VERSION } from "./domain.js";
 import {
   AmbiguousIdError,
   DuplicateIdError,
   FrontmatterParseError,
-  EngramNotFoundError,
+  NoteNotFoundError,
   IntegrityCheckFailedError,
   ProjectNotInitializedError,
   SecretScanBlockedError,
@@ -46,7 +46,7 @@ import {
 import { findWriteCandidates } from "./write-advisory.js";
 import { compareDiagnostics } from "./integrity.js";
 import type { DuplicateIdClaim, StoreDiagnostic, StoreScan } from "./integrity.js";
-import { globalEngramsDir, projectEngramsDir } from "./paths.js";
+import { globalNotesDir, projectNotesDir } from "./paths.js";
 import { findProjectRoot } from "./location.js";
 import { evaluateScan, scanContent } from "./secrets.js";
 import type { ScanEvaluation, SecretPolicy } from "./secrets.js";
@@ -85,7 +85,7 @@ export interface WriteOptions {
 
 /** ENG-15: a write through the scanned boundary returns the stored entry
  * plus the safe (redacted) scan outcome for that exact write. */
-export interface ScannedWrite extends Engram {
+export interface ScannedWrite extends Note {
   readonly scan: ScanEvaluation;
 }
 
@@ -97,12 +97,12 @@ export type PendingApproval =
       readonly markdown: string;
     };
 
-/** The shape of the EngramStore service. (Methods require nothing — the
+/** The shape of the NoteStore service. (Methods require nothing — the
  * implementation captures FileSystem/Path at build time.) */
-export interface EngramStoreShape {
+export interface NoteStoreShape {
   readonly projectRoot: () => Effect.Effect<Option.Option<string>, PlatformError>;
   readonly dirForScope: (scope: Scope) => Effect.Effect<string, StoreError>;
-  readonly list: (scope: Scope) => Effect.Effect<ReadonlyArray<Engram>, StoreError>;
+  readonly list: (scope: Scope) => Effect.Effect<ReadonlyArray<Note>, StoreError>;
   /** Full integrity scan: every valid entry plus a diagnostic for every
    * invalid or unreadable candidate file. New read paths should consume
    * this, not `list`, so defects cannot silently vanish. */
@@ -110,13 +110,10 @@ export interface EngramStoreShape {
   readonly get: (
     scope: Scope,
     id: string,
-  ) => Effect.Effect<
-    Engram,
-    StoreError | EngramNotFoundError | AmbiguousIdError | DuplicateIdError
-  >;
+  ) => Effect.Effect<Note, StoreError | NoteNotFoundError | AmbiguousIdError | DuplicateIdError>;
   readonly add: (
     scope: Scope,
-    input: EngramInput,
+    input: NoteInput,
     scan: ScanOptions,
     options?: WriteOptions,
   ) => Effect.Effect<
@@ -124,7 +121,7 @@ export interface EngramStoreShape {
     /* ENG-17: establishing supersedes marks the predecessor via `update`, so
      * the id-resolution errors `update` can surface belong here too. */
     | StoreError
-    | EngramNotFoundError
+    | NoteNotFoundError
     | AmbiguousIdError
     | DuplicateIdError
     | SecretScanBlockedError
@@ -149,20 +146,20 @@ export interface EngramStoreShape {
     | SecretScanBlockedError
     | WriteAdvisoryError
     | ValidationError
-    | EngramNotFoundError
+    | NoteNotFoundError
     | AmbiguousIdError
     | DuplicateIdError
   >;
   readonly update: (
     scope: Scope,
     id: string,
-    patch: EngramPatch,
+    patch: NotePatch,
     scan: ScanOptions,
     options?: WriteOptions,
   ) => Effect.Effect<
     ScannedWrite,
     | StoreError
-    | EngramNotFoundError
+    | NoteNotFoundError
     | AmbiguousIdError
     | DuplicateIdError
     | SecretScanBlockedError
@@ -172,10 +169,7 @@ export interface EngramStoreShape {
   readonly remove: (
     scope: Scope,
     id: string,
-  ) => Effect.Effect<
-    Engram,
-    StoreError | EngramNotFoundError | AmbiguousIdError | DuplicateIdError
-  >;
+  ) => Effect.Effect<Note, StoreError | NoteNotFoundError | AmbiguousIdError | DuplicateIdError>;
   /** Repair duplicate ids (e.g. after a git merge): the first file per id
    * keeps it, the rest are renumbered to fresh ids. */
   readonly dedupe: (scope: Scope) => Effect.Effect<
@@ -190,16 +184,16 @@ export interface EngramStoreShape {
   >;
 }
 
-export class EngramStore extends Context.Service<EngramStore, EngramStoreShape>()("EngramStore") {}
+export class NoteStore extends Context.Service<NoteStore, NoteStoreShape>()("NoteStore") {}
 
 /* ----------------------------- helpers ----------------------------- */
 
-const toEngram = (
+const toNote = (
   fm: Frontmatter,
   body: string,
   file: string,
   metadata: Readonly<Record<string, unknown>>,
-): Engram => ({
+): Note => ({
   id: fm.id,
   title: fm.title,
   type: fm.type,
@@ -211,7 +205,7 @@ const toEngram = (
   pinned: fm.pinned ?? false,
   status: fm.status,
   supersedes: fm.supersedes,
-  // copy at the model boundary: the Engram never shares the parsed YAML array
+  // copy at the model boundary: the Note never shares the parsed YAML array
   related: fm.related === undefined ? undefined : [...fm.related],
   // ENG-46: read default []; the parsed YAML array is copied at the model
   // boundary like related, and valid noncanonical values stay as authored.
@@ -224,14 +218,14 @@ const toEngram = (
   sourceType: fm.sourceType,
   sourceRef: fm.sourceRef,
   // validateEntry already attaches the effective integer; normalize here too
-  // so every Engram built from frontmatter carries a version.
+  // so every Note built from frontmatter carries a version.
   schemaVersion: fm.schemaVersion ?? SUPPORTED_ENTRY_SCHEMA_VERSION,
   body,
   path: file,
   metadata,
 });
 
-function serialize(m: Engram): string {
+function serialize(m: Note): string {
   const data: Record<string, unknown> = {
     id: m.id,
     title: m.title,
@@ -311,7 +305,7 @@ const aliasFailure = (values: ReadonlyArray<unknown>): string | undefined => {
  * must not refuse it. An unsupported version is preserved by the spread, so
  * the re-validated candidate carries it verbatim. */
 const validateCandidate = (
-  candidate: Engram,
+  candidate: Note,
   file: string,
 ): Effect.Effect<void, FrontmatterParseError> => {
   const defects = validateEntry(serialize(candidate)).issues.filter(
@@ -334,7 +328,7 @@ const validateCandidate = (
  * `nowMs` for deterministic boundaries. Relation targets are resolved
  * separately by `linkDiagnostics` (ENG-44), never here. */
 export const lifecycleDiagnostics = (
-  m: Engram,
+  m: Note,
   context: {
     readonly scope: Scope;
     readonly file: string;
@@ -387,7 +381,7 @@ export const lifecycleDiagnostics = (
  * authored list order. Warnings never omit the entry and never fail a check
  * on their own. */
 export const linkDiagnostics = (
-  m: Engram,
+  m: Note,
   context: {
     readonly scope: Scope;
     readonly file: string;
@@ -413,7 +407,7 @@ export const linkDiagnostics = (
         ...base,
         code: "related_ambiguous",
         message: `related "${relatedId}" is claimed by ${sorted.length} entries: ${sorted.join(", ")}`,
-        hint: 'Run `engram dedupe` to renumber the extra claimants, or edit "related" to the id you mean. This warning is advisory: the entry still reads, but the claimants\' duplicate ids make checks fail.',
+        hint: 'Run `foretext dedupe` to renumber the extra claimants, or edit "related" to the id you mean. This warning is advisory: the entry still reads, but the claimants\' duplicate ids make checks fail.',
       });
     }
   }
@@ -424,7 +418,7 @@ export const linkDiagnostics = (
 
 /** Chronological order: by creation time, then id (ULIDs sort by creation;
  * legacy numeric ids tie-break lexicographically). */
-const chronological = (a: Engram, b: Engram): number =>
+const chronological = (a: Note, b: Note): number =>
   a.created.localeCompare(b.created) || a.id.localeCompare(b.id);
 
 /** EEXIST from the platform fs surfaces as a PlatformError whose
@@ -463,34 +457,32 @@ const rollbackStep = (
         `incomplete rollback: ${leftBehind} may remain in a half-applied state. ` +
         `Primary failure: ${describeError(primary)}. ` +
         `Rollback failure: ${describeError(rolled.failure)}. ` +
-        `Run engram check and repair the store by hand.`,
+        `Run foretext check and repair the store by hand.`,
     });
   });
 
-/** Build the live EngramStore from the platform FileSystem + Path services. */
-const makeEngramStoreLive = (
-  cwd: () => string,
-): Layer.Layer<EngramStore, never, FileSystem | Path> =>
+/** Build the live NoteStore from the platform FileSystem + Path services. */
+const makeNoteStoreLive = (cwd: () => string): Layer.Layer<NoteStore, never, FileSystem | Path> =>
   Layer.effect(
-    EngramStore,
+    NoteStore,
     Effect.gen(function* () {
       const fs = yield* FileSystem;
       const path = yield* Path;
 
-      const projectRoot: EngramStoreShape["projectRoot"] = () =>
+      const projectRoot: NoteStoreShape["projectRoot"] = () =>
         Effect.flatMap(findProjectRoot(fs, path, cwd()), (root) =>
           Effect.succeed(root === null ? Option.none() : Option.some(root)),
         );
 
-      const dirForScope: EngramStoreShape["dirForScope"] = (scope) =>
+      const dirForScope: NoteStoreShape["dirForScope"] = (scope) =>
         Effect.gen(function* () {
-          if (scope === "personal") return globalEngramsDir();
+          if (scope === "personal") return globalNotesDir();
           const start = cwd();
           const root = yield* findProjectRoot(fs, path, start);
           if (root === null) {
             return yield* Effect.fail(new ProjectNotInitializedError({ cwd: start }));
           }
-          return projectEngramsDir(root);
+          return projectNotesDir(root);
         });
 
       /** Read and validate every `.md` candidate in one scope's store.
@@ -500,7 +492,7 @@ const makeEngramStoreLive = (
        * the store directory itself fails the Effect: validity cannot be
        * established then. Cross-file checks (duplicate ids) run afterwards,
        * over partial values so a file with one bad field still participates. */
-      const scanStore: EngramStoreShape["scan"] = (scope) =>
+      const scanStore: NoteStoreShape["scan"] = (scope) =>
         Effect.gen(function* () {
           const dir = yield* dirForScope(scope);
           if (!(yield* fs.exists(dir))) {
@@ -522,7 +514,7 @@ const makeEngramStoreLive = (
 
           type Candidate = {
             readonly file: string;
-            readonly engram: Engram | undefined;
+            readonly note: Note | undefined;
             readonly diagnostics: Array<StoreDiagnostic>;
           } & PartialFrontmatter;
 
@@ -534,10 +526,10 @@ const makeEngramStoreLive = (
                   const v = validateEntry(raw);
                   return {
                     file,
-                    engram:
+                    note:
                       v.frontmatter === undefined
                         ? undefined
-                        : toEngram(v.frontmatter, v.content.trim(), file, v.metadata),
+                        : toNote(v.frontmatter, v.content.trim(), file, v.metadata),
                     id: v.partial.id,
                     title: v.partial.title,
                     scope: v.partial.scope,
@@ -558,7 +550,7 @@ const makeEngramStoreLive = (
                 onFailure: (e) =>
                   ({
                     file,
-                    engram: undefined,
+                    note: undefined,
                     id: undefined,
                     title: undefined,
                     scope: undefined,
@@ -603,7 +595,11 @@ const makeEngramStoreLive = (
                   hint: "Fix the filename prefix or frontmatter id so they agree.",
                 });
               }
-              if (c.title !== undefined && parsed.slug !== slugify(c.title)) {
+              if (
+                c.title !== undefined &&
+                parsed.slug !== slugify(c.title) &&
+                parsed.slug !== slugify(c.title, "engram")
+              ) {
                 cross.push({
                   code: "filename_slug_mismatch",
                   severity: "error",
@@ -650,7 +646,7 @@ const makeEngramStoreLive = (
                 scope,
                 file,
                 message: `duplicate id "${id}": also claimed by ${others.join(", ")}`,
-                hint: "Run `engram dedupe` to renumber the extras automatically, or renumber/remove them by hand.",
+                hint: "Run `foretext dedupe` to renumber the extras automatically, or renumber/remove them by hand.",
               });
             }
           }
@@ -663,9 +659,9 @@ const makeEngramStoreLive = (
           const knownIds = new Set(byId.keys());
           const lifecycle: Array<StoreDiagnostic> = [];
           for (const c of candidates) {
-            if (c.engram === undefined) continue;
+            if (c.note === undefined) continue;
             lifecycle.push(
-              ...lifecycleDiagnostics(c.engram, { scope, file: c.file, nowMs, knownIds }),
+              ...lifecycleDiagnostics(c.note, { scope, file: c.file, nowMs, knownIds }),
             );
           }
 
@@ -674,15 +670,15 @@ const makeEngramStoreLive = (
           // source entry and never change omittedFiles.
           const links: Array<StoreDiagnostic> = [];
           for (const c of candidates) {
-            if (c.engram === undefined) continue;
-            links.push(...linkDiagnostics(c.engram, { scope, file: c.file, claims: byId }));
+            if (c.note === undefined) continue;
+            links.push(...linkDiagnostics(c.note, { scope, file: c.file, claims: byId }));
           }
 
           return {
             scope,
             directory: dir,
             filesChecked: files.length,
-            entries: candidates.flatMap((c) => (c.engram ? [c.engram] : [])).sort(chronological),
+            entries: candidates.flatMap((c) => (c.note ? [c.note] : [])).sort(chronological),
             diagnostics: [
               ...candidates.flatMap((c) => c.diagnostics),
               ...cross,
@@ -690,12 +686,12 @@ const makeEngramStoreLive = (
               ...links,
             ].sort(compareDiagnostics),
             duplicateIds,
-            omittedFiles: candidates.filter((c) => c.engram === undefined).length,
+            omittedFiles: candidates.filter((c) => c.note === undefined).length,
           } satisfies StoreScan;
         });
 
       /** Compatibility view: just the valid entries (see `scan`). */
-      const list: EngramStoreShape["list"] = (scope) =>
+      const list: NoteStoreShape["list"] = (scope) =>
         Effect.map(scanStore(scope), (s) => s.entries);
 
       const getFromScan = (scanned: StoreScan, id: string) =>
@@ -750,10 +746,10 @@ const makeEngramStoreLive = (
               .join("; ");
             return yield* Effect.fail(new FrontmatterParseError({ file, message: detail }));
           }
-          return yield* Effect.fail(new EngramNotFoundError({ id, scope: scanned.scope }));
+          return yield* Effect.fail(new NoteNotFoundError({ id, scope: scanned.scope }));
         });
 
-      const get: EngramStoreShape["get"] = (scope, id) =>
+      const get: NoteStoreShape["get"] = (scope, id) =>
         Effect.flatMap(scanStore(scope), (scanned) => getFromScan(scanned, id));
 
       /* ENG-15 R1: internal lifecycle marking introduces no user content, so
@@ -766,7 +762,7 @@ const makeEngramStoreLive = (
        * policy. Fails with SecretScanBlockedError before any filesystem
        * effect. Findings are redacted (rule, line, column) by construction. */
       const scanGate = (
-        candidate: Engram,
+        candidate: Note,
         file: string,
         scan: ScanOptions,
       ): Effect.Effect<ScanEvaluation, SecretScanBlockedError> => {
@@ -813,10 +809,10 @@ const makeEngramStoreLive = (
       };
 
       const admitWrite = (
-        candidate: Engram,
-        entries: ReadonlyArray<Engram>,
+        candidate: Note,
+        entries: ReadonlyArray<Note>,
         options: WriteOptions,
-        previous?: Engram,
+        previous?: Note,
         supersededId?: string,
       ) => {
         const candidates = findWriteCandidates(
@@ -833,7 +829,7 @@ const makeEngramStoreLive = (
         return Effect.fail(new WriteAdvisoryError({ candidates }));
       };
 
-      const prepareAdd = (scope: Scope, input: EngramInput, now: string, probeId: string) =>
+      const prepareAdd = (scope: Scope, input: NoteInput, now: string, probeId: string) =>
         Effect.gen(function* () {
           const dir = yield* dirForScope(scope);
           const title = input.title.trim();
@@ -857,7 +853,7 @@ const makeEngramStoreLive = (
             );
           }
 
-          const buildCandidate = (id: string, file: string): Engram => ({
+          const buildCandidate = (id: string, file: string): Note => ({
             id,
             title,
             type: input.type,
@@ -878,7 +874,7 @@ const makeEngramStoreLive = (
             expires: input.expires,
             sourceType: input.sourceType,
             sourceRef: input.sourceRef,
-            /* New entries are version 1 by construction; the returned Engram
+            /* New entries are version 1 by construction; the returned Note
              * carries the same effective integer every read path reports. */
             schemaVersion: SUPPORTED_ENTRY_SCHEMA_VERSION,
             body: input.body.trim(),
@@ -916,27 +912,27 @@ const makeEngramStoreLive = (
           return Effect.fail(
             new ValidationError({
               message:
-                "The canonical approval ID is already in use. Run engram check and resolve the ID conflict.",
+                "The canonical approval ID is already in use. Run foretext check and resolve the ID conflict.",
             }),
           );
         }
         return Effect.succeed(existing);
       };
 
-      const assertPendingEditable: EngramStoreShape["assertPendingEditable"] = (candidate) =>
+      const assertPendingEditable: NoteStoreShape["assertPendingEditable"] = (candidate) =>
         Effect.gen(function* () {
           const id = pendingApprovalId(candidate.id, Date.parse(candidate.created));
           const scanned = yield* scanStore(candidate.scope);
           if (yield* hasPendingPublication(scanned, candidate, id)) {
             return yield* Effect.fail(
               new ValidationError({
-                message: `This candidate was already published. Retry approval to finish queue cleanup. Use engram edit on canonical memory ${id} to revise it.`,
+                message: `This candidate was already published. Retry approval to finish queue cleanup. Use foretext edit on canonical memory ${id} to revise it.`,
               }),
             );
           }
         });
 
-      const approvePending: EngramStoreShape["approvePending"] = (pending, options) =>
+      const approvePending: NoteStoreShape["approvePending"] = (pending, options) =>
         Effect.gen(function* () {
           const { scope, created, provenanceClass, correction } = pending;
           if (
@@ -1102,7 +1098,7 @@ const makeEngramStoreLive = (
           return yield* withWriteLock(dir, validateAndPublish);
         });
 
-      const add: EngramStoreShape["add"] = (scope, input, scan, options = {}) =>
+      const add: NoteStoreShape["add"] = (scope, input, scan, options = {}) =>
         Effect.gen(function* () {
           const now = nowISO();
           const probeId = newId();
@@ -1154,11 +1150,11 @@ const makeEngramStoreLive = (
                 id: string,
               ): Effect.Effect<ScannedWrite, StoreError | SecretScanBlockedError> => {
                 const file = path.join(dir, `${id}-${slug}.md`);
-                const engram = buildCandidate(id, file);
-                return Effect.flatMap(scanGate(engram, file, scan), (evaluation) =>
-                  Effect.flatMap(validateCandidate(engram, file), () =>
-                    Effect.as(fs.writeFileString(file, serialize(engram), { flag: "wx" }), {
-                      ...engram,
+                const note = buildCandidate(id, file);
+                return Effect.flatMap(scanGate(note, file, scan), (evaluation) =>
+                  Effect.flatMap(validateCandidate(note, file), () =>
+                    Effect.as(fs.writeFileString(file, serialize(note), { flag: "wx" }), {
+                      ...note,
                       scan: evaluation,
                     }),
                   ),
@@ -1208,7 +1204,7 @@ const makeEngramStoreLive = (
         entryId: string,
         targetId: string,
         candidateFile: string,
-      ): Effect.Effect<Engram, StoreError> =>
+      ): Effect.Effect<Note, StoreError> =>
         Effect.gen(function* () {
           const reject = (message: string) =>
             new FrontmatterParseError({ file: candidateFile, message });
@@ -1222,7 +1218,7 @@ const makeEngramStoreLive = (
           if (claimed !== undefined) {
             return yield* Effect.fail(
               reject(
-                `supersedes target "${targetId}" is claimed by multiple files (${claimed.files.join(", ")}); resolve the duplicate first, e.g. with engram dedupe`,
+                `supersedes target "${targetId}" is claimed by multiple files (${claimed.files.join(", ")}); resolve the duplicate first, e.g. with foretext dedupe`,
               ),
             );
           }
@@ -1304,12 +1300,12 @@ const makeEngramStoreLive = (
           return target;
         });
 
-      const update: EngramStoreShape["update"] = (scope, id, patch, scan, options = {}) =>
+      const update: NoteStoreShape["update"] = (scope, id, patch, scan, options = {}) =>
         Effect.gen(function* () {
           const dir = yield* dirForScope(scope);
           // Preserve missing-entry errors for an uncreated personal store.
           if (!(yield* fs.exists(dir))) {
-            return yield* Effect.fail(new EngramNotFoundError({ id, scope }));
+            return yield* Effect.fail(new NoteNotFoundError({ id, scope }));
           }
           return yield* withWriteLock(dir, writeUpdate(scope, id, patch, scan, options));
         });
@@ -1319,10 +1315,10 @@ const makeEngramStoreLive = (
       const writeUpdate = (
         scope: Scope,
         id: string,
-        patch: EngramPatch,
+        patch: NotePatch,
         scan: ScanOptions,
         options?: WriteOptions,
-      ): ReturnType<EngramStoreShape["update"]> =>
+      ): ReturnType<NoteStoreShape["update"]> =>
         Effect.gen(function* () {
           const scanned = yield* scanStore(scope);
           const mem = yield* getFromScan(scanned, id);
@@ -1390,7 +1386,7 @@ const makeEngramStoreLive = (
               ? yield* validateSupersedesEstablish(scope, mem.id, instruction, currentFile)
               : undefined;
 
-          const next: Engram = {
+          const next: Note = {
             ...mem,
             title: patch.title !== undefined ? patch.title.trim() : mem.title,
             type: patch.type ?? mem.type,
@@ -1540,14 +1536,14 @@ const makeEngramStoreLive = (
           return { ...next, path: file, scan: evaluation };
         });
 
-      const remove: EngramStoreShape["remove"] = (scope, id) =>
+      const remove: NoteStoreShape["remove"] = (scope, id) =>
         Effect.gen(function* () {
           const mem = yield* get(scope, id);
           yield* fs.remove(mem.path);
           return mem;
         });
 
-      const dedupe: EngramStoreShape["dedupe"] = (scope) =>
+      const dedupe: NoteStoreShape["dedupe"] = (scope) =>
         Effect.gen(function* () {
           const dir = yield* dirForScope(scope);
           const scanned = yield* scanStore(scope);
@@ -1555,7 +1551,7 @@ const makeEngramStoreLive = (
           // need a complete integrity view: error-severity diagnostics other
           // than the duplicate ids `dedupe` itself repairs block the rewrite.
           // Advisory lifecycle warnings (supersedes_not_found, review_due,
-          // expired) never block, matching `engram check`.
+          // expired) never block, matching `foretext check`.
           const otherDefects = scanned.diagnostics.filter(
             (d) => d.severity === "error" && d.code !== "duplicate_id",
           );
@@ -1570,17 +1566,17 @@ const makeEngramStoreLive = (
             ].sort();
             const reason =
               scanned.omittedFiles > 0
-                ? `${scanned.omittedFiles} of ${scanned.filesChecked} file(s) in "${dir}" could not be read as valid engrams (${badFiles.join(", ")})`
+                ? `${scanned.omittedFiles} of ${scanned.filesChecked} file(s) in "${dir}" could not be read as valid notes (${badFiles.join(", ")})`
                 : `the store has ${otherDefects.length} diagnostic(s) beyond duplicate ids (e.g. ${path.basename(otherDefects[0].file)})`;
             return yield* Effect.fail(
               new IntegrityCheckFailedError({
                 message:
                   `refusing to dedupe: ${reason}. ` +
-                  `Run \`engram check\` for exact paths and repair guidance, then retry.`,
+                  `Run \`foretext check\` for exact paths and repair guidance, then retry.`,
               }),
             );
           }
-          const byId = new Map<string, Engram[]>();
+          const byId = new Map<string, Note[]>();
           for (const m of scanned.entries) byId.set(m.id, [...(byId.get(m.id) ?? []), m]);
           const renumbered: Array<{ from: string; to: string; title: string }> = [];
           // Source paths already removed in this run: the per-record commit
@@ -1622,7 +1618,7 @@ const makeEngramStoreLive = (
                * that would produce an invalid entry blocks instead (the
                * relation-errors-block-dedupe precedent), leaving every file
                * byte-identical. */
-              const successor: Engram = {
+              const successor: Note = {
                 ...m,
                 id,
                 updated: nowISO(),
@@ -1727,15 +1723,16 @@ const makeEngramStoreLive = (
         update,
         remove,
         dedupe,
-      } satisfies EngramStoreShape;
+      } satisfies NoteStoreShape;
     }),
   );
 
 /** Store layer pinned to a specific workspace directory. */
-export const EngramStoreLiveAt = (
+export const NoteStoreLiveAt = (
   directory: string,
-): Layer.Layer<EngramStore, never, FileSystem | Path> => makeEngramStoreLive(() => directory);
+): Layer.Layer<NoteStore, never, FileSystem | Path> => makeNoteStoreLive(() => directory);
 
 /** Default store layer; resolves from the process cwd at operation time. */
-export const EngramStoreLive: Layer.Layer<EngramStore, never, FileSystem | Path> =
-  makeEngramStoreLive(() => process.cwd());
+export const NoteStoreLive: Layer.Layer<NoteStore, never, FileSystem | Path> = makeNoteStoreLive(
+  () => process.cwd(),
+);

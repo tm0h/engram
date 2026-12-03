@@ -9,11 +9,11 @@ import {
   type LinksPage,
   type LinksRow,
 } from "../src/format.js";
-import type { Engram } from "../src/domain.js";
+import type { Note } from "../src/domain.js";
 import type { LinkAdjacency, LinkTargetResolution } from "../src/links.js";
-import { searchEngrams } from "../src/search.js";
+import { searchNotes } from "../src/search.js";
 
-const mem = (over: Partial<Engram> & { id: string; title: string }): Engram => ({
+const mem = (over: Partial<Note> & { id: string; title: string }): Note => ({
   type: "note",
   tags: [],
   scope: "project",
@@ -45,7 +45,7 @@ describe("summaryLine", () => {
 });
 
 describe("renderList", () => {
-  it("renders each engram with id and title", () => {
+  it("renders each note with id and title", () => {
     const out = renderList([
       mem({ id: "0001", title: "First" }),
       mem({ id: "0002", title: "Second", body: "some body text" }),
@@ -55,7 +55,7 @@ describe("renderList", () => {
     expect(out).toContain("some body text");
   });
   it("shows placeholder when empty", () => {
-    expect(renderList([])).toContain("no engrams");
+    expect(renderList([])).toContain("no notes");
   });
 });
 
@@ -110,7 +110,7 @@ describe("renderFull", () => {
 describe("renderSearch", () => {
   it("renders matches with a score", () => {
     const list = [mem({ id: "0001", title: "auth", tags: ["auth"] })];
-    const results = searchEngrams(list, "auth");
+    const results = searchNotes(list, "auth");
     const out = renderSearch(results);
     expect(out).toContain("0001");
     expect(out).toContain("score");
@@ -126,7 +126,7 @@ describe("renderContext", () => {
       query: "reasons",
       scope: "project",
     });
-    expect(out).toContain("Engram search");
+    expect(out).toContain("Foretext search");
     expect(out).toContain("Because reasons");
   });
   it("digest groups decisions & pinned first", () => {
@@ -143,8 +143,8 @@ describe("renderContext", () => {
   });
   it("reports count", () => {
     const out = renderContext([mem({ id: "0001", title: "X" })], { scope: "personal" });
-    expect(out).toContain("1 engram");
-    expect(out).toContain("personal engram");
+    expect(out).toContain("1 note");
+    expect(out).toContain("personal note");
   });
 });
 

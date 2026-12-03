@@ -1,5 +1,5 @@
 /**
- * `engram list` and `engram context` integrity-warning behavior: malformed
+ * `foretext list` and `foretext context` integrity-warning behavior: malformed
  * entries can no longer vanish silently. List stays fail-open with exactly
  * one bounded warning on stderr; context prepends the same bounded warning
  * to captured stdout (agents may ignore stderr) plus bounded duplicate-id
@@ -11,8 +11,8 @@ import { Effect } from "effect";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { MainLive, globalConfigPath, projectConfigPath, projectEngramsDir } from "@engram/core";
-import { EngramStore, ConfigRepo } from "@engram/core";
+import { MainLive, globalConfigPath, projectConfigPath, projectNotesDir } from "@foretext/core";
+import { NoteStore, ConfigRepo } from "@foretext/core";
 import { FileSystem } from "effect/FileSystem";
 import { Path } from "effect/Path";
 import { listCommand } from "../src/commands/list.js";
@@ -26,8 +26,8 @@ const NOSCAN = { policy: "off" as const, allowSecrets: false };
 /* ------------------------------ helpers ------------------------------ */
 
 const mkProject = (): string => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-read-"));
-  fs.mkdirSync(projectEngramsDir(tmp), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-read-"));
+  fs.mkdirSync(projectNotesDir(tmp), { recursive: true });
   fs.writeFileSync(
     projectConfigPath(tmp),
     JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
@@ -36,8 +36,8 @@ const mkProject = (): string => {
 };
 
 const mkHome = (): string => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-rhome-"));
-  fs.mkdirSync(path.join(tmp, ".engram", "engrams"), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-rhome-"));
+  fs.mkdirSync(path.join(tmp, ".foretext", "notes"), { recursive: true });
   return tmp;
 };
 
@@ -88,16 +88,16 @@ describe("list and context integrity warnings", () => {
   const output = (): string => outLines.join("\n");
   const errors = (): string => errLines.join("\n");
   const warningLines = (): string[] =>
-    errLines.concat(outLines).filter((l) => l.includes("WARNING: Engram memory is incomplete"));
+    errLines.concat(outLines).filter((l) => l.includes("WARNING: Foretext memory is incomplete"));
 
   const run = <A>(
-    eff: Effect.Effect<A, unknown, EngramStore | ConfigRepo | FileSystem | Path>,
+    eff: Effect.Effect<A, unknown, NoteStore | ConfigRepo | FileSystem | Path>,
   ): Promise<A> => Effect.runPromise(Effect.provide(eff, MainLive)) as Promise<A>;
 
   const addProject = (title: string): Promise<unknown> =>
     run(
       Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         return yield* store.add(
           "project",
           {
@@ -117,7 +117,7 @@ describe("list and context integrity warnings", () => {
   const addPersonal = (title: string): Promise<unknown> =>
     run(
       Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         return yield* store.add(
           "personal",
           {
@@ -136,7 +136,7 @@ describe("list and context integrity warnings", () => {
 
   it("budgets stdout including the newline, prioritizes across scopes, and reserves warnings", async () => {
     await addProject("Ordinary project note");
-    seedBroken(projectEngramsDir(tmp), "0001-broken.md");
+    seedBroken(projectNotesDir(tmp), "0001-broken.md");
     const shared = {
       title: "Budget test",
       tags: [],
@@ -146,7 +146,7 @@ describe("list and context integrity warnings", () => {
     } as const;
     await run(
       Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         yield* store.add(
           "project",
           {
@@ -213,46 +213,46 @@ describe("list and context integrity warnings", () => {
 
   it("list returns valid entries when one sibling is malformed", async () => {
     await addProject("Healthy note");
-    seedBroken(projectEngramsDir(tmp), "0001-broken.md");
+    seedBroken(projectNotesDir(tmp), "0001-broken.md");
     await run(listCommand({}));
     expect(output()).toContain("Healthy note");
     expect(warningLines()).toHaveLength(1);
     expect(warningLines()[0]).toContain("Skipped 1 unreadable or invalid file");
-    expect(errors()).toContain("engram check --scope all");
+    expect(errors()).toContain("foretext check --scope all");
   });
 
   it("list stays fail-open (resolves) despite malformed entries", async () => {
-    seedBroken(projectEngramsDir(tmp), "0001-broken.md");
+    seedBroken(projectNotesDir(tmp), "0001-broken.md");
     await expect(run(listCommand({}))).resolves.toBeUndefined();
   });
 
   it("list does not claim the store is empty when malformed candidates exist", async () => {
-    seedBroken(projectEngramsDir(tmp), "0001-broken.md");
+    seedBroken(projectNotesDir(tmp), "0001-broken.md");
     await run(listCommand({}));
-    expect(output()).toContain("(no readable engrams)");
-    expect(output()).not.toContain("No engrams yet");
+    expect(output()).toContain("(no readable notes)");
+    expect(output()).not.toContain("No notes yet");
   });
 
   it("a filtered empty result does not claim the store is unreadable", async () => {
     await addProject("A plain note");
     await run(listCommand({ type: "decision" })); // store is readable; nothing matches
-    expect(output()).not.toContain("(no readable engrams)");
-    expect(output()).toContain("No matching engrams.");
+    expect(output()).not.toContain("(no readable notes)");
+    expect(output()).toContain("No matching notes.");
     expect(warningLines()).toHaveLength(0);
   });
 
-  it("a clean empty list still says No engrams yet with no warning", async () => {
+  it("a clean empty list still says No notes yet with no warning", async () => {
     await run(listCommand({}));
-    expect(output()).toContain("No engrams yet");
+    expect(output()).toContain("No notes yet");
     expect(warningLines()).toHaveLength(0);
   });
 
   it("warnings aggregate across scopes into exactly one line", async () => {
-    seedBroken(projectEngramsDir(tmp), "0001-broken.md");
-    seedBroken(projectEngramsDir(tmp), "0002-broken.md");
-    seedBroken(path.join(home, ".engram", "engrams"), "0003-broken.md");
-    seedBroken(path.join(home, ".engram", "engrams"), "0004-broken.md");
-    seedBroken(path.join(home, ".engram", "engrams"), "0005-broken.md");
+    seedBroken(projectNotesDir(tmp), "0001-broken.md");
+    seedBroken(projectNotesDir(tmp), "0002-broken.md");
+    seedBroken(path.join(home, ".foretext", "notes"), "0003-broken.md");
+    seedBroken(path.join(home, ".foretext", "notes"), "0004-broken.md");
+    seedBroken(path.join(home, ".foretext", "notes"), "0005-broken.md");
     await run(listCommand({ scope: "all" }));
     expect(warningLines()).toHaveLength(1);
     expect(warningLines()[0]).toContain("Skipped 5 unreadable or invalid files");
@@ -261,10 +261,10 @@ describe("list and context integrity warnings", () => {
   it("the warning length does not grow with 1, 10, or 1000 malformed files", async () => {
     const warnings: string[] = [];
     for (const n of [1, 10, 1000]) {
-      fs.rmSync(projectEngramsDir(tmp), { recursive: true, force: true });
-      fs.mkdirSync(projectEngramsDir(tmp), { recursive: true });
+      fs.rmSync(projectNotesDir(tmp), { recursive: true, force: true });
+      fs.mkdirSync(projectNotesDir(tmp), { recursive: true });
       for (let i = 0; i < n; i++) {
-        seedBroken(projectEngramsDir(tmp), `broken-${String(i).padStart(4, "0")}.md`);
+        seedBroken(projectNotesDir(tmp), `broken-${String(i).padStart(4, "0")}.md`);
       }
       outLines = [];
       errLines = [];
@@ -288,9 +288,9 @@ describe("list and context integrity warnings", () => {
 
   it("context returns valid entries and prepends one warning", async () => {
     await addProject("Healthy note");
-    seedBroken(projectEngramsDir(tmp), "0001-broken.md");
+    seedBroken(projectNotesDir(tmp), "0001-broken.md");
     await run(contextCommand({}));
-    expect(output().startsWith("WARNING: Engram memory is incomplete")).toBe(true);
+    expect(output().startsWith("WARNING: Foretext memory is incomplete")).toBe(true);
     expect(warningLines()).toHaveLength(1);
     expect(output()).toContain("Healthy note");
   });
@@ -313,7 +313,7 @@ describe("list and context integrity warnings", () => {
         "---",
         "Body\n",
       ].join("\n");
-    const dir = projectEngramsDir(tmp);
+    const dir = projectNotesDir(tmp);
     fs.writeFileSync(path.join(dir, "0001-active-note.md"), fm("0001", "Active note"));
     fs.writeFileSync(
       path.join(dir, "0002-superseded-note.md"),
@@ -335,15 +335,15 @@ describe("list and context integrity warnings", () => {
   });
 
   it("context with only malformed entries still warns and never claims empty", async () => {
-    seedBroken(projectEngramsDir(tmp), "0001-broken.md");
+    seedBroken(projectNotesDir(tmp), "0001-broken.md");
     await run(contextCommand({}));
-    expect(output().startsWith("WARNING: Engram memory is incomplete")).toBe(true);
-    expect(output()).toContain("(no engrams available)");
+    expect(output().startsWith("WARNING: Foretext memory is incomplete")).toBe(true);
+    expect(output()).toContain("(no notes available)");
   });
 
   it("context aggregates scope warnings into one", async () => {
-    seedBroken(projectEngramsDir(tmp), "0001-broken.md");
-    seedBroken(path.join(home, ".engram", "engrams"), "0002-broken.md");
+    seedBroken(projectNotesDir(tmp), "0001-broken.md");
+    seedBroken(path.join(home, ".foretext", "notes"), "0002-broken.md");
     await addPersonal("Personal note");
     await run(contextCommand({ scope: "all" }));
     expect(warningLines()).toHaveLength(1);
@@ -351,7 +351,7 @@ describe("list and context integrity warnings", () => {
     expect(output()).toContain("Personal note");
   });
 
-  it("duplicate id visibility stays bounded and points to engram check", async () => {
+  it("duplicate id visibility stays bounded and points to foretext check", async () => {
     const fm = (id: string, title: string): string =>
       [
         "---",
@@ -366,32 +366,32 @@ describe("list and context integrity warnings", () => {
         "Body",
         "",
       ].join("\n");
-    fs.writeFileSync(path.join(projectEngramsDir(tmp), "0001-a.md"), fm("0001", "A"));
-    fs.writeFileSync(path.join(projectEngramsDir(tmp), "0001-b.md"), fm("0001", "B"));
-    fs.writeFileSync(path.join(projectEngramsDir(tmp), "0002-a.md"), fm("0002", "C"));
-    fs.writeFileSync(path.join(projectEngramsDir(tmp), "0002-b.md"), fm("0002", "D"));
+    fs.writeFileSync(path.join(projectNotesDir(tmp), "0001-a.md"), fm("0001", "A"));
+    fs.writeFileSync(path.join(projectNotesDir(tmp), "0001-b.md"), fm("0001", "B"));
+    fs.writeFileSync(path.join(projectNotesDir(tmp), "0002-a.md"), fm("0002", "C"));
+    fs.writeFileSync(path.join(projectNotesDir(tmp), "0002-b.md"), fm("0002", "D"));
     await run(contextCommand({}));
     const two = output();
-    expect(two).toContain("duplicate engram ids");
-    expect(two).toContain("engram check");
+    expect(two).toContain("duplicate note ids");
+    expect(two).toContain("foretext check");
     // no unbounded offender listing: exact paths stay out of the digest
     expect(two).not.toContain("0001-a.md");
 
     // a third duplicate group changes only the count in the warning block
-    fs.writeFileSync(path.join(projectEngramsDir(tmp), "0003-a.md"), fm("0003", "E"));
-    fs.writeFileSync(path.join(projectEngramsDir(tmp), "0003-b.md"), fm("0003", "F"));
+    fs.writeFileSync(path.join(projectNotesDir(tmp), "0003-a.md"), fm("0003", "E"));
+    fs.writeFileSync(path.join(projectNotesDir(tmp), "0003-b.md"), fm("0003", "F"));
     outLines = [];
     await run(contextCommand({}));
     const three = output();
     const dupBlock = (s: string): string => {
       const lines = s.split("\n");
-      const i = lines.findIndex((l) => l.startsWith("# WARNING: duplicate engram ids"));
+      const i = lines.findIndex((l) => l.startsWith("# WARNING: duplicate note ids"));
       return lines.slice(i, i + 2).join("\n");
     };
     const normalize = (s: string): string => s.replace(/\d+/g, "#");
     expect(normalize(dupBlock(three))).toBe(normalize(dupBlock(two)));
 
-    seedBroken(projectEngramsDir(tmp), "0004-broken.md");
+    seedBroken(projectNotesDir(tmp), "0004-broken.md");
     outLines = [];
     await run(contextCommand({ tokens: 512 }));
     expect(output()).toContain("skipped files: 1; duplicate ids: 3");
@@ -402,7 +402,7 @@ describe("list and context integrity warnings", () => {
 
 /* ------------------- ENG-17 R13: --all opt-in ------------------- */
 
-describe("engram --all opt-in (ENG-17 R13)", () => {
+describe("foretext --all opt-in (ENG-17 R13)", () => {
   let origCwd = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -437,7 +437,7 @@ describe("engram --all opt-in (ENG-17 R13)", () => {
 
   const output = (): string => outLines.join("\n");
   const run = (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo | FileSystem | Path>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo | FileSystem | Path>,
   ): Promise<unknown> =>
     Effect.runPromise(Effect.provide(eff as never, MainLive)) as Promise<unknown>;
 
@@ -461,7 +461,7 @@ describe("engram --all opt-in (ENG-17 R13)", () => {
   };
 
   const seedFixtures = (): void => {
-    const dir = projectEngramsDir(tmp);
+    const dir = projectNotesDir(tmp);
     fs.writeFileSync(path.join(dir, "0001-active-note.md"), fm("0001", "Active note"));
     fs.writeFileSync(
       path.join(dir, "0002-superseded-note.md"),
@@ -478,7 +478,7 @@ describe("engram --all opt-in (ENG-17 R13)", () => {
   };
 
   const seedPins = (): void => {
-    const dir = projectEngramsDir(tmp);
+    const dir = projectNotesDir(tmp);
     fs.writeFileSync(
       path.join(dir, "0001-pinned.md"),
       fm("0001", "Pinned note", {
@@ -504,7 +504,7 @@ describe("engram --all opt-in (ENG-17 R13)", () => {
       }),
     );
     fs.writeFileSync(
-      path.join(home, ".engram", "engrams", "0004-personal.md"),
+      path.join(home, ".foretext", "notes", "0004-personal.md"),
       fm("0004", "Personal pin", { pinned: true, scope: "personal" }),
     );
   };
@@ -592,21 +592,21 @@ describe("engram --all opt-in (ENG-17 R13)", () => {
   it("list applies the lifecycle filter before type/tag filters", async () => {
     seedFixtures();
     await run(listCommand({ type: "decision" }));
-    expect(output()).toContain("No matching engrams.");
+    expect(output()).toContain("No matching notes.");
     outLines = [];
     await run(listCommand({ type: "decision", all: true }));
     expect(output()).toContain("Expired note");
   });
 
   it("an all-inactive store says so instead of claiming it is unreadable", async () => {
-    const dir = projectEngramsDir(tmp);
+    const dir = projectNotesDir(tmp);
     fs.writeFileSync(
       path.join(dir, "0002-superseded-note.md"),
       fm("0002", "Superseded note", { status: "superseded" }),
     );
     await run(listCommand({}));
     expect(output()).toContain("hidden by lifecycle filters");
-    expect(output()).not.toContain("(no readable engrams)");
+    expect(output()).not.toContain("(no readable notes)");
   });
 
   it("search hides inactive entries by default and --all re-includes them", async () => {

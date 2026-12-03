@@ -1,8 +1,8 @@
-/** `engram list` */
+/** `foretext list` */
 import { Effect } from "effect";
 import chalk from "chalk";
-import { EngramStore, effectiveStatus } from "@engram/core";
-import { incompleteMemoryWarning, renderList, scopesToQuery } from "@engram/core";
+import { NoteStore, effectiveStatus } from "@foretext/core";
+import { incompleteMemoryWarning, renderList, scopesToQuery } from "@foretext/core";
 import { out, err } from "../io.js";
 
 export interface ListOptions {
@@ -17,7 +17,7 @@ export interface ListOptions {
 
 export const listCommand = (opts: ListOptions) =>
   Effect.gen(function* () {
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const projectRoot = yield* store.projectRoot();
     const scopes = scopesToQuery(opts.scope, projectRoot);
     const typeFilter = opts.type?.toLowerCase();
@@ -41,7 +41,7 @@ export const listCommand = (opts: ListOptions) =>
         : scanned.entries.filter((m) => effectiveStatus(m) === "active");
       hiddenByLifecycle += scanned.entries.length - visible.length;
       readable += visible.length;
-      const engrams = visible.filter((m) => {
+      const notes = visible.filter((m) => {
         if (opts.pinned && !m.pinned) return false;
         if (typeFilter && m.type !== typeFilter) return false;
         if (tagFilter && !m.tags.includes(tagFilter)) return false;
@@ -51,18 +51,18 @@ export const listCommand = (opts: ListOptions) =>
         if (!first) yield* out("");
         yield* out(
           chalk.bold(scope === "personal" ? "Personal" : "Project") +
-            chalk.gray(` (${engrams.length})`),
+            chalk.gray(` (${notes.length})`),
         );
         first = false;
       }
-      yield* out(renderList(engrams));
-      total += engrams.length;
+      yield* out(renderList(notes));
+      total += notes.length;
     }
     if (total === 0) {
       if (readable > 0) {
         // Entries exist but the filters matched none of them: the store is
         // fine, so do not claim it is unreadable.
-        yield* out(chalk.gray("No matching engrams."));
+        yield* out(chalk.gray("No matching notes."));
       } else if (hiddenByLifecycle > 0) {
         // ENG-17 R13: entries exist but are all inactive and --all was not
         // given — say exactly that instead of implying unreadability.
@@ -72,9 +72,9 @@ export const listCommand = (opts: ListOptions) =>
           ),
         );
       } else if (candidates > 0) {
-        yield* out(chalk.gray("(no readable engrams)"));
+        yield* out(chalk.gray("(no readable notes)"));
       } else {
-        yield* out(chalk.gray("No engrams yet. Add one with `engram add`."));
+        yield* out(chalk.gray("No notes yet. Add one with `foretext add`."));
       }
     }
     // Fail-open but loud: exactly one bounded aggregate warning on stderr.

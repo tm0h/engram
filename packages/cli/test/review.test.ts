@@ -1,5 +1,5 @@
 /**
- * `engram review` command tests (ENG-17 WU-2): the versioned report contract
+ * `foretext review` command tests (ENG-17 WU-2): the versioned report contract
  * (stable reason codes, one finding per entry, deterministic order), clock
  * boundaries via the `now` seam, scope resolution and operation errors, and
  * the rule that candidate-level scan defects stay report data with exit 0
@@ -14,14 +14,14 @@ import { systemError } from "effect/PlatformError";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  EngramStore,
-  EngramStoreLive,
+  NoteStore,
+  NoteStoreLive,
   MainLive,
   projectConfigPath,
-  projectEngramsDir,
+  projectNotesDir,
   slugify,
   stringifyFrontmatter,
-} from "@engram/core";
+} from "@foretext/core";
 import { reviewCommand } from "../src/commands/review.js";
 
 /* ------------------------------ helpers ------------------------------ */
@@ -30,8 +30,8 @@ const NOW = Date.parse("2026-06-15T12:00:00.000Z");
 const iso = (ms: number): string => new Date(ms).toISOString();
 
 const mkProject = (): string => {
-  const tmp = fs.mkdtempSync(path.join("/var/tmp", "engram-cli-review-"));
-  fs.mkdirSync(projectEngramsDir(tmp), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join("/var/tmp", "foretext-cli-review-"));
+  fs.mkdirSync(projectNotesDir(tmp), { recursive: true });
   fs.writeFileSync(
     projectConfigPath(tmp),
     JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
@@ -39,11 +39,11 @@ const mkProject = (): string => {
   return tmp;
 };
 
-const mkPlain = (): string => fs.mkdtempSync(path.join("/var/tmp", "engram-cli-review-plain-"));
+const mkPlain = (): string => fs.mkdtempSync(path.join("/var/tmp", "foretext-cli-review-plain-"));
 
 const mkHome = (): string => {
-  const tmp = fs.mkdtempSync(path.join("/var/tmp", "engram-cli-review-home-"));
-  fs.mkdirSync(path.join(tmp, ".engram", "engrams"), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join("/var/tmp", "foretext-cli-review-home-"));
+  fs.mkdirSync(path.join(tmp, ".foretext", "notes"), { recursive: true });
   return tmp;
 };
 
@@ -63,7 +63,7 @@ const seed = (
     updated: "2026-01-01T00:00:00.000Z",
     ...over,
   };
-  const file = path.join(projectEngramsDir(proj), `${id}-${slugify(title)}.md`);
+  const file = path.join(projectNotesDir(proj), `${id}-${slugify(title)}.md`);
   fs.writeFileSync(file, stringifyFrontmatter("Body\n", data));
   return file;
 };
@@ -74,7 +74,7 @@ const seedPersonal = (
   title: string,
   over: Record<string, unknown> = {},
 ): string => {
-  const file = path.join(home, ".engram", "engrams", `${id}-personal.md`);
+  const file = path.join(home, ".foretext", "notes", `${id}-personal.md`);
   fs.writeFileSync(
     file,
     stringifyFrontmatter("Personal body\n", {
@@ -94,7 +94,7 @@ const seedPersonal = (
 /** A MainLive-shaped layer whose `readFileString` fails for matching paths
  * (simulates EACCES without chmod), for unreadable-candidate review tests. */
 const blockedReadLive = (blocked: (p: string) => boolean) =>
-  EngramStoreLive.pipe(
+  NoteStoreLive.pipe(
     Layer.provide(
       Layer.effect(
         FileSystem,
@@ -124,7 +124,7 @@ const blockedReadLive = (blocked: (p: string) => boolean) =>
 /** Like `blockedReadLive` but fails `readDirectory`: the store directory
  * cannot be listed, which is a discovery failure (non-zero exit per R11). */
 const blockedDirLive = (blocked: (p: string) => boolean) =>
-  EngramStoreLive.pipe(
+  NoteStoreLive.pipe(
     Layer.provide(
       Layer.effect(
         FileSystem,
@@ -151,7 +151,7 @@ const blockedDirLive = (blocked: (p: string) => boolean) =>
     Layer.provide(NodeServices.layer),
   );
 
-describe("engram review", () => {
+describe("foretext review", () => {
   let origCwd = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -186,19 +186,19 @@ describe("engram review", () => {
 
   const output = (): string => outLines.join("\n");
   const run = (
-    eff: Effect.Effect<unknown, unknown, EngramStore>,
-    layer?: Layer.Layer<EngramStore, never, never>,
+    eff: Effect.Effect<unknown, unknown, NoteStore>,
+    layer?: Layer.Layer<NoteStore, never, never>,
   ): Promise<unknown> =>
     Effect.runPromise(Effect.provide(eff as never, layer ?? MainLive)) as Promise<unknown>;
   const runOk = async (
-    eff: Effect.Effect<unknown, unknown, EngramStore>,
-    layer?: Layer.Layer<EngramStore, never, never>,
+    eff: Effect.Effect<unknown, unknown, NoteStore>,
+    layer?: Layer.Layer<NoteStore, never, never>,
   ): Promise<void> => {
     await run(eff, layer);
   };
   const runFail = async (
-    eff: Effect.Effect<unknown, unknown, EngramStore>,
-    layer?: Layer.Layer<EngramStore, never, never>,
+    eff: Effect.Effect<unknown, unknown, NoteStore>,
+    layer?: Layer.Layer<NoteStore, never, never>,
   ): Promise<{ _tag: string; message?: string }> =>
     Effect.runPromise(Effect.provide(Effect.flip(eff) as never, layer ?? MainLive)) as Promise<{
       _tag: string;
@@ -379,7 +379,7 @@ describe("engram review", () => {
   it("a malformed candidate is report data in both modes with exit 0", async () => {
     seed(tmp, "0001", { title: "Healthy note" });
     fs.writeFileSync(
-      path.join(projectEngramsDir(tmp), "0009-broken.md"),
+      path.join(projectNotesDir(tmp), "0009-broken.md"),
       "---\ntitle: [unclosed\n---\nBody\n",
     );
     await runOk(reviewCommand({ now: NOW }));

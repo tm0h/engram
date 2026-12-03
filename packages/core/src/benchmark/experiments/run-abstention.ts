@@ -1,4 +1,4 @@
-import { evaluateCase } from "@engram/core/corpus";
+import { evaluateCase } from "@foretext/core/corpus";
 import { evaluateAbstention } from "../../abstention.js";
 import { effectiveStatus } from "../../domain.js";
 import { parseQuery } from "../../query.js";

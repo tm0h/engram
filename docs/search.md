@@ -1,6 +1,6 @@
 # Search memory
 
-Use `foretext search <query>` to find entries by topic, or follow entry relationships with `engram links` and `foretext related`.
+Use `foretext search <query>` to find entries by topic, or follow entry relationships with `foretext links` and `foretext related`.
 
 ## Structured search
 
@@ -79,7 +79,7 @@ normalized query token, score, field, and component (`bm25`, `phrase`,
 surface without a lexical match. Empty or punctuation-only queries use recency
 ordering with score 0.
 
-Pi and OpenCode `engram_search` expose the same versioned report as result
+Pi and OpenCode `foretext_search` expose the same versioned report as result
 metadata, with `explain: true` enabling contributions. Their text responses
 retain 10-result pagination. CLI errors exit nonzero and keep stdout free of
 partial JSON. Use `--all` to include inactive entries in CLI search.
@@ -147,14 +147,14 @@ one same-scope scan, exact ids, and the existing missing/ambiguous resolution
 rules. Outgoing lineage precedes outgoing links, then incoming lineage and
 backlinks; incoming groups sort by creation time and id. The default page is 10
 rows, maximum 100, with an 8192-character output cap and continuation footer.
-No semantic or transitive edges are inferred or persisted. `engram links` keeps
-its explicit-link-only behavior. Pi also supports `/engram related <id>` with
+No semantic or transitive edges are inferred or persisted. `foretext links` keeps
+its explicit-link-only behavior. Pi also supports `/foretext related <id>` with
 the same flags. Harness recalled snippets and related context are framed as
 untrusted data; complete frames and continuation details survive size capping.
 
 ## Link graph
 
-`engram links <id>` prints the link graph around one entry. Outgoing rows
+`foretext links <id>` prints the link graph around one entry. Outgoing rows
 follow the entry's authored `related` order; incoming rows list backlinks in
 creation order (ties break by id). Ids are exact and same-scope only: a strict
 prefix never resolves, and an id present only in the other scope reads as
@@ -166,9 +166,9 @@ reads, never errors. Output is plain text, capped at ~8 kB, and paginated over
 one flattened row stream:
 
 ```sh
-engram links 0012                        # default page: 10 rows
-engram links 0012 --scope personal       # read the personal scope explicitly
-engram links 0012 --offset 10 --limit 20 # continue past the first page
+foretext links 0012                        # default page: 10 rows
+foretext links 0012 --scope personal       # read the personal scope explicitly
+foretext links 0012 --offset 10 --limit 20 # continue past the first page
 ```
 
 The continuation footer names the next call. Related links themselves are

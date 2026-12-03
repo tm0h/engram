@@ -27,7 +27,7 @@
  *      empty, whitespace-only, and punctuation-only queries therefore
  *      yield [].
  *   3. Each term is edge-trimmed (leading and trailing non-letter characters
- *      removed, e.g. "@" in "@engram/core", "--" in "--save-dev") and emitted
+ *      removed, e.g. "@" in "@foretext/core", "--" in "--save-dev") and emitted
  *      first as its exact whole form: internal separators (., /, _, -, :) are
  *      preserved, and letters are normalized with normalizeText.
  *   4. Expanded subtokens follow the exact form, in order:

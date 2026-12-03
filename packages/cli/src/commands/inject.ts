@@ -1,7 +1,7 @@
-/** `engram inject` — print the agent-injection snippet for a system prompt. */
+/** `foretext inject` — print the agent-injection snippet for a system prompt. */
 import { Effect } from "effect";
 import chalk from "chalk";
-import { injectSnippet } from "@engram/core";
+import { injectSnippet } from "@foretext/core";
 import { out } from "../io.js";
 
 export const injectCommand = () =>

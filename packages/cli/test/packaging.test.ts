@@ -41,7 +41,7 @@ const run = (args: string[], cwd: string): string => {
 };
 
 describe("foretext packaging (pi extension)", () => {
-  const tmp = mkdtempSync(join(tmpdir(), "engram-pack-"));
+  const tmp = mkdtempSync(join(tmpdir(), "foretext-pack-"));
 
   afterAll(() => {
     rmSync(tmp, { recursive: true, force: true });
@@ -63,21 +63,19 @@ describe("foretext packaging (pi extension)", () => {
     // bundle + skill survived into the installed package
     expect(existsSync(join(pkgRoot, "dist", "pi-extension.js"))).toBe(true);
     expect(existsSync(join(pkgRoot, "dist", "index.js"))).toBe(true);
-    expect(existsSync(join(pkgRoot, "skills", "engram", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(pkgRoot, "skills", "foretext", "SKILL.md"))).toBe(true);
     // ENG-37: the claude scaffold assets ship in the payload
-    expect(existsSync(join(pkgRoot, "claude-scaffold", "bin", "engram"))).toBe(true);
+    expect(existsSync(join(pkgRoot, "claude-scaffold", "bin", "foretext"))).toBe(true);
     expect(existsSync(join(pkgRoot, "claude-scaffold", "SKILL.md"))).toBe(true);
 
     // manifest declares the extension, skill, and gallery metadata
     const manifest = JSON.parse(readFileSync(join(pkgRoot, "package.json"), "utf8"));
     expect(manifest.name).toBe("foretext");
-    expect(manifest.bin).toEqual({ foretext: "dist/index.js", engram: "dist/index.js" });
-    for (const command of ["foretext", "engram"]) {
-      const help = execFileSync(join(installed, "node_modules", ".bin", command), ["--help"], {
-        encoding: "utf8",
-      });
-      expect(help).toContain("Usage: foretext");
-    }
+    expect(manifest.bin).toEqual({ foretext: "dist/index.js" });
+    const bin = join(installed, "node_modules", ".bin");
+    const help = execFileSync(join(bin, "foretext"), ["--help"], { encoding: "utf8" });
+    expect(help).toContain("Usage: foretext");
+    expect(existsSync(join(bin, "engram"))).toBe(false);
     expect(manifest.keywords).toContain("pi-package");
     expect(manifest.pi).toEqual({
       extensions: ["./dist/pi-extension.js"],
@@ -131,13 +129,13 @@ describe("foretext packaging (pi extension)", () => {
     expect(versionOut).toBe(cliManifest.version);
   });
 
-  it("prepack copies the skill from @engram/harnesses", (ctx) => {
+  it("prepack copies the skill from @foretext/harnesses", (ctx) => {
     if (!spawnOk) ctx.skip();
 
     run(["pack", "--dry-run", "--json"], pkgDir); // triggers prepack
-    expect(existsSync(join(pkgDir, "skills", "engram", "SKILL.md"))).toBe(true);
+    expect(existsSync(join(pkgDir, "skills", "foretext", "SKILL.md"))).toBe(true);
     // ENG-37: the claude scaffold variant and launcher are copied too
-    expect(existsSync(join(pkgDir, "claude-scaffold", "bin", "engram"))).toBe(true);
+    expect(existsSync(join(pkgDir, "claude-scaffold", "bin", "foretext"))).toBe(true);
     expect(existsSync(join(pkgDir, "claude-scaffold", "SKILL.md"))).toBe(true);
   });
 
@@ -155,8 +153,8 @@ describe("foretext packaging (pi extension)", () => {
     const pkgRoot = join(installed, "node_modules", "foretext");
     const bin = join(pkgRoot, "dist", "index.js");
 
-    const home = mkdtempSync(join(tmpdir(), "engram-eng58-home-"));
-    const emptyProject = mkdtempSync(join(tmpdir(), "engram-eng58-proj-"));
+    const home = mkdtempSync(join(tmpdir(), "foretext-eng58-home-"));
+    const emptyProject = mkdtempSync(join(tmpdir(), "foretext-eng58-proj-"));
     try {
       // fresh machine: status is read-only and reports the target absent
       const status = execFileSync(
@@ -180,7 +178,7 @@ describe("foretext packaging (pi extension)", () => {
       expect(hooks.hooks.SessionStart).toHaveLength(1);
       // entries carry only spec-valid keys (turn-2, F2: no marker keys)
       expect(Object.keys(hooks.hooks.SessionStart[0])).toEqual(["hooks"]);
-      const sidecarPath = join(home, ".codex", "engram-managed.json");
+      const sidecarPath = join(home, ".codex", "foretext-managed.json");
       expect(existsSync(sidecarPath)).toBe(true);
       const ledger = JSON.parse(readFileSync(sidecarPath, "utf8")) as any[];
       expect(ledger[1].target).toBe("codex");
@@ -189,7 +187,7 @@ describe("foretext packaging (pi extension)", () => {
         ledger[1].entries
           .map((e: any) => e.identity)
           .sort((a: string, b: string) => a.localeCompare(b)),
-      ).toEqual(["engram-hook:codex:compact", "engram-hook:codex:startup"]);
+      ).toEqual(["foretext-hook:codex:compact", "foretext-hook:codex:startup"]);
 
       // the installed hook entry point runs, fails open, and stays bounded
       const hookOut = execFileSync(process.execPath, [bin, "hook", "codex", "startup"], {
@@ -221,20 +219,20 @@ describe("foretext packaging (pi extension)", () => {
       expect(curated).toContain("Packaged pinned convention");
       expect(curated).not.toContain("Ordinary packaged note");
       expect(curated).not.toContain("Private body must stay out of startup");
-      expect(curated.startsWith("<engram-memory>\n")).toBe(true);
-      expect(curated.trimEnd().endsWith("</engram-memory>")).toBe(true);
+      expect(curated.startsWith("<foretext-memory>\n")).toBe(true);
+      expect(curated.trimEnd().endsWith("</foretext-memory>")).toBe(true);
       expect(Buffer.byteLength(curated, "utf8")).toBeLessThanOrEqual(8192);
       packagedCli("config", "set", "autoContext", "off");
       expect(packagedCli("hook", "codex", "startup")).toBe("");
 
-      // uninstall removes only engram-owned entries
+      // uninstall removes only foretext-owned entries
       execFileSync(
         process.execPath,
         [bin, "install", "codex", "--yes", "--uninstall", "--home", home],
         { cwd: pkgRoot, encoding: "utf8" },
       );
       const after = JSON.parse(readFileSync(hooksPath, "utf8")) as Record<string, any>;
-      // the fresh install was wholly engram-owned: emptied containers prune
+      // the fresh install was wholly foretext-owned: emptied containers prune
       expect(after.hooks).toBeUndefined();
       expect(Object.keys(after)).toHaveLength(0);
       // uninstall removes the sidecar itself (turn-2, F2)
@@ -259,7 +257,7 @@ describe("foretext packaging (pi extension)", () => {
     const pkgRoot = join(installed, "node_modules", "foretext");
     const bin = join(pkgRoot, "dist", "index.js");
 
-    const proj = mkdtempSync(join(tmpdir(), "engram-eng37-proj-"));
+    const proj = mkdtempSync(join(tmpdir(), "foretext-eng37-proj-"));
     try {
       const out = execFileSync(
         process.execPath,
@@ -270,30 +268,30 @@ describe("foretext packaging (pi extension)", () => {
 
       // the scaffold resolves the payload assets: frontmatter-first skill,
       // shebang-first launcher with the release pin, markers in between
-      const skill = readFileSync(join(proj, ".claude", "skills", "engram", "SKILL.md"), "utf8");
+      const skill = readFileSync(join(proj, ".claude", "skills", "foretext", "SKILL.md"), "utf8");
       expect(skill.startsWith("---\n")).toBe(true);
       expect(skill).toContain("description:");
-      expect(skill).toContain("<!-- BEGIN: engram-claude-skill -->");
+      expect(skill).toContain("<!-- BEGIN: foretext-claude-skill -->");
       const launcher = readFileSync(
-        join(proj, ".claude", "skills", "engram", "bin", "engram"),
+        join(proj, ".claude", "skills", "foretext", "bin", "foretext"),
         "utf8",
       );
       expect(launcher.startsWith("#!/bin/sh\n")).toBe(true);
-      expect(launcher).toContain("# BEGIN: engram-claude-launcher");
+      expect(launcher).toContain("# BEGIN: foretext-claude-launcher");
       expect(launcher).toMatch(/foretext@\d+\.\d+\.\d+/);
 
       // repair after a simulated older release pin
       writeFileSync(
-        join(proj, ".claude", "skills", "engram", "bin", "engram"),
+        join(proj, ".claude", "skills", "foretext", "bin", "foretext"),
         launcher.replace(/foretext@\d+\.\d+\.\d+/, "foretext@0.0.1"),
       );
       execFileSync(process.execPath, [bin, "install", "claude", "--yes", "--root", proj], {
         cwd: pkgRoot,
         encoding: "utf8",
       });
-      expect(readFileSync(join(proj, ".claude", "skills", "engram", "bin", "engram"), "utf8")).toBe(
-        launcher,
-      );
+      expect(
+        readFileSync(join(proj, ".claude", "skills", "foretext", "bin", "foretext"), "utf8"),
+      ).toBe(launcher);
     } finally {
       rmSync(proj, { recursive: true, force: true });
     }
@@ -323,8 +321,8 @@ describe("foretext packaging (pi extension)", () => {
       const init = process.cwd();
       const active = join(init, "worktree");
       const fixture = (directory) => {
-        mkdirSync(join(directory, ".engram", "engrams"), { recursive: true });
-        writeFileSync(join(directory, ".engram", "config.json"),
+        mkdirSync(join(directory, ".foretext", "notes"), { recursive: true });
+        writeFileSync(join(directory, ".foretext", "config.json"),
           JSON.stringify({ version: 1, tracked: true, defaultType: "note" }));
       };
       fixture(init);
@@ -354,11 +352,11 @@ describe("foretext packaging (pi extension)", () => {
       const hooks = await mod.default({ directory: init, client });
       const tools = Object.keys(hooks.tool ?? {}).sort();
       const expected = [
-        "engram_add",
-        "engram_context",
-        "engram_edit",
-        "engram_search",
-        "engram_show",
+        "foretext_add",
+        "foretext_context",
+        "foretext_edit",
+        "foretext_search",
+        "foretext_show",
       ];
       if (JSON.stringify(tools) !== JSON.stringify(expected))
         throw new Error("unexpected tool map: " + tools.join(","));
@@ -375,7 +373,7 @@ describe("foretext packaging (pi extension)", () => {
       assert.equal(await render(), "");
 
       const add = async (directory, title, body) => {
-        const result = await hooks.tool.engram_add.execute({ title, body }, { directory, sessionID });
+        const result = await hooks.tool.foretext_add.execute({ title, body }, { directory, sessionID });
         assert.equal(result.metadata?.isError, false, result.output);
       };
       await add(init, "Bluebird", "bluebird initialization memory");
@@ -386,19 +384,19 @@ describe("foretext packaging (pi extension)", () => {
       assert.match(first, /bluebird rollout advice/);
       assert.doesNotMatch(first, /initialization memory|redfinch followup advice/);
       assert.equal(await render(), first);
-      assert.equal(first.split("<engram-memory>").length, 2);
+      assert.equal(first.split("<foretext-memory>").length, 2);
 
       messageID = "user-2";
       prompt = "redfinch";
       const next = await render();
       assert.match(next, /redfinch followup advice/);
       assert.doesNotMatch(next, /bluebird/);
-      assert.equal(next.split("<engram-memory>").length, 2);
+      assert.equal(next.split("<foretext-memory>").length, 2);
 
       await add(active, "Redfinch extra", "redfinch revised advice");
       const refreshed = await render();
       assert.match(refreshed, /redfinch revised advice/);
-      assert.equal(refreshed.split("<engram-memory>").length, 2);
+      assert.equal(refreshed.split("<foretext-memory>").length, 2);
       assert.equal(out.system.length, 3);
       console.log("OK");
     `;
@@ -452,21 +450,21 @@ describe("foretext packaging (pi extension)", () => {
     );
 
     // Import the packed pi-extension bundle exactly like pi loads it and drive
-    // the factory: tools, the /engram command, and the auto-context lifecycle
+    // the factory: tools, the /foretext command, and the auto-context lifecycle
     // handlers must all register against the extension API surface.
     const extUrl = pathToFileURL(
       join(installed, "node_modules", "foretext", "dist", "pi-extension.js"),
     ).href;
     const home = join(installed, "isolated-home");
-    mkdirSync(join(home, ".engram"), { recursive: true });
-    const engrams = join(installed, ".engram", "engrams");
-    mkdirSync(engrams, { recursive: true });
+    mkdirSync(join(home, ".foretext"), { recursive: true });
+    const notes = join(installed, ".foretext", "notes");
+    mkdirSync(notes, { recursive: true });
     writeFileSync(
-      join(installed, ".engram", "config.json"),
+      join(installed, ".foretext", "config.json"),
       JSON.stringify({ version: 1, tracked: true }),
     );
     writeFileSync(
-      join(engrams, "0001-orchid-cache.md"),
+      join(notes, "0001-orchid-cache.md"),
       [
         "---",
         'id: "0001"',
@@ -492,15 +490,15 @@ describe("foretext packaging (pi extension)", () => {
         on: (name, handler) => handlers.set(name, handler),
       });
       const expectedTools = [
-        "engram_context",
-        "engram_search",
-        "engram_show",
-        "engram_add",
-        "engram_edit",
+        "foretext_context",
+        "foretext_search",
+        "foretext_show",
+        "foretext_add",
+        "foretext_edit",
       ];
       if (JSON.stringify(tools) !== JSON.stringify(expectedTools))
         throw new Error("unexpected tools: " + tools.join(","));
-      if (JSON.stringify(commands) !== JSON.stringify(["engram"]))
+      if (JSON.stringify(commands) !== JSON.stringify(["foretext"]))
         throw new Error("unexpected commands: " + commands.join(","));
       for (const h of ["session_start", "before_agent_start"])
         if (!handlers.has(h)) throw new Error("missing lifecycle handler: " + h);
@@ -514,7 +512,7 @@ describe("foretext packaging (pi extension)", () => {
       const recall = await before({ prompt: "Orchid cache", systemPrompt: "BASE" }, ctx);
       if (!recall?.systemPrompt.startsWith("BASE") ||
           !recall.systemPrompt.includes("Store Orchid assets for seven days.") ||
-          recall.systemPrompt.split("<engram-memory>").length !== 2 ||
+          recall.systemPrompt.split("<foretext-memory>").length !== 2 ||
           recall.message !== undefined)
         throw new Error("packed Pi did not deliver exactly one task-specific block");
       const weak = await before({ prompt: "Orchid seismology", systemPrompt: "BASE" }, ctx);

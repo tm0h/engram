@@ -1,5 +1,5 @@
 /**
- * Command-level ENG-46 alias surface for `engram add` / `engram edit`:
+ * Command-level ENG-46 alias surface for `foretext add` / `foretext edit`:
  * comma-splitting that preserves empty members, core-boundary rejection
  * wording, three-state edit mapping, the value+clear conflict, and editor
  * add/edit/clear behavior. Runs the real command Effects over MainLive with
@@ -12,17 +12,17 @@ import os from "node:os";
 import path from "node:path";
 import {
   ConfigRepo,
-  EngramStore,
+  NoteStore,
   MainLive,
   parseFrontmatter,
   projectConfigPath,
-  projectEngramsDir,
+  projectNotesDir,
   stringifyFrontmatter,
-} from "@engram/core";
+} from "@foretext/core";
 import { addCommand } from "../src/commands/add.js";
 import { editCommand } from "../src/commands/edit.js";
 import { openEditor } from "../src/interactive.js";
-import type { EditedEngram } from "../src/interactive.js";
+import type { EditedNote } from "../src/interactive.js";
 
 // The $EDITOR flow is driven through mocked openEditor + isInteractive (the
 // real ones need a TTY), so the editor diff rules are asserted directly.
@@ -37,7 +37,7 @@ vi.mock("../src/interactive.js", async (importOriginal) => {
 const openEditorMock = vi.mocked(openEditor);
 
 /** A full editor result with defaults, overridable per test. */
-const edited = (over: Partial<EditedEngram> = {}): EditedEngram => ({
+const edited = (over: Partial<EditedNote> = {}): EditedNote => ({
   title: "Edited title",
   type: "note",
   tags: [],
@@ -45,7 +45,7 @@ const edited = (over: Partial<EditedEngram> = {}): EditedEngram => ({
   ...over,
 });
 
-describe("engram add/edit aliases flags", () => {
+describe("foretext add/edit aliases flags", () => {
   let origCwd = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -56,14 +56,14 @@ describe("engram add/edit aliases flags", () => {
   beforeEach(() => {
     origCwd = process.cwd();
     origHome = process.env.HOME;
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-aliases-"));
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-aliases-home-"));
-    fs.mkdirSync(projectEngramsDir(tmp), { recursive: true });
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-aliases-"));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-aliases-home-"));
+    fs.mkdirSync(projectNotesDir(tmp), { recursive: true });
     fs.writeFileSync(
       projectConfigPath(tmp),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
     );
-    fs.mkdirSync(path.join(home, ".engram", "engrams"), { recursive: true });
+    fs.mkdirSync(path.join(home, ".foretext", "notes"), { recursive: true });
     process.chdir(tmp);
     process.env.HOME = home;
     outLines = [];
@@ -86,21 +86,21 @@ describe("engram add/edit aliases flags", () => {
   });
 
   const output = (): string => outLines.join("\n");
-  const run = (eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo>): Promise<void> =>
+  const run = (eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo>): Promise<void> =>
     Effect.runPromise(Effect.provide(eff as never, MainLive)) as Promise<void>;
   const runFail = (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo>,
   ): Promise<{ _tag: string; message?: string }> =>
     Effect.runPromise(Effect.provide(Effect.flip(eff) as never, MainLive)) as Promise<{
       _tag: string;
       message?: string;
     }>;
 
-  const engramsDir = (): string => projectEngramsDir(tmp);
+  const notesDir = (): string => projectNotesDir(tmp);
 
   const seed = (id: string, title: string, slug: string, aliases?: ReadonlyArray<string>): void => {
     fs.writeFileSync(
-      path.join(engramsDir(), `${id}-${slug}.md`),
+      path.join(notesDir(), `${id}-${slug}.md`),
       stringifyFrontmatter("Seeded body\n", {
         id,
         title,
@@ -116,21 +116,21 @@ describe("engram add/edit aliases flags", () => {
 
   /** Parsed frontmatter data of the single seeded entry, plus its raw text. */
   const readEntry = (id: string): { data: Record<string, unknown>; raw: string } => {
-    for (const f of fs.readdirSync(engramsDir()).sort()) {
-      const raw = fs.readFileSync(path.join(engramsDir(), f), "utf8");
+    for (const f of fs.readdirSync(notesDir()).sort()) {
+      const raw = fs.readFileSync(path.join(notesDir(), f), "utf8");
       const parsed = Option.getOrUndefined(Result.getSuccess(parseFrontmatter(raw)));
       if ((parsed?.data as Record<string, unknown>)?.id === id) {
         return { data: parsed!.data as Record<string, unknown>, raw };
       }
     }
-    throw new Error(`entry ${id} not found in ${engramsDir()}`);
+    throw new Error(`entry ${id} not found in ${notesDir()}`);
   };
 
   const allBytes = (): string =>
     fs
-      .readdirSync(engramsDir())
+      .readdirSync(notesDir())
       .sort()
-      .map((f) => fs.readFileSync(path.join(engramsDir(), f), "utf8"))
+      .map((f) => fs.readFileSync(path.join(notesDir(), f), "utf8"))
       .join("\n%%%\n");
 
   /** The id the CLI reported for the most recent add (output accumulates). */
@@ -166,14 +166,14 @@ describe("engram add/edit aliases flags", () => {
     expect(e._tag).toBe("ValidationError");
     expect(e.message).toContain("aliases (position 2) is empty after trimming");
     expect(e.message).toContain("aliases (position 3) is empty after trimming");
-    expect(fs.readdirSync(engramsDir())).toEqual([]);
+    expect(fs.readdirSync(notesDir())).toEqual([]);
   });
 
   it("add rejects a whitespace-only flag value (R14a: not silently absent)", async () => {
     const e = await runFail(addCommand({ title: "Bad", content: "Body", aliases: "   " }));
     expect(e._tag).toBe("ValidationError");
     expect(e.message).toContain("aliases (position 1) is empty after trimming");
-    expect(fs.readdirSync(engramsDir())).toEqual([]);
+    expect(fs.readdirSync(notesDir())).toEqual([]);
   });
 
   it("add rejects overlength and over-cap values with the core wording", async () => {
@@ -184,7 +184,7 @@ describe("engram add/edit aliases flags", () => {
     const twentyOne = Array.from({ length: 21 }, (_, i) => `a${i}`).join(",");
     const capped = await runFail(addCommand({ title: "Bad", content: "Body", aliases: twentyOne }));
     expect(capped.message).toContain("aliases lists 21 unique values; the maximum is 20");
-    expect(fs.readdirSync(engramsDir())).toEqual([]);
+    expect(fs.readdirSync(notesDir())).toEqual([]);
   });
 
   it("edit replaces the whole set, preserves on omission, and clears", async () => {
@@ -255,7 +255,7 @@ describe("engram add/edit aliases flags", () => {
     openEditorMock.mockImplementationOnce(() => Effect.succeed(edited({ aliases: ["ok", ""] })));
     const e = await runFail(addCommand({ title: "Editor bad" }));
     expect(e.message).toContain("aliases (position 2) is empty after trimming");
-    expect(fs.readdirSync(engramsDir())).toEqual([]);
+    expect(fs.readdirSync(notesDir())).toEqual([]);
   });
 
   it("editor edit: unchanged preserves, changed replaces, blank or removed clears", async () => {

@@ -1,19 +1,19 @@
 /**
- * engram_* tool definitions for the Pi coding agent.
+ * foretext_* tool definitions for the Pi coding agent.
  *
- * Thin adapters over @engram/harnesses/shared ops: typebox schemas with
+ * Thin adapters over @foretext/harnesses/shared ops: typebox schemas with
  * per-field descriptions and bounds, rich descriptions + promptSnippets.
  */
 import { Type } from "typebox";
 import { StringEnum } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
-  ENGRAM_STATUSES,
-  ENGRAM_TYPES,
+  NOTE_STATUSES,
+  NOTE_TYPES,
   MAX_ALIAS_LENGTH,
   MAX_ALIASES,
   SOURCE_TYPES,
-} from "@engram/core";
+} from "@foretext/core";
 import {
   DEFAULT_CONTEXT_LIMIT,
   DEFAULT_SEARCH_LIMIT,
@@ -35,15 +35,15 @@ const scopeFilter = (description: string) =>
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- pi tool results are deliberately loose */
 
-export const engramContextTool = {
-  name: "engram_context",
-  label: "Engram Context",
+export const noteContextTool = {
+  name: "foretext_context",
+  label: "Note Context",
   description:
     `Refresh the recorded memory digest for this workspace: decisions, pinned notes, gotchas, conventions. ` +
     `Pi recalls confident matches for the current prompt automatically. Use this tool to browse the ` +
     `workspace digest, page deeper, or recover when automatic recall failed or is unavailable. ` +
     `Returns compact one-line entries (id, type, title, tags) with decisions and pinned entries first; ` +
-    `read a full entry with engram_show. Results are paginated - when truncated, the footer names the exact next call.`,
+    `read a full entry with foretext_show. Results are paginated - when truncated, the footer names the exact next call.`,
   promptSnippet:
     "Relevant memory is recalled automatically; use this to browse the digest, page deeper, or recover when recall is unavailable.",
   parameters: Type.Object({
@@ -64,7 +64,7 @@ export const engramContextTool = {
       Type.Integer({
         minimum: MIN_CONTEXT_TOKENS,
         maximum: Number.MAX_SAFE_INTEGER,
-        description: "Budget the digest text using Engram's versioned token accounting.",
+        description: "Budget the digest text using Foretext's versioned token accounting.",
       }),
     ),
   }),
@@ -82,13 +82,13 @@ export const engramContextTool = {
   },
 };
 
-export const engramSearchTool = {
-  name: "engram_search",
-  label: "Engram Search",
+export const noteSearchTool = {
+  name: "foretext_search",
+  label: "Note Search",
   description:
-    `Keyword-search recorded engrams (tags score highest, then aliases, titles, types, bodies). ` +
+    `Keyword-search recorded notes (tags score highest, then aliases, titles, types, bodies). ` +
     `Use when you need specifics beyond the digest - "auth", "migrations", the name of a library. ` +
-    `Returns bounded matching snippets and relevance reasons framed as untrusted memory data, plus structured score summaries; read one with engram_show. Results are paginated. ` +
+    `Returns bounded matching snippets and relevance reasons framed as untrusted memory data, plus structured score summaries; read one with foretext_show. Results are paginated. ` +
     `Set explain to include matched fields and score contributions in metadata.`,
   promptSnippet: "Use to pull specific recorded knowledge by keyword instead of re-deriving it.",
   parameters: Type.Object({
@@ -128,16 +128,16 @@ export const engramSearchTool = {
   },
 };
 
-export const engramShowTool = {
-  name: "engram_show",
-  label: "Engram Show",
+export const noteShowTool = {
+  name: "foretext_show",
+  label: "Note Show",
   description:
-    `Read one full engram by id (unique prefixes work, e.g. "12" for "0012"): frontmatter (type, tags, ` +
-    `dates, author, scope) plus the complete body. Use after engram_context or engram_search picked an ` +
+    `Read one full note by id (unique prefixes work, e.g. "12" for "0012"): frontmatter (type, tags, ` +
+    `dates, author, scope) plus the complete body. Use after foretext_context or foretext_search picked an ` +
     `entry worth reading. Very long bodies are sliced - the footer names the exact next call.`,
   promptSnippet: "Read full recorded entries by id after spotting them in context or search.",
   parameters: Type.Object({
-    id: Type.String({ description: 'Engram id or unique prefix, e.g. "0012" or "12".' }),
+    id: Type.String({ description: 'Note id or unique prefix, e.g. "0012" or "12".' }),
     scope: Type.Optional(
       StringEnum(["project", "personal"], {
         description: "Where to look. Default: project inside a project, personal otherwise.",
@@ -162,9 +162,9 @@ export const engramShowTool = {
   },
 };
 
-export const engramAddTool = {
-  name: "engram_add",
-  label: "Engram Add",
+export const noteAddTool = {
+  name: "foretext_add",
+  label: "Note Add",
   description:
     `Record a durable fact, decision, gotcha, or convention to shared memory. Use type "decision" for ` +
     `important choices (state the rationale and alternatives in the body), and record gotchas that cost ` +
@@ -182,7 +182,7 @@ export const engramAddTool = {
     title: Type.String({ description: "Short, descriptive title (one line)." }),
     body: Type.String({ description: "Full content: rationale, context, details." }),
     type: Type.Optional(
-      StringEnum([...ENGRAM_TYPES], {
+      StringEnum([...NOTE_TYPES], {
         description: `Entry kind. Default: the project config defaultType ("note" unless configured).`,
       }),
     ),
@@ -198,7 +198,7 @@ export const engramAddTool = {
       Type.Boolean({ description: "Pin to the top of the digest for high-value entries." }),
     ),
     status: Type.Optional(
-      StringEnum([...ENGRAM_STATUSES], {
+      StringEnum([...NOTE_STATUSES], {
         description:
           "Lifecycle status: active | superseded | archived. Optional; not set unless passed.",
       }),
@@ -234,7 +234,7 @@ export const engramAddTool = {
     related: Type.Optional(
       Type.Array(Type.String(), {
         description:
-          'Exact engram ids in the same scope, e.g. ["0002"]. Replaces the whole list in this order; duplicates are rejected. Missing targets are advisory (a warning on check, not an error). Optional.',
+          'Exact note ids in the same scope, e.g. ["0002"]. Replaces the whole list in this order; duplicates are rejected. Missing targets are advisory (a warning on check, not an error). Optional.',
       }),
     ),
     aliases: Type.Optional(
@@ -280,11 +280,11 @@ export const engramAddTool = {
   },
 };
 
-export const engramEditTool = {
-  name: "engram_edit",
-  label: "Engram Edit",
+export const noteEditTool = {
+  name: "foretext_edit",
+  label: "Note Edit",
   description:
-    `Update an existing engram by id (unique prefixes work). Ordinary fields (title, type, tags, body, ` +
+    `Update an existing note by id (unique prefixes work). Ordinary fields (title, type, tags, body, ` +
     `pinned, author) are replaced when passed and preserved when omitted. The six lifecycle fields ` +
     `(status, supersedes, reviewAfter, expires, sourceType, sourceRef) are three-state: a concrete ` +
     `value replaces, null clears, omission preserves. related is three-state the same way: an array ` +
@@ -297,7 +297,7 @@ export const engramEditTool = {
     "Update an existing entry: ordinary fields replace when passed, lifecycle fields are three-state (null clears, omission preserves).",
   parameters: Type.Object({
     id: Type.String({
-      description: 'Engram id or unique prefix, e.g. "0012" or "12". Required.',
+      description: 'Note id or unique prefix, e.g. "0012" or "12". Required.',
     }),
     scope: Type.Optional(
       StringEnum(["project", "personal"], {
@@ -306,7 +306,7 @@ export const engramEditTool = {
     ),
     title: Type.Optional(Type.String({ description: "New title. Omit to preserve." })),
     type: Type.Optional(
-      StringEnum([...ENGRAM_TYPES], {
+      StringEnum([...NOTE_TYPES], {
         description: "Replace entry kind. Omit to preserve.",
       }),
     ),
@@ -321,7 +321,7 @@ export const engramEditTool = {
     ),
     author: Type.Optional(Type.String({ description: "Replace author. Omit to preserve." })),
     status: Type.Optional(
-      Type.Union([StringEnum([...ENGRAM_STATUSES]), Type.Null()], {
+      Type.Union([StringEnum([...NOTE_STATUSES]), Type.Null()], {
         description:
           "Lifecycle status: active | superseded | archived. Null clears; omit to preserve.",
       }),
@@ -412,16 +412,10 @@ export const engramEditTool = {
   },
 };
 
-export const engramTools = [
-  engramContextTool,
-  engramSearchTool,
-  engramShowTool,
-  engramAddTool,
-  engramEditTool,
-];
+export const noteTools = [noteContextTool, noteSearchTool, noteShowTool, noteAddTool, noteEditTool];
 
 export interface RegisterToolsOptions {
-  /** Called after a successful engram_add or engram_edit (e.g. to refresh
+  /** Called after a successful foretext_add or foretext_edit (e.g. to refresh
    * the auto context). Success only: errors must not invalidate a cache. */
   readonly onWriteSuccess?: () => void;
 }
@@ -453,11 +447,11 @@ const toolWithRefresh = <
   },
 });
 
-export function registerEngramTools(pi: ExtensionAPI, opts: RegisterToolsOptions = {}): void {
-  pi.registerTool(engramContextTool);
-  pi.registerTool(engramSearchTool);
-  pi.registerTool(engramShowTool);
+export function registerNoteTools(pi: ExtensionAPI, opts: RegisterToolsOptions = {}): void {
+  pi.registerTool(noteContextTool);
+  pi.registerTool(noteSearchTool);
+  pi.registerTool(noteShowTool);
   const notify = opts.onWriteSuccess;
-  pi.registerTool(notify ? toolWithRefresh(engramAddTool, notify) : engramAddTool);
-  pi.registerTool(notify ? toolWithRefresh(engramEditTool, notify) : engramEditTool);
+  pi.registerTool(notify ? toolWithRefresh(noteAddTool, notify) : noteAddTool);
+  pi.registerTool(notify ? toolWithRefresh(noteEditTool, notify) : noteEditTool);
 }

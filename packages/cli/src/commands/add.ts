@@ -1,15 +1,15 @@
-/** `engram add` — record a new engram. */
+/** `foretext add` — record a new note. */
 import { Effect, Option } from "effect";
 import chalk from "chalk";
-import { EngramStore } from "@engram/core";
-import { ConfigRepo } from "@engram/core";
-import { projectStoreName, resolveScope } from "@engram/core";
-import { ENGRAM_TYPES } from "@engram/core";
-import type { EngramType } from "@engram/core";
-import { InvalidTypeError, ValidationError } from "@engram/core";
+import { NoteStore } from "@foretext/core";
+import { ConfigRepo } from "@foretext/core";
+import { projectStoreName, resolveScope } from "@foretext/core";
+import { NOTE_TYPES } from "@foretext/core";
+import type { NoteType } from "@foretext/core";
+import { InvalidTypeError, ValidationError } from "@foretext/core";
 import { isInteractive, openEditor } from "../interactive.js";
 import { resolveScanOptions, reportScanOutcome } from "../scanPolicy.js";
-import { parseTags, detectAuthor, splitAliasList, validateAliases } from "@engram/core";
+import { parseTags, detectAuthor, splitAliasList, validateAliases } from "@foretext/core";
 import { readStdin, out } from "../io.js";
 import { checkLifecycleValues } from "../lifecycle.js";
 import type { LifecycleValueFlags } from "../lifecycle.js";
@@ -38,17 +38,17 @@ export interface AddOptions extends LifecycleValueFlags {
   readonly confirmWrite?: boolean;
 }
 
-const checkType = (t?: string): Effect.Effect<EngramType | undefined, InvalidTypeError> => {
+const checkType = (t?: string): Effect.Effect<NoteType | undefined, InvalidTypeError> => {
   if (!t) return Effect.succeed(undefined);
-  const lower = t.toLowerCase() as EngramType;
-  return ENGRAM_TYPES.includes(lower)
+  const lower = t.toLowerCase() as NoteType;
+  return NOTE_TYPES.includes(lower)
     ? Effect.succeed(lower)
     : Effect.fail(new InvalidTypeError({ type: t }));
 };
 
 export const addCommand = (opts: AddOptions) =>
   Effect.gen(function* () {
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const cfg = yield* ConfigRepo;
     const projectRoot = yield* store.projectRoot();
     const scope = resolveScope(opts.scope, projectRoot);
@@ -178,7 +178,7 @@ export const addCommand = (opts: AddOptions) =>
       if (tracked) {
         yield* out(
           chalk.gray(
-            `  commit it: git add ${projectStoreName(projectRoot.value)} && git commit -m "engram: ${mem.title}"`,
+            `  commit it: git add ${projectStoreName(projectRoot.value)} && git commit -m "foretext: ${mem.title}"`,
           ),
         );
       }

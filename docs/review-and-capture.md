@@ -68,7 +68,7 @@ condition before retrying.
 
 ## Project automatic recording
 
-Pi lifecycle capture and OpenCode's `/engram-capture` stage candidates for
+Pi lifecycle capture and OpenCode's `/foretext-capture` stage candidates for
 review by default. A local project owner can opt in to automatic recording
 after reviewing a representative sample from the checkout. Personal capture
 always stays in the review queue.

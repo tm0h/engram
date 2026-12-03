@@ -20,8 +20,8 @@ const defaultLoader: AutoContextLoader = (directory, prompt) =>
   runOpAtDirectory(directory, contextualRecallOp({ prompt, intent: "task" }, true));
 
 const LOAD_FAILED_WARNING =
-  "Engram automatic context could not be loaded for this session; " +
-  "call engram_context to load memory manually if needed.";
+  "Note automatic context could not be loaded for this session; " +
+  "call foretext_context to load memory manually if needed.";
 
 export function registerAutoContext(
   pi: ExtensionAPI,

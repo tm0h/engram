@@ -5,17 +5,17 @@ import {
   DEFAULT_AUTO_CONTEXT_MAX_CHARS,
   DEFAULT_AUTO_CONTEXT_LIMIT,
   effectiveStatus,
-  EngramStore,
+  NoteStore,
   contextualQuery,
   prepareContextualEvidence,
-  searchEngrams,
+  searchNotes,
   matchingSnippet,
   openingSnippet,
   pathApplies,
   validRetrievalPath,
-  type Engram,
+  type Note,
   type Scope,
-} from "@engram/core";
+} from "@foretext/core";
 import {
   AUTOMATIC_CANDIDATE_LIMIT,
   automaticMemory,
@@ -88,7 +88,7 @@ const retrieve = (opts: ContextualRecallOptions, mode: RecallMode) =>
     const cfg = yield* ConfigRepo;
     const global = yield* cfg.loadGlobal();
     if (global.autoContext !== "on") return empty("disabled");
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const root = yield* store.projectRoot();
     const scope = global.autoContextScope ?? DEFAULT_AUTO_CONTEXT_SCOPE;
     const personalOnly = scope === "both" && Option.isNone(root);
@@ -102,7 +102,7 @@ const retrieve = (opts: ContextualRecallOptions, mode: RecallMode) =>
           : scope === "both"
             ? ["personal"]
             : [];
-    const entries: Engram[] = [];
+    const entries: Note[] = [];
     let diagnosticCount = 0;
     let omittedFiles = 0;
     for (const s of scopes) {
@@ -118,7 +118,7 @@ const retrieve = (opts: ContextualRecallOptions, mode: RecallMode) =>
     );
     // One global ranking over the path union; never concatenate per-path rankings.
     const ranked = hasQuery
-      ? searchEngrams(eligible, opts.prompt, undefined, {
+      ? searchNotes(eligible, opts.prompt, undefined, {
           explain: true,
           literal: true,
         })
@@ -128,7 +128,7 @@ const retrieve = (opts: ContextualRecallOptions, mode: RecallMode) =>
         ? new Set(opts.bootstrap.selected.map((m) => `${m.scope}:${m.id}`))
         : new Set<string>();
     const rows: string[] = [];
-    const relevant = new Map<Engram, ReturnType<typeof automaticMemory>>();
+    const relevant = new Map<Note, ReturnType<typeof automaticMemory>>();
     const selected: { id: string; scope: Scope }[] = [];
     const ranking: Record<string, unknown>[] = [];
     let duplicateCount = 0;
@@ -138,7 +138,7 @@ const retrieve = (opts: ContextualRecallOptions, mode: RecallMode) =>
     const header = personalOnly ? `(${PERSONAL_ONLY_NOTE})\n` : "";
     const evidenceFor = prepareContextualEvidence(query, opts.prompt);
     for (const result of ranked) {
-      const m = result.engram;
+      const m = result.note;
       const evidence = evidenceFor(result);
       const duplicate = delivered.has(`${m.scope}:${m.id}`);
       if (ranking.length < CONTEXTUAL_RECALL_LIMITS.diagnosticResults)
@@ -265,7 +265,7 @@ const retrieve = (opts: ContextualRecallOptions, mode: RecallMode) =>
 const runContextualRecall = (
   opts: ContextualRecallOptions,
   mode: RecallMode,
-): Effect.Effect<AutomaticContextResult, never, EngramStore | ConfigRepo> =>
+): Effect.Effect<AutomaticContextResult, never, NoteStore | ConfigRepo> =>
   Effect.gen(function* () {
     const started = performance.now();
     const exit = yield* Effect.exit(

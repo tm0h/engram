@@ -1,4 +1,4 @@
-/** `engram check`: report store integrity. Read-only: no repair happens
+/** `foretext check`: report store integrity. Read-only: no repair happens
  * here, the report is the product. */
 import { Effect, Option, Result } from "effect";
 import chalk from "chalk";
@@ -6,7 +6,7 @@ import path from "node:path";
 import { FileSystem } from "effect/FileSystem";
 import {
   ConfigRepo,
-  EngramStore,
+  NoteStore,
   IntegrityCheckFailedError,
   ValidationError,
   compareDiagnostics,
@@ -16,7 +16,7 @@ import {
   type SecretPolicy,
   type StoreDiagnostic,
   type StoreScan,
-} from "@engram/core";
+} from "@foretext/core";
 import { out } from "../io.js";
 
 export interface CheckOptions {
@@ -48,7 +48,7 @@ interface UncheckableScope {
 
 export const checkCommand = (opts: CheckOptions) =>
   Effect.gen(function* () {
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const config = yield* ConfigRepo;
     const fs = yield* FileSystem;
 
@@ -74,7 +74,7 @@ export const checkCommand = (opts: CheckOptions) =>
     const projectUncheckable = (): UncheckableScope => ({
       scope: "project",
       message: `no project memory store found in "${process.cwd()}"`,
-      hint: "Run `engram init` here, or use `--scope personal` for global memory.",
+      hint: "Run `foretext init` here, or use `--scope personal` for global memory.",
     });
     if (opts.scope === "personal") {
       toCheck.push("personal");
@@ -178,7 +178,7 @@ export const checkCommand = (opts: CheckOptions) =>
                   scope,
                   file,
                   message: `${finding.rule} (${finding.category}) at line ${finding.line}, column ${finding.column}`,
-                  hint: "Remove the secret and keep it in a dedicated secret manager; matched text is never displayed. Adjust the policy with `engram config set secretScan` (project) or `engram config set personalSecretScan` (personal).",
+                  hint: "Remove the secret and keep it in a dedicated secret manager; matched text is never displayed. Adjust the policy with `foretext config set secretScan` (project) or `foretext config set personalSecretScan` (personal).",
                 });
               }
             }

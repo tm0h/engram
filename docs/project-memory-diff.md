@@ -10,9 +10,8 @@
 Run inside a Git working tree. The current directory selects the nearest
 initialized project within the repository, with the repository root as the
 fallback. Both endpoints use that same repository-relative project directory.
-Each snapshot reads direct Markdown entries from its `.foretext/engrams/` or
-legacy `.engram/engrams/` store. Personal
-memory and pending candidates are outside its scope. An absent store directory
+Each snapshot reads direct Markdown notes from the store layout used at that
+endpoint, including older layouts. Personal memory and pending candidates are outside its scope. An absent store directory
 is an empty snapshot, including at commits before project initialization.
 Unreadable directories and nonregular entries such as symlinks produce
 diagnostics. Each Markdown entry may be up to 1 MiB.

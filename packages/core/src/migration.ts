@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import type { Engram, EngramType, Scope } from "./domain.js";
+import type { Note, NoteType, Scope } from "./domain.js";
 import { ValidationError } from "./errors.js";
 import {
   enqueuePendingCandidate,
@@ -10,7 +10,7 @@ import {
   withPendingAdmissionLock,
   type ImportSource,
 } from "./pending-store.js";
-import { EngramStore } from "./store.js";
+import { NoteStore } from "./store.js";
 import { scanContent } from "./secrets.js";
 import { isDuplicate } from "./capture-rules.js";
 import { findWriteCandidates, type WriteCandidate } from "./write-advisory.js";
@@ -20,7 +20,7 @@ export interface ImportProposal<Source extends ImportSource = ImportSource> {
   readonly source: Source;
   readonly title: string;
   readonly body: string;
-  readonly type: EngramType;
+  readonly type: NoteType;
   readonly reviewAfter?: string;
   readonly expires?: string;
 }
@@ -50,7 +50,7 @@ export const reviewImport = (
   apply: boolean,
 ) => {
   const review = Effect.gen(function* () {
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const pending = yield* Effect.forEach(yield* listPendingIds(scope, cwd), (id) =>
       readPendingCandidate(scope, id, cwd).pipe(
         Effect.catchIf(
@@ -69,8 +69,8 @@ export const reviewImport = (
     const timestamp = new Date(now).toISOString();
     const asEntry = (
       id: string,
-      proposed: Pick<Engram, "title" | "body" | "type" | "tags" | "reviewAfter" | "expires">,
-    ): Engram => ({
+      proposed: Pick<Note, "title" | "body" | "type" | "tags" | "reviewAfter" | "expires">,
+    ): Note => ({
       ...proposed,
       id,
       scope,

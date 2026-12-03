@@ -1,6 +1,6 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { MainLiveAt } from "@engram/core";
-import { evaluateCapture, stageCapture } from "@engram/core/capture";
+import { MainLiveAt } from "@foretext/core";
+import { evaluateCapture, stageCapture } from "@foretext/core/capture";
 import { Effect } from "effect";
 
 const MAX_STATEMENT_CHARS = 1_000;
@@ -151,13 +151,13 @@ export function registerCapture(pi: ExtensionAPI, onWriteSuccess?: () => void): 
     }
     if (recorded > 0 && ctx.hasUI) {
       ctx.ui.notify(
-        `Engram automatically recorded ${recorded} ${recorded === 1 ? "memory" : "memories"}.`,
+        `Note automatically recorded ${recorded} ${recorded === 1 ? "memory" : "memories"}.`,
         "info",
       );
     }
     if (staged > 0 && ctx.hasUI) {
       ctx.ui.notify(
-        `Engram staged ${staged} ${staged === 1 ? "candidate" : "candidates"} for review. Run engram pending list --scope all.`,
+        `Note staged ${staged} ${staged === 1 ? "candidate" : "candidates"} for review. Run foretext pending list --scope all.`,
         "info",
       );
     }

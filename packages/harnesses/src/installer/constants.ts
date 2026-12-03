@@ -11,10 +11,12 @@ export const HOOK_TIMEOUT_MS = 5000;
 export const HOOK_STDOUT_CAP_BYTES = 8192;
 
 /** Appended when output is cut at the cap. Kept short and bounded. */
-export const TRUNCATION_MARKER = "\n[engram: context truncated to 8 KiB]\n";
+export const TRUNCATION_MARKER = "\n[foretext: context truncated to 8 KiB]\n";
 
 /** Stderr stays suppressed unless this env var is set (A2). */
-export const HOOK_DEBUG_ENV = "ENGRAM_DEBUG";
+export const HOOK_DEBUG_ENV = "FORETEXT_DEBUG";
+export const hookDebugEnabled = () =>
+  Boolean(process.env[HOOK_DEBUG_ENV] ?? process.env.ENGRAM_DEBUG);
 
 /**
  * Timeout written into host hook entries. Must exceed HOOK_TIMEOUT_MS with
@@ -33,10 +35,10 @@ export const HOST_HOOK_TIMEOUT_SECONDS = 10;
 export const CODEX_MIN_VERSION = "0.155.1";
 
 /**
- * Ownership markers (A3). Every engram-owned group entry in a host JSON hook
+ * Ownership markers (A3). Every foretext-owned group entry in a host JSON hook
  * config carries `ENTRY_MARKER_KEY` with its stable identity; the document
  * root lists all owned identities under `OWNERSHIP_MARKER_KEY`. Hand-edited
- * entries referencing engram without the marker are left alone.
+ * entries referencing note without the marker are left alone.
  */
-export const ENTRY_MARKER_KEY = "engram";
-export const OWNERSHIP_MARKER_KEY = "engramManaged";
+export const ENTRY_MARKER_KEY = "foretext";
+export const OWNERSHIP_MARKER_KEY = "foretextManaged";

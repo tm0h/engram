@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { Engram } from "../../src/domain.js";
+import type { Note } from "../../src/domain.js";
 import { syntheticCorpus } from "../../src/benchmark/synthetic.js";
 
-const base: Engram = {
+const base: Note = {
   id: "0001",
   title: "Port for the dev server",
   type: "fact",
@@ -15,10 +15,10 @@ const base: Engram = {
   aliases: [],
   schemaVersion: 1,
   body: "the dev server listens on port 4747 by default",
-  path: "engrams/0001.md",
+  path: "notes/0001.md",
 };
 
-const sources: Engram[] = [
+const sources: Note[] = [
   base,
   {
     ...base,
@@ -53,7 +53,7 @@ describe("syntheticCorpus", () => {
     expect(out[1]?.created).toBe(base.created);
     // odd indices come from the second source; every clone keeps its
     // source's identity apart from id/title/body
-    const odd = out[3] as Engram;
+    const odd = out[3] as Note;
     expect(odd.title.startsWith("Personal editor config (variant")).toBe(true);
   });
 

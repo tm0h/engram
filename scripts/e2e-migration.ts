@@ -24,8 +24,8 @@ function cli(args: string[], status = 0, cwd = root) {
 const json = (args: string[], status = 0) => JSON.parse(cli([...args, "--json"], status).stdout);
 const write = (file: string, text: string) => writeFileSync(join(root, file), text);
 const read = (file: string) => readFileSync(join(root, file), "utf8");
-const begin = "<!-- BEGIN: engram-memory-digest -->";
-const end = "<!-- END: engram-memory-digest -->";
+const begin = "<!-- BEGIN: foretext-memory-digest -->";
+const end = "<!-- END: foretext-memory-digest -->";
 const fakeSecret = "password=synthetic-fixture-value";
 const sources = {
   "AGENTS.md":
@@ -69,7 +69,7 @@ cli([
 ]);
 cli(["add", "--title", "Archived fixture", "--status", "archived", "Keep history out of startup."]);
 cli(["add", "--title", "Long fixture", "reference ".repeat(400)]);
-const canonical = ".foretext/engrams";
+const canonical = ".foretext/notes";
 const snapshot = () =>
   readdirSync(join(root, canonical))
     .sort()
@@ -155,7 +155,11 @@ assert.deepEqual(snapshot(), before);
 
 write(
   "handwritten.md",
-  "# Manual 🌱\r\nTrailing spaces  \r\n" + begin + "\r\nOld digest\r\n" + end + "\r\n\r\nAfter\r\n",
+  "# Manual 🌱\r\nTrailing spaces  \r\n" +
+    begin.replace("foretext", "engram") +
+    "\r\nOld digest\r\n" +
+    end.replace("foretext", "engram") +
+    "\r\n\r\nAfter\r\n",
 );
 chmodSync(join(root, "handwritten.md"), 0o640);
 write("no-newline.md", "# Original without newline");
@@ -182,7 +186,7 @@ assert.deepEqual(
   ["written", "failed", "failed", "failed", "failed", "written", "written"],
 );
 const digest = read("new.md");
-assert.ok(digest.startsWith(begin + "\n# Engram context (project)\n"));
+assert.ok(digest.startsWith(begin + "\n# Foretext context (project)\n"));
 assert.ok(digest.endsWith(end + "\n"));
 assert.ok(digest.includes("Use pnpm for builds."));
 assert.ok(!digest.includes("Personal fixture"));

@@ -233,7 +233,7 @@ describe("determinism, positions, encodings", () => {
 });
 
 describe("false-positive guards", () => {
-  it("passes a complete ordinary serialized engram", () => {
+  it("passes a complete ordinary serialized note", () => {
     const entry = [
       "---",
       'id: "01J8Z3QK7M4T9XW2VYABCDEFGH"',
@@ -257,7 +257,7 @@ describe("false-positive guards", () => {
 
   it("passes ordinary code and prose", () => {
     const text = [
-      "export const parseEngramStore = (raw: string) => JSON.parse(raw);",
+      "export const parseNoteStore = (raw: string) => JSON.parse(raw);",
       "npm install --save-dev vite",
       "see docs/agents.md for the release checklist",
       "x-auth-token header names are fine to mention",

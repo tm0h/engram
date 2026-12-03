@@ -1,4 +1,4 @@
-/** `engram review`: surface entries needing human attention — superseded,
+/** `foretext review`: surface entries needing human attention — superseded,
  * archived, time-expired (expires <= now), review-due (reviewAfter <= now),
  * and broken lineage (supersedes pointing at an id that does not resolve in
  * the same scope). Read-only: the report is the product.
@@ -56,13 +56,13 @@
 import { Effect, Option } from "effect";
 import chalk from "chalk";
 import {
-  EngramStore,
+  NoteStore,
   ProjectNotInitializedError,
   ValidationError,
   compareDiagnostics,
   parseTimestamp,
-} from "@engram/core";
-import type { Engram, Scope, StoreDiagnostic, StoreScan } from "@engram/core";
+} from "@foretext/core";
+import type { Note, Scope, StoreDiagnostic, StoreScan } from "@foretext/core";
 import { out } from "../io.js";
 
 export interface ReviewOptions {
@@ -95,7 +95,7 @@ interface Finding {
   readonly reasons: ReadonlyArray<Reason>;
 }
 
-const reasonsFor = (m: Engram, knownIds: ReadonlySet<string>, nowMs: number): Reason[] => {
+const reasonsFor = (m: Note, knownIds: ReadonlySet<string>, nowMs: number): Reason[] => {
   const reasons: Reason[] = [];
   if (m.status === "superseded") reasons.push("superseded");
   if (m.status === "archived") reasons.push("archived");
@@ -117,11 +117,11 @@ const scopeIndex = (scopes: ReadonlyArray<Scope>) => {
 
 export const reviewCommand = (opts: ReviewOptions) =>
   Effect.gen(function* () {
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const nowMs = opts.now ?? Date.now();
 
     // Option validation before any scanning (usage errors are not scope
-    // states), mirroring `engram check`.
+    // states), mirroring `foretext check`.
     if (opts.scope !== undefined && !REVIEW_SCOPES.includes(opts.scope)) {
       return yield* Effect.fail(
         new ValidationError({
@@ -213,7 +213,7 @@ export const reviewCommand = (opts: ReviewOptions) =>
     }
 
     // Human mode: the same data, deterministic order.
-    yield* out("# Engram review");
+    yield* out("# Foretext review");
     if (findings.length === 0 && diagnostics.length === 0) {
       yield* out(chalk.gray(`  (nothing to review: 0 findings across ${scopes.length} scope(s))`));
       return;
@@ -240,7 +240,7 @@ export const reviewCommand = (opts: ReviewOptions) =>
     if (omitted > 0) {
       yield* out(
         chalk.yellow(
-          `  ⚠ ${omitted} unreadable or invalid ${omitted === 1 ? "file" : "files"} skipped: run \`engram check\``,
+          `  ⚠ ${omitted} unreadable or invalid ${omitted === 1 ? "file" : "files"} skipped: run \`foretext check\``,
         ),
       );
     }

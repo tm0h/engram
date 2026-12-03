@@ -19,10 +19,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 const [root, mode, subject] = process.argv.slice(2);
-const bin = process.env.ENGRAM_E2E_BIN!;
+const bin = process.env.FORETEXT_E2E_BIN!;
 const dist = dirname(realpathSync(bin));
 const here = fileURLToPath(import.meta.url);
-const recorded = "Engram automatically recorded 1 memory.";
+const recorded = "Note automatically recorded 1 memory.";
 
 async function pi(sessionID: string, statements: string[], settleEach = false) {
   const shipped = await import(pathToFileURL(join(dist, "pi-extension.js")).href);
@@ -84,7 +84,7 @@ async function opencode(sessionID: string, statements: string[]) {
   await hooks.config(config);
   for (const { info, parts } of history)
     await hooks["chat.message"]({ sessionID }, { message: info, parts });
-  const command = "engram-capture";
+  const command = "foretext-capture";
   await hooks["command.execute.before"](
     { command, sessionID, arguments: "" },
     { parts: [{ type: "text", text: config.command![command].template }] },
@@ -171,7 +171,7 @@ if (mode === "lock-owner") {
     });
   const statePath = join(root, ".foretext/capture/state.json");
   const configPath = join(root, ".foretext/config.json");
-  const canonical = join(root, ".foretext/engrams");
+  const canonical = join(root, ".foretext/notes");
   const status = () => JSON.parse(run(["capture", "status"]));
   const pending = (cwd = root) =>
     JSON.parse(run(["pending", "list", "--json"], 0, undefined, cwd)).results;
@@ -199,8 +199,8 @@ if (mode === "lock-owner") {
   assert.equal(status().status, "review-only");
   assert.match(run(enable, 1), /requires passing project evidence/);
   const initial = await collect("collect");
-  assert.match(initial, /Engram staged 3 candidates/);
-  assert.match(initial, /Engram staged 1 candidate/);
+  assert.match(initial, /Note staged 3 candidates/);
+  assert.match(initial, /Note staged 1 candidate/);
   // A deadline under load can defer a Pi candidate. Replaying through the
   // shipped hooks fills in missing proposals without duplicating the rest.
   if (pending().length < 60) await collect("collect");
@@ -217,10 +217,10 @@ if (mode === "lock-owner") {
   assert.equal(JSON.parse(run(["capture", "status"], 0, undefined, other)).status, "review-only");
   assert.match(
     await collect("opencode", "the separate fixture stores public checksums.", other),
-    /Engram staged 1 candidate/,
+    /Note staged 1 candidate/,
   );
   assert.equal(pending(other).length, 1);
-  assert.deepEqual(readdirSync(join(other, ".foretext/engrams")), []);
+  assert.deepEqual(readdirSync(join(other, ".foretext/notes")), []);
 
   const statement = "the cobalt renderer partitions stripes by luminance.";
   const retries = await Promise.all([collect("pi", statement), collect("opencode", statement)]);
@@ -307,7 +307,7 @@ if (mode === "lock-owner") {
   chmodSync(statePath, 0o644);
   assert.match(
     await collect("pi", "the green catalog indexes dormant regions."),
-    /Engram staged 1 candidate/,
+    /Note staged 1 candidate/,
   );
   assert.equal(readdirSync(canonical).length, 2);
   assert.equal(pending().length, 61);
@@ -317,7 +317,7 @@ if (mode === "lock-owner") {
   writeFileSync(configPath, JSON.stringify({ ...JSON.parse(config), secretScan: "off" }));
   assert.match(
     await collect("opencode", "the yellow catalog stores aggregate coordinates."),
-    /Engram staged 1 candidate/,
+    /Note staged 1 candidate/,
   );
   state = status();
   assert.equal(state.status, "review-only");
@@ -331,7 +331,7 @@ if (mode === "lock-owner") {
   assert.equal(status().audit.at(-1).reason, "evidence_failed");
   assert.match(
     await collect("pi", "the orange map uses a sparse tile matrix."),
-    /Engram staged 1 candidate/,
+    /Note staged 1 candidate/,
   );
   assert.equal(readdirSync(canonical).length, 2);
   run(evidence, 0, report());
@@ -342,7 +342,7 @@ if (mode === "lock-owner") {
   writeFileSync(statePath, JSON.stringify(stale));
   assert.match(
     await collect("opencode", "the black cache uses isolated segment files."),
-    /Engram staged 1 candidate/,
+    /Note staged 1 candidate/,
   );
   assert.ok(status().audit.some((row: { reason: string }) => row.reason === "evidence_expired"));
   assert.equal(readdirSync(canonical).length, 2);
@@ -352,7 +352,7 @@ if (mode === "lock-owner") {
   assert.equal(JSON.parse(run(["capture", "disable"])).status, "review-only");
   assert.match(
     await collect("pi", "the violet printer uses a circular buffer."),
-    /Engram staged 1 candidate/,
+    /Note staged 1 candidate/,
   );
   assert.equal(status().status, "eligible");
   assert.ok(status().audit.some((row: { reason: string }) => row.reason === "disabled"));
@@ -371,7 +371,7 @@ if (mode === "lock-owner") {
   writeFileSync(statePath, JSON.stringify(obsolete));
   assert.match(
     await collect("pi", "the silver scanner groups fixtures by density."),
-    /Engram staged 1 candidate/,
+    /Note staged 1 candidate/,
   );
   assert.ok(status().audit.some((row: { reason: string }) => row.reason === "policy_changed"));
   assert.equal(readdirSync(canonical).length, 2);
@@ -391,7 +391,7 @@ if (mode === "lock-owner") {
     likely,
     likely + " during restoration.",
   ]);
-  assert.match(await collect("opencode", likely + "."), /Engram staged 1 candidate/);
+  assert.match(await collect("opencode", likely + "."), /Note staged 1 candidate/);
   assert.equal(status().audit.at(-1).reason, "likely_duplicate");
 
   const conflicting = "We decided to ship the indigo index because clients work offline";
@@ -405,7 +405,7 @@ if (mode === "lock-owner") {
     conflicting,
     "Withhold the indigo index until the format is stable.",
   ]);
-  assert.match(await collect("pi", "raw:" + conflicting + "."), /Engram staged 1 candidate/);
+  assert.match(await collect("pi", "raw:" + conflicting + "."), /Note staged 1 candidate/);
   assert.equal(status().audit.at(-1).reason, "possible_conflict");
   assert.equal(readdirSync(canonical).length, 4);
   assert.equal(pending().length, 68);
@@ -414,7 +414,7 @@ if (mode === "lock-owner") {
   writeFileSync(corruptFile, "---\nschemaVersion: 999\n---\n");
   assert.match(
     await collect("opencode", "the teal catalog serves complete manifests."),
-    /Engram staged 1 candidate/,
+    /Note staged 1 candidate/,
   );
   assert.equal(status().audit.at(-1).reason, "store_invalid");
   unlinkSync(corruptFile);

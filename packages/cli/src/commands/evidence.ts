@@ -6,12 +6,12 @@ import { Effect, Option } from "effect";
 import {
   correctionBaseline,
   effectiveStatus,
-  EngramStore,
+  NoteStore,
   enqueuePendingCandidate,
   parseRepositoryReference,
   scanContent,
   ValidationError,
-} from "@engram/core";
+} from "@foretext/core";
 import { out } from "../io.js";
 
 const maxBytes = 64 * 1024;
@@ -179,11 +179,11 @@ async function review(
 
 export const evidenceCommand = (id: string, opts: { json?: boolean; propose?: string }) =>
   Effect.gen(function* () {
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const root = yield* store.projectRoot();
     if (Option.isNone(root))
       return yield* Effect.fail(
-        new ValidationError({ message: "Initialize the project with engram init." }),
+        new ValidationError({ message: "Initialize the project with foretext init." }),
       );
     const entry = yield* store.get("project", id);
     const ref =
@@ -233,7 +233,7 @@ export const evidenceCommand = (id: string, opts: { json?: boolean; propose?: st
       yield* out(
         opts.json
           ? JSON.stringify({ ...base, pendingId: candidate.id })
-          : `Staged project:${candidate.id}. Preview with engram pending approve ${candidate.id} --dry-run.`,
+          : `Staged project:${candidate.id}. Preview with foretext pending approve ${candidate.id} --dry-run.`,
       );
       return;
     }

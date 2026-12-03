@@ -1,5 +1,5 @@
 /**
- * Command-level ENG-13 lifecycle surface for `engram add` / `engram edit`:
+ * Command-level ENG-13 lifecycle surface for `foretext add` / `foretext edit`:
  * value flags, clear flags, value+clear conflicts, enum fail-fast, and
  * store-boundary rejections without mutation. Runs the real command Effects
  * over MainLive with stdout captured; process-level flag wiring lives in
@@ -12,12 +12,12 @@ import os from "node:os";
 import path from "node:path";
 import {
   ConfigRepo,
-  EngramStore,
+  NoteStore,
   MainLive,
   projectConfigPath,
-  projectEngramsDir,
+  projectNotesDir,
   stringifyFrontmatter,
-} from "@engram/core";
+} from "@foretext/core";
 import { addCommand } from "../src/commands/add.js";
 import { editCommand } from "../src/commands/edit.js";
 import { showCommand } from "../src/commands/show.js";
@@ -30,7 +30,7 @@ const LIFECYCLE_VALUES = {
   sourceRef: "docs/spec.md",
 } as const;
 
-describe("engram add/edit lifecycle flags", () => {
+describe("foretext add/edit lifecycle flags", () => {
   let origCwd = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -41,14 +41,14 @@ describe("engram add/edit lifecycle flags", () => {
   beforeEach(() => {
     origCwd = process.cwd();
     origHome = process.env.HOME;
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-lifecycle-"));
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-lifecycle-home-"));
-    fs.mkdirSync(projectEngramsDir(tmp), { recursive: true });
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-lifecycle-"));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-lifecycle-home-"));
+    fs.mkdirSync(projectNotesDir(tmp), { recursive: true });
     fs.writeFileSync(
       projectConfigPath(tmp),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
     );
-    fs.mkdirSync(path.join(home, ".engram", "engrams"), { recursive: true });
+    fs.mkdirSync(path.join(home, ".foretext", "notes"), { recursive: true });
     process.chdir(tmp);
     process.env.HOME = home;
     outLines = [];
@@ -70,36 +70,36 @@ describe("engram add/edit lifecycle flags", () => {
   });
 
   const output = (): string => outLines.join("\n");
-  const run = (eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo>): Promise<void> =>
+  const run = (eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo>): Promise<void> =>
     Effect.runPromise(Effect.provide(eff as never, MainLive)) as Promise<void>;
   const runFail = (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo>,
   ): Promise<{ _tag: string; message?: string }> =>
     Effect.runPromise(Effect.provide(Effect.flip(eff) as never, MainLive)) as Promise<{
       _tag: string;
       message?: string;
     }>;
 
-  const engramsDir = (): string => projectEngramsDir(tmp);
+  const notesDir = (): string => projectNotesDir(tmp);
   const fileContent = (needle: string): string => {
-    for (const f of fs.readdirSync(engramsDir()).sort()) {
-      const c = fs.readFileSync(path.join(engramsDir(), f), "utf8");
+    for (const f of fs.readdirSync(notesDir()).sort()) {
+      const c = fs.readFileSync(path.join(notesDir(), f), "utf8");
       if (c.includes(needle)) return c;
     }
     return "";
   };
   const idOf = (needle: string): string => {
-    for (const f of fs.readdirSync(engramsDir()).sort()) {
-      const c = fs.readFileSync(path.join(engramsDir(), f), "utf8");
+    for (const f of fs.readdirSync(notesDir()).sort()) {
+      const c = fs.readFileSync(path.join(notesDir(), f), "utf8");
       if (c.includes(needle)) return /^id: ?"?([^"\n]+)"?$/m.exec(c)?.[1] ?? "";
     }
     return "";
   };
   const snapshotAll = (): string =>
     fs
-      .readdirSync(engramsDir())
+      .readdirSync(notesDir())
       .sort()
-      .map((f) => fs.readFileSync(path.join(engramsDir(), f), "utf8"))
+      .map((f) => fs.readFileSync(path.join(notesDir(), f), "utf8"))
       .join("\n%%%\n");
 
   /** A deterministic legacy-id entry to supersede (any unique legacy id). */
@@ -108,7 +108,7 @@ describe("engram add/edit lifecycle flags", () => {
   };
   const seedLegacyId = (id: string, title: string, slug: string): void => {
     fs.writeFileSync(
-      path.join(engramsDir(), `${id}-${slug}.md`),
+      path.join(notesDir(), `${id}-${slug}.md`),
       stringifyFrontmatter("Legacy body\n", {
         id,
         title,
@@ -251,7 +251,7 @@ describe("engram add/edit lifecycle flags", () => {
     expect(badSource._tag).toBe("ValidationError");
     expect(badSource.message).toContain("conversation, file, url, command, other");
     // no file was created by either failed add
-    expect(fs.readdirSync(engramsDir())).toHaveLength(0);
+    expect(fs.readdirSync(notesDir())).toHaveLength(0);
     expect(snapshotAll()).toBe("");
 
     seedLegacy();
@@ -271,10 +271,10 @@ describe("engram add/edit lifecycle flags", () => {
       { sourceRef: "   " }, // whitespace-only
     ];
     for (const bad of badValues) {
-      const filesBefore = fs.readdirSync(engramsDir()).sort();
+      const filesBefore = fs.readdirSync(notesDir()).sort();
       const info = await runFail(addCommand({ title: "Bad value target", content: "b", ...bad }));
       expect(info._tag).toBe("FrontmatterParseError");
-      expect(fs.readdirSync(engramsDir()).sort()).toEqual(filesBefore);
+      expect(fs.readdirSync(notesDir()).sort()).toEqual(filesBefore);
     }
 
     seedLegacy();

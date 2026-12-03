@@ -14,12 +14,12 @@
  * touching the on-disk corpus.
  */
 import { fileURLToPath } from "node:url";
-import { loadCorpus } from "@engram/core/corpus";
-import { effectiveStatus, type Engram } from "../domain.js";
+import { loadCorpus } from "@foretext/core/corpus";
+import { effectiveStatus, type Note } from "../domain.js";
 import { parseTimestamp } from "../util.js";
 import { byIdAsc } from "./metrics.js";
 import type { CorpusMeta, QueryCase, RunInput } from "./types.js";
-import type { CorpusCase, LoadedCorpus } from "@engram/core/corpus";
+import type { CorpusCase, LoadedCorpus } from "@foretext/core/corpus";
 
 /** The in-repo corpus directory, resolved from this module's location:
  * <checkout>/packages/core/src/benchmark/ -> <checkout>/corpus/. Never
@@ -83,7 +83,7 @@ export class ContractCorpusAdapter {
       schemaVersion: manifest.schemaVersion,
     };
 
-    const entries = [...loaded.engrams].map((r) => r.engram).sort((a, b) => byIdAsc(a.id, b.id));
+    const entries = [...loaded.notes].map((r) => r.note).sort((a, b) => byIdAsc(a.id, b.id));
 
     const queries: QueryCase[] = loaded.cases.map((c) => ({
       id: c.id,
@@ -109,11 +109,11 @@ export class ContractCorpusAdapter {
  * code units (String.length). The contract defines no render rule; if one
  * lands, only this function changes.
  */
-export function renderEntry(entry: Engram): string {
+export function renderEntry(entry: Note): string {
   return [entry.title, entry.body, entry.tags.join(" ")].join("\n");
 }
 
 /** The lifecycle predicate that backs the stale rate (effectiveStatus at
  * the case's fixed instant). */
-export const isStaleAt = (entry: Engram, nowMs: number): boolean =>
+export const isStaleAt = (entry: Note, nowMs: number): boolean =>
   effectiveStatus(entry, nowMs) !== "active";

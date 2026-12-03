@@ -1,11 +1,11 @@
-import type { Engram } from "./domain.js";
+import type { Note } from "./domain.js";
 import { effectiveStatus } from "./domain.js";
 import { normalizeText, tokenizeQuery } from "./tokenize.js";
 import type { SearchResult, SearchOptions, ScoreContribution } from "./search.js";
 
 const DAY = 86_400_000;
 const sortResults = (a: SearchResult, b: SearchResult): number =>
-  b.score - a.score || a.engram.id.localeCompare(b.engram.id);
+  b.score - a.score || a.note.id.localeCompare(b.note.id);
 
 function adjust(
   result: SearchResult,
@@ -16,7 +16,7 @@ function adjust(
 ): SearchResult {
   if (points === 0) return result;
   return {
-    engram: result.engram,
+    note: result.note,
     score: result.score + points,
     ...(explain
       ? {
@@ -40,13 +40,13 @@ function similarity(a: Set<string>, b: Set<string>): number {
   return shared / (a.size + b.size - shared);
 }
 interface Fingerprint {
-  entry: Engram;
+  entry: Note;
   title: Set<string>;
   body: Set<string>;
 }
 // Large bodies have bounded duplicate-comparison cost; never silently compare
 // only a prefix, since omitted content can contain distinct required facts.
-function fingerprint(entry: Engram): Fingerprint | undefined {
+function fingerprint(entry: Note): Fingerprint | undefined {
   if (entry.body.length > 16_384 || entry.title.length > 1024) return undefined;
   const body = words(normalizeText(entry.body));
   if (body.size < 8) return undefined;
@@ -72,7 +72,7 @@ export function rankMetadata(
   const explain = options.explain === true;
   const ranked = results
     .map((result) => {
-      const m = result.engram;
+      const m = result.note;
       let next = result;
       if (effectiveStatus(m, now) !== "active") return next;
       if (Number.isInteger(m.importance) && m.importance! >= 0 && m.importance! <= 5)
@@ -93,7 +93,7 @@ export function rankMetadata(
   const unique: SearchResult[] = [];
   const repeated: SearchResult[] = [];
   for (const result of ranked) {
-    const candidate = fingerprint(result.engram);
+    const candidate = fingerprint(result.note);
     if (candidate && representatives.some((rep) => duplicates(candidate, rep)))
       repeated.push(result);
     else {

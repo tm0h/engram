@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vite-plus/test";
-import { searchEngrams } from "../src/search.js";
+import { searchNotes } from "../src/search.js";
 import { rankEntries } from "../src/rank.js";
 import { parseQuery } from "../src/query.js";
-import type { Engram } from "../src/domain.js";
+import type { Note } from "../src/domain.js";
 const now = Date.parse("2026-11-16T12:00:00Z");
-const entry = (id: string, extra: Partial<Engram> = {}): Engram => ({
+const entry = (id: string, extra: Partial<Note> = {}): Note => ({
   id,
   title: "auth convention",
   type: "decision",
@@ -20,7 +20,7 @@ const entry = (id: string, extra: Partial<Engram> = {}): Engram => ({
   author: undefined,
   ...extra,
 });
-const score = (m: Engram) => searchEngrams([m], "auth", undefined, { now, explain: true })[0]!;
+const score = (m: Note) => searchNotes([m], "auth", undefined, { now, explain: true })[0]!;
 describe("lifecycle-aware ranking", () => {
   it("never ages active durable decisions, preferences, or facts", () => {
     for (const type of ["decision", "preference", "fact"] as const) {
@@ -44,7 +44,7 @@ describe("lifecycle-aware ranking", () => {
   });
   it("exposes importance and matching path adjustments without rescuing irrelevant entries", () => {
     const m = entry("a", { importance: 5, appliesTo: ["src/**"] });
-    const result = searchEngrams([m], "auth", undefined, {
+    const result = searchNotes([m], "auth", undefined, {
       now,
       explain: true,
       currentPath: "src/a.ts",
@@ -54,12 +54,12 @@ describe("lifecycle-aware ranking", () => {
     );
     expect(result.explanation!.contributions.reduce((n, c) => n + c.score, 0)).toBe(result.score);
     expect(
-      searchEngrams([entry("b", { title: "unrelated", importance: 5 })], "auth", undefined, {
+      searchNotes([entry("b", { title: "unrelated", importance: 5 })], "auth", undefined, {
         now,
       }),
     ).toEqual([]);
     expect(
-      searchEngrams([entry("c", { status: "archived", importance: 5 })], "auth", undefined, {
+      searchNotes([entry("c", { status: "archived", importance: 5 })], "auth", undefined, {
         now,
       }),
     ).toEqual([]);
@@ -74,18 +74,18 @@ describe("lifecycle-aware ranking", () => {
     const lexicalTop = rankEntries([...duplicates, ...required], parseQuery("auth"), {
       explain: false,
     }).slice(0, 5);
-    expect(lexicalTop.filter((r) => r.engram.id.startsWith("z"))).toHaveLength(0);
-    const results = searchEngrams([...duplicates, ...required], "auth", 5, { now, explain: true });
-    expect(results.filter((r) => r.engram.id.startsWith("a"))).toHaveLength(1);
-    expect(results.filter((r) => r.engram.id.startsWith("z"))).toHaveLength(4);
-    const all = searchEngrams([...duplicates, ...required], "auth", undefined, {
+    expect(lexicalTop.filter((r) => r.note.id.startsWith("z"))).toHaveLength(0);
+    const results = searchNotes([...duplicates, ...required], "auth", 5, { now, explain: true });
+    expect(results.filter((r) => r.note.id.startsWith("a"))).toHaveLength(1);
+    expect(results.filter((r) => r.note.id.startsWith("z"))).toHaveLength(4);
+    const all = searchNotes([...duplicates, ...required], "auth", undefined, {
       now,
       explain: true,
     });
     expect(all).toHaveLength(10);
     expect(
       all
-        .find((r) => r.engram.id === "a1")!
+        .find((r) => r.note.id === "a1")!
         .explanation?.contributions.some((c) => c.field === "diversification" && c.score < 0),
     ).toBe(true);
     for (const r of all)
@@ -93,13 +93,8 @@ describe("lifecycle-aware ranking", () => {
   });
   it("preserves explain/plain ordering and deterministic ties", () => {
     const list = [entry("b", { importance: 3 }), entry("a", { importance: 3 })];
-    expect(
-      searchEngrams(list, "auth", undefined, { now }).map((r) => [r.engram.id, r.score]),
-    ).toEqual(
-      searchEngrams(list, "auth", undefined, { now, explain: true }).map((r) => [
-        r.engram.id,
-        r.score,
-      ]),
+    expect(searchNotes(list, "auth", undefined, { now }).map((r) => [r.note.id, r.score])).toEqual(
+      searchNotes(list, "auth", undefined, { now, explain: true }).map((r) => [r.note.id, r.score]),
     );
   });
 });
@@ -117,7 +112,7 @@ it("does not reward invalid, future or old timestamps, and preserves recency-onl
     ).toBe(false);
   }
   const list = [entry("b", { importance: 5 }), entry("a")];
-  expect(searchEngrams(list, undefined, undefined, { now }).map((r) => r.engram.id)).toEqual([
+  expect(searchNotes(list, undefined, undefined, { now }).map((r) => r.note.id)).toEqual([
     "a",
     "b",
   ]);
@@ -133,16 +128,16 @@ it("recognizes near-duplicates but preserves separate scopes and distinct facts"
       body: "A distinct authentication policy with independent validation and separate security requirements",
     }),
   ];
-  const all = searchEngrams(list, "auth", undefined, { now, explain: true });
+  const all = searchNotes(list, "auth", undefined, { now, explain: true });
   expect(
     all
-      .find((r) => r.engram.id === "b")!
+      .find((r) => r.note.id === "b")!
       .explanation?.contributions.some((c) => c.field === "diversification"),
   ).toBe(true);
   for (const id of ["c", "d"])
     expect(
       all
-        .find((r) => r.engram.id === id)!
+        .find((r) => r.note.id === id)!
         .explanation?.contributions.some((c) => c.field === "diversification"),
     ).toBe(false);
 });

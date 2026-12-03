@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # Test isolation: /tmp can carry stray .git/.engram fixtures that
-      # contaminate the engram suites. Keep tests and their spawned children
+      # contaminate the note suites. Keep tests and their spawned children
       # (the packaging test runs real pnpm) on /var/tmp instead.
       TMPDIR: /var/tmp
     steps:
@@ -75,5 +75,5 @@ jobs:
 
       - name: Run isolated E2E audit
         env:
-          ENGRAM_E2E_SKIP_REPOSITORY_CHECKS: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+          FORETEXT_E2E_SKIP_REPOSITORY_CHECKS: ${{ github.event_name == 'pull_request' && '1' || '0' }}
         run: bash scripts/run-e2e-container.sh

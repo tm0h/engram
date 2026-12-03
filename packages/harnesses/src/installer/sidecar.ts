@@ -1,7 +1,7 @@
 /**
- * ENG-58 turn-2 (review F2): engram-owned ownership ledger sidecar.
+ * ENG-58 turn-2 (review F2): foretext-owned ownership ledger sidecar.
  *
- * Host hook configs whose schema rejects unknown keys must carry no engram
+ * Host hook configs whose schema rejects unknown keys must carry no note
  * marker or registry keys at all (codex hooks.json; and claude
  * settings.json under the conservative reading — no documented tolerance
  * for unknown keys is citable). The ownership ledger therefore moves to a
@@ -15,7 +15,7 @@
  */
 import type { AssetSpec } from "../shared/installer.js";
 
-export const SIDECAR_FILENAME = "engram-managed.json";
+export const SIDECAR_FILENAME = "foretext-managed.json";
 export const SIDECAR_VERSION = 1;
 
 export interface SidecarEntry {
@@ -69,11 +69,11 @@ export const sidecarAsset = (
   };
   return {
     kind: "file",
-    id: `engram-${target}-sidecar`,
+    id: `foretext-${target}-sidecar`,
     path: SIDECAR_FILENAME,
     markers: {
-      begin: `["engram-${target}-sidecar",`,
-      end: `,"engram-${target}-sidecar"]`,
+      begin: `["foretext-${target}-sidecar",`,
+      end: `,"foretext-${target}-sidecar"]`,
     },
     content: JSON.stringify(ledger, null, 2),
   };

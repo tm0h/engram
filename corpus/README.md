@@ -8,7 +8,7 @@ form. You can understand and author corpus content without reading code.
 
 Everything in this directory is **synthetic**. The fixture project
 ("mothlight", a fictional static-site generator) does not exist. No real
-personal engrams, credentials, or private data may ever be committed here.
+personal notes, credentials, or private data may ever be committed here.
 
 For evaluating memory suggestions from sessions, see the [capture corpus](capture/README.md).
 
@@ -17,7 +17,7 @@ For evaluating memory suggestions from sessions, see the [capture corpus](captur
 ```
 corpus/
   manifest.json        corpus-level versioning and defaults
-  engrams/*.md         fixture engrams (engram file format, Markdown + YAML frontmatter)
+  notes/*.md         fixture notes (note file format, Markdown + YAML frontmatter)
   cases/*.json         labeled retrieval cases (JSON)
 ```
 
@@ -31,9 +31,9 @@ corpus/
 | `description`   | string | yes       | What the corpus covers.                                                                                                                                                                                                                                                              |
 | `defaultNow`    | string | see below | Fixed evaluation timestamp (ISO 8601 with explicit zone) used by any case without its own `now`. Optional in the schema, but it becomes **mandatory in practice** the moment any case lacks `now`: the loader reports an issue if a case has neither. Shipped corpora always set it. |
 
-## Engram fixtures (`engrams/*.md`)
+## Foretext fixtures (`notes/*.md`)
 
-Fixtures use the standard engram file format and must pass the same
+Fixtures use the standard note file format and must pass the same
 validation a store scan applies (`validateEntry` plus cross-file checks).
 
 - Required frontmatter: `id`, `title`, `type`, `tags`, `scope`, `created`,
@@ -61,7 +61,7 @@ validation a store scan applies (`validateEntry` plus cross-file checks).
 | `id`              | string           | yes      | Stable unique id, `case-<category>-<nn>` with a per-category two-digit counter (e.g. `case-superseded-01`). The category segment must equal `category`.                                                                                                                                                                                  |
 | `query`           | string           | yes      | The exact query string handed to the search function.                                                                                                                                                                                                                                                                                    |
 | `category`        | string           | yes      | One of the 10 coverage categories below.                                                                                                                                                                                                                                                                                                 |
-| `requiredIds`     | array of strings | yes      | Fixture engram ids that **must** appear in the results. Empty exactly when `expectEmpty` is true.                                                                                                                                                                                                                                        |
+| `requiredIds`     | array of strings | yes      | Fixture note ids that **must** appear in the results. Empty exactly when `expectEmpty` is true.                                                                                                                                                                                                                                          |
 | `supportingIds`   | array of strings | yes      | Acceptable additional ids; not asserted, documents tolerated noise. Must be empty when `expectEmpty` is true.                                                                                                                                                                                                                            |
 | `forbiddenIds`    | array of strings | yes      | Stale or contradictory fixture ids that must **not** appear.                                                                                                                                                                                                                                                                             |
 | `scope`           | string           | yes      | `project` or `personal`. Evaluation filters fixtures to this scope, and every referenced id must live in the same scope.                                                                                                                                                                                                                 |
@@ -147,7 +147,7 @@ vocabulary, unicode normalization, or better matching).
 
 The corpus snapshot hash is the sha256 over, in code-unit lexicographic
 path order, `manifest.json`, every `cases/*.json`, and every
-`engrams/*.md`, each fed to the hash as `<relpath>\n<byte length>\n<bytes>`
+`notes/*.md`, each fed to the hash as `<relpath>\n<byte length>\n<bytes>`
 (relative to the corpus directory, UTF-8 bytes). The validation suite
 recomputes the hash, asserts the recomputation matches the recorded
 value, and logs `[corpus] snapshot sha256: ...` so a runner can
@@ -169,11 +169,11 @@ local commit SHA supplements it after acceptance.
 
 The runner invocation is pinned. For each case:
 
-1. Filter the corpus engrams to `case.scope`.
+1. Filter the corpus notes to `case.scope`.
 2. Call the search function exactly once:
 
 ```
-searchEngrams(
+searchNotes(
   scoped,
   case.query,
   case.limit,                 // default: no limit
@@ -188,7 +188,7 @@ searchEngrams(
    ids; no `forbiddenIds` id appears; abstention cases return zero
    results. `supportingIds` carries no assertion.
 
-`evaluateCase(engrams, case, defaultNowMs)` in
+`evaluateCase(notes, case, defaultNowMs)` in
 `packages/core/src/corpus.ts` is the executable form of steps 1-2; runners
 should call it rather than reimplement the procedure. It refuses to read
 the wall clock: a case with no fixed timestamp is a corpus defect.
@@ -238,7 +238,7 @@ not complete below these counts.
 Import through the subpath export, never the barrel:
 
 ```ts
-import { evaluateCase, loadCorpus } from "@engram/core/corpus";
+import { evaluateCase, loadCorpus } from "@foretext/core/corpus";
 
 const corpus = loadCorpus("/path/to/corpus");
 if (corpus.issues.length > 0) {
@@ -266,4 +266,4 @@ The full-corpus retrieval gate in
 [`packages/core/test/benchmark/baseline-gate.test.ts`](../packages/core/test/benchmark/baseline-gate.test.ts)
 runs the production retrieval evaluator on every case and compares the
 results against the versioned benchmark baseline. To generate the full
-benchmark report, run `pnpm --filter @engram/core benchmark`.
+benchmark report, run `pnpm --filter @foretext/core benchmark`.

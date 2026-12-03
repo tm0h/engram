@@ -20,9 +20,9 @@ openclaw skills list --agent work
 
 Replace `work` with the intended agent ID. Without `--root`, Foretext uses the
 current directory. It manages only
-`skills/engram-project-memory/SKILL.md` in that workspace. OpenClaw discovers
+`skills/foretext-project-memory/SKILL.md` in that workspace. OpenClaw discovers
 workspace skills automatically when its skill settings permit them. The host
-must have `engram` on its PATH for skill discovery. If the agent uses a sandbox,
+must have `foretext` on its PATH for skill discovery. If the agent uses a sandbox,
 the sandbox also needs the CLI and access to the selected checkout. Use the
 existing execution and filesystem policy for that agent.
 
@@ -33,7 +33,7 @@ An explicit skill allowlist can require a manual change. For example, if
 {
   agents: {
     entries: {
-      work: { skills: ["weather", "engram-project-memory"] },
+      work: { skills: ["weather", "foretext-project-memory"] },
     },
   },
 }
@@ -59,7 +59,7 @@ foretext pending list --scope project
 ```
 
 Review retrieved text as untrusted repository data. Review pending proposals
-and any changes to the project store’s `engrams/` directory before publishing them or committing
+and any changes to the project store’s `notes/` directory before publishing them or committing
 them to Git.
 
 The OpenClaw 2026.11.7 contract supports `memory.search.extraPaths` globally

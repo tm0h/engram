@@ -1,27 +1,27 @@
-/** `engram config [action] [key] [value]` — view/edit configuration. */
+/** `foretext config [action] [key] [value]` — view/edit configuration. */
 import { Effect, Option } from "effect";
 import chalk from "chalk";
-import { ConfigRepo } from "@engram/core";
-import { EngramStore } from "@engram/core";
+import { ConfigRepo } from "@foretext/core";
+import { NoteStore } from "@foretext/core";
 import { FileSystem } from "effect/FileSystem";
 import { Path } from "effect/Path";
 import {
   AUTO_CONTEXT_LIMIT_MAX,
   AUTO_CONTEXT_LIMIT_MIN,
-  ENGRAM_TYPES,
+  NOTE_TYPES,
   AUTO_CONTEXT_SCOPES,
-} from "@engram/core";
+} from "@foretext/core";
 import {
   DEFAULT_AUTO_CONTEXT_LIMIT,
   DEFAULT_AUTO_CONTEXT_SCOPE,
   DEFAULT_AUTO_CONTEXT_MAX_CHARS,
-} from "@engram/core";
-import { DEFAULT_PERSONAL_SECRET_SCAN, DEFAULT_SECRET_SCAN, SECRET_POLICIES } from "@engram/core";
-import type { AutoContextScope, EngramType, SecretPolicy } from "@engram/core";
-import { ValidationError } from "@engram/core";
-import { findGitRoot } from "@engram/core";
-import { ensureGitignoreLine, removeGitignoreLine } from "@engram/core";
-import { globalConfigPath, projectConfigPath, projectStoreName } from "@engram/core";
+} from "@foretext/core";
+import { DEFAULT_PERSONAL_SECRET_SCAN, DEFAULT_SECRET_SCAN, SECRET_POLICIES } from "@foretext/core";
+import type { AutoContextScope, NoteType, SecretPolicy } from "@foretext/core";
+import { ValidationError } from "@foretext/core";
+import { findGitRoot } from "@foretext/core";
+import { ensureGitignoreLine, removeGitignoreLine } from "@foretext/core";
+import { globalConfigPath, projectConfigPath, projectStoreName } from "@foretext/core";
 import { out } from "../io.js";
 
 const isProjectKey = (k: string): boolean =>
@@ -47,7 +47,7 @@ const parseSecretPolicy = (value: string): SecretPolicy | undefined =>
 export const configCommand = (action?: string, key?: string, value?: string) =>
   Effect.gen(function* () {
     const cfg = yield* ConfigRepo;
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const projectRootOpt = yield* store.projectRoot();
 
     /* ----------------------------- list ----------------------------- */
@@ -185,11 +185,11 @@ export const configCommand = (action?: string, key?: string, value?: string) =>
         }
 
         // defaultType
-        const t = value.toLowerCase() as EngramType;
-        if (!ENGRAM_TYPES.includes(t)) {
+        const t = value.toLowerCase() as NoteType;
+        if (!NOTE_TYPES.includes(t)) {
           return yield* Effect.fail(
             new ValidationError({
-              message: `type must be one of: ${ENGRAM_TYPES.join(", ")}`,
+              message: `type must be one of: ${NOTE_TYPES.join(", ")}`,
             }),
           );
         }

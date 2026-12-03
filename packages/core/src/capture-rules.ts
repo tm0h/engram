@@ -1,5 +1,5 @@
 import { Result, Schema } from "effect";
-import type { EngramType, Scope } from "./domain.js";
+import type { NoteType, Scope } from "./domain.js";
 import { CaptureMessageId as Id, CaptureOrigin } from "./pending-store.js";
 import { scanContent } from "./secrets.js";
 
@@ -23,7 +23,7 @@ type Signal = "remember" | "correction" | "decision" | "gotcha" | "convention" |
 type Claim = {
   readonly signal: Signal;
   readonly scope: Scope;
-  readonly type: EngramType;
+  readonly type: NoteType;
   readonly body: string;
 };
 type CaptureProposal = Claim & {

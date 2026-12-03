@@ -2,52 +2,52 @@
 
 ## Install targets (generic, cursor, claude, claude-code, codex, openclaw, hermes)
 
-`engram install` scaffolds project-local integration files or user-level
+`foretext install` scaffolds project-local integration files or user-level
 lifecycle hooks. Project targets write inside a project directory
 (`--root <dir>`, default: the current directory) and never touch the OS
 home; user-level targets write under it (`--home <dir>` overrides).
 
 Project targets (ENG-37):
 
-- `engram install generic`: maintains a managed engram section in the
+- `foretext install generic`: maintains a managed note section in the
   project's `AGENTS.md` (HTML-comment markers; foreign content preserved).
-- `engram install cursor`: scaffolds `.cursor/rules/engram.mdc` as a
+- `foretext install cursor`: scaffolds `.cursor/rules/foretext.mdc` as a
   project rule (frontmatter-first, `alwaysApply: true`). User `.mdc` files
   in `.cursor/rules/` stay untouched.
-- `engram install claude`: scaffolds the project skill at
-  `.claude/skills/engram/` (`SKILL.md`, `references/`, and a `bin/engram` launcher
-  invoked as `sh "${CLAUDE_SKILL_DIR}/bin/engram" <args>`). This is the
+- `foretext install claude`: scaffolds the project skill at
+  `.claude/skills/foretext/` (`SKILL.md`, `references/`, and a `bin/foretext` launcher
+  invoked as `sh "${CLAUDE_SKILL_DIR}/bin/foretext" <args>`). This is the
   project skill scaffold, distinct from `claude-code`, which installs
   user-level hooks. User skills stay untouched.
 
-- `engram install openclaw --root <agent-workspace>`: installs
-  `skills/engram-project-memory/SKILL.md`. Run Engram commands in the task's
+- `foretext install openclaw --root <agent-workspace>`: installs
+  `skills/foretext-project-memory/SKILL.md`. Run Foretext commands in the task's
   Git checkout with `--scope project`. OpenClaw keeps its own personal
   memory and provider settings.
-- `engram install hermes --root <profile-directory>`: installs a profile skill
-  that guides the user through project-scoped Engram commands in a local shell
+- `foretext install hermes --root <profile-directory>`: installs a profile skill
+  that guides the user through project-scoped Foretext commands in a local shell
   outside Hermes. Keep project data and command output out of the Hermes session.
 
-User-level targets (ENG-58): `engram install claude-code` and
-`engram install codex` set up lifecycle hooks so the engram digest is
+User-level targets (ENG-58): `foretext install claude-code` and
+`foretext install codex` set up lifecycle hooks so the note digest is
 injected at startup, resume, and after compaction. Hooks fail open: if
-engram is unavailable or the project has no memory, sessions continue
+note is unavailable or the project has no memory, sessions continue
 normally, and hook output is capped at 8 KiB.
 
-- `engram install <target> --status`: read-only state view.
-- `engram install <target> --dry-run`: preview the exact changes; writes nothing.
-- `engram install <target>`: install; asks for confirmation (use `--yes` in scripts).
-- `engram install <target> --uninstall`: remove only engram-owned content.
+- `foretext install <target> --status`: read-only state view.
+- `foretext install <target> --dry-run`: preview the exact changes; writes nothing.
+- `foretext install <target>`: install; asks for confirmation (use `--yes` in scripts).
+- `foretext install <target> --uninstall`: remove only foretext-owned content.
 
-Re-running install repairs drift (for example after an engram upgrade
+Re-running install repairs drift (for example after a note upgrade
 changes the pinned scaffold content). Targets are exactly `generic`,
-`cursor`, `claude`, `claude-code`, `codex`, `openclaw`, and `hermes`. `engram hook <host>
+`cursor`, `claude`, `claude-code`, `codex`, `openclaw`, and `hermes`. `foretext hook <host>
 <event>` is the hook entry point; valid invocations always exit 0.
 
 ### Curated automatic startup context
 
 Claude Code and Codex use a curated bootstrap by default for their digest
-hooks. OpenCode uses it as a fallback for contextual recall. The bootstrap
+hooks. OpenCode uses its selection policy for weak-query fallback. The bootstrap
 selects active pinned memories, decisions with
 `importance` at least 3, and critical preferences with `importance` at least 4.
 Path-specific entries (`appliesTo`) are excluded unless explicitly enabled.
@@ -75,26 +75,26 @@ Global settings:
 | `autoContextIncludeScoped`   | `off`     | Explicitly allow path-specific entries       |
 | `autoContextIncludeInactive` | `off`     | Explicitly allow historical/inactive entries |
 
-Use `engram config set autoContextMaxChars 6000` to change the budget, or
-`engram config set autoContextSelection legacy` for the former selection order.
+Use `foretext config set autoContextMaxChars 6000` to change the budget, or
+`foretext config set autoContextSelection legacy` for the former selection order.
 Existing enable/scope/limit values are retained without rewriting configuration
 files; missing new settings use the defaults above. Both selection modes obey
-the eligibility toggles and output caps. Manual `engram context` and search
+the eligibility toggles and output caps. Manual `foretext context` and search
 pagination are unchanged. Exact token accounting is a separate capability.
 
 ## Diagnostics
 
-Use `engram doctor` to diagnose store, configuration, and managed integration
-state. Use `engram stats` to summarize local usage without recording memory
+Use `foretext doctor` to diagnose store, configuration, and managed integration
+state. Use `foretext stats` to summarize local usage without recording memory
 content or query text. Both support `--json`. Run
-`engram stats --disable --clear` to stop collection and remove the history.
+`foretext stats --disable --clear` to stop collection and remove the history.
 
 Change the scan policy only when the user intends to change it:
 
 ```bash
-engram config set secretScan block|warn|off
-engram config set personalSecretScan block|warn|off
+foretext config set secretScan block|warn|off
+foretext config set personalSecretScan block|warn|off
 ```
 
-Use `engram install --help`, `engram config --help`, and `engram doctor --help`
+Use `foretext install --help`, `foretext config --help`, and `foretext doctor --help`
 for options.

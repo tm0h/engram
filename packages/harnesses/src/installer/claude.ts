@@ -1,17 +1,17 @@
 /**
  * ENG-37 `claude` install target (SPEC decision 4, amended): scaffold the
- * project skill at `.claude/skills/engram/` as wholly-owned markered
+ * project skill at `.claude/skills/foretext/` as wholly-owned markered
  * `file` assets over the ENG-34 core:
  *
- * - `SKILL.md` (id `engram-claude-skill`): the curated scaffold variant of
- *   `packages/harnesses/claude/skills/engram/SKILL.md` (decision 6, kept
+ * - `SKILL.md` (id `foretext-claude-skill`): the curated scaffold variant of
+ *   `packages/harnesses/claude/skills/foretext/SKILL.md` (decision 6, kept
  *   in-repo beside it). Its YAML frontmatter is the declared header (the
  *   guaranteed-parsed first lines); HTML-comment markers wrap the body.
- * - `bin/engram` (id `engram-claude-launcher`): the existing plugin
+ * - `bin/foretext` (id `foretext-claude-launcher`): the existing plugin
  *   launcher shipped as-is, release-time version pin included. The
  *   `#!/bin/sh` shebang is the declared header (always line 1);
  *   shell-comment markers wrap the body. It is invoked through an
- *   interpreter as `sh "${CLAUDE_SKILL_DIR}/bin/engram" <args>` (quoted:
+ *   interpreter as `sh "${CLAUDE_SKILL_DIR}/bin/foretext" <args>` (quoted:
  *   project paths may contain spaces), so no exec-bit support exists or
  *   is needed.
  *
@@ -33,20 +33,20 @@ import type { AssetSpec, InstallSpec } from "../shared/installer.js";
 export const CLAUDE_TARGET = "claude" as const;
 
 /** Scaffolded files, relative to the project root. */
-export const CLAUDE_SKILL_PATH = ".claude/skills/engram/SKILL.md";
-export const CLAUDE_LAUNCHER_PATH = ".claude/skills/engram/bin/engram";
+export const CLAUDE_SKILL_PATH = ".claude/skills/foretext/SKILL.md";
+export const CLAUDE_LAUNCHER_PATH = ".claude/skills/foretext/bin/foretext";
 
 /** Stable, unversioned asset ids; also embedded in the markers. */
-export const CLAUDE_SKILL_ASSET_ID = "engram-claude-skill";
-export const CLAUDE_LAUNCHER_ASSET_ID = "engram-claude-launcher";
+export const CLAUDE_SKILL_ASSET_ID = "foretext-claude-skill";
+export const CLAUDE_LAUNCHER_ASSET_ID = "foretext-claude-launcher";
 
 /** HTML-comment markers around the SKILL.md body. */
-export const CLAUDE_SKILL_BEGIN_MARKER = "<!-- BEGIN: engram-claude-skill -->";
-export const CLAUDE_SKILL_END_MARKER = "<!-- END: engram-claude-skill -->";
+export const CLAUDE_SKILL_BEGIN_MARKER = "<!-- BEGIN: foretext-claude-skill -->";
+export const CLAUDE_SKILL_END_MARKER = "<!-- END: foretext-claude-skill -->";
 
 /** Shell-comment markers around the launcher body. */
-export const CLAUDE_LAUNCHER_BEGIN_MARKER = "# BEGIN: engram-claude-launcher";
-export const CLAUDE_LAUNCHER_END_MARKER = "# END: engram-claude-launcher";
+export const CLAUDE_LAUNCHER_BEGIN_MARKER = "# BEGIN: foretext-claude-launcher";
+export const CLAUDE_LAUNCHER_END_MARKER = "# END: foretext-claude-launcher";
 
 /**
  * Scaffold-root layouts, checked in order while walking up from this
@@ -58,7 +58,7 @@ const SCAFFOLD_LAYOUTS = [
   { dir: "claude", skillDir: "scaffold" },
   { dir: "claude-scaffold", skillDir: "." },
 ] as const;
-const SCAFFOLD_LAUNCHER_RELPATH = "bin/engram";
+const SCAFFOLD_LAUNCHER_RELPATH = "bin/foretext";
 const REFERENCE_TOPICS = ["search", "review", "setup"] as const;
 
 interface ScaffoldAssets {
@@ -90,7 +90,7 @@ const findScaffoldAssets = (): ScaffoldAssets => {
   }
   throw new Error(
     "claude scaffold assets not found: expected the scaffold SKILL.md and the " +
-      "launcher beside the engram installation (packaging bug)",
+      "launcher beside the Foretext installation (packaging bug)",
   );
 };
 
@@ -135,12 +135,12 @@ export const claudeSpec = (): InstallSpec => {
     header: shebang,
   };
   const references = REFERENCE_TOPICS.map((topic): AssetSpec => {
-    const id = `engram-claude-reference-${topic}`;
+    const id = `foretext-claude-reference-${topic}`;
     const file = `references/${topic}.md`;
     return {
       kind: "file",
       id,
-      path: `.claude/skills/engram/${file}`,
+      path: `.claude/skills/foretext/${file}`,
       content: readFileSync(join(skillDir, file), "utf8"),
       markers: { begin: `<!-- BEGIN: ${id} -->`, end: `<!-- END: ${id} -->` },
     };

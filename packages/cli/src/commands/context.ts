@@ -1,10 +1,10 @@
-/** `engram context` — emit an agent-ready digest for injection. */
+/** `foretext context` — emit an agent-ready digest for injection. */
 import { Effect, Option } from "effect";
 import chalk from "chalk";
-import { ConfigRepo, EngramStore, type Engram } from "@engram/core";
-import { incompleteMemoryWarning, renderContext, scopesToQuery } from "@engram/core";
-import { searchEngrams } from "@engram/core";
-import { findProjectRoot } from "@engram/core";
+import { ConfigRepo, NoteStore, type Note } from "@foretext/core";
+import { incompleteMemoryWarning, renderContext, scopesToQuery } from "@foretext/core";
+import { searchNotes } from "@foretext/core";
+import { findProjectRoot } from "@foretext/core";
 import { FileSystem } from "effect/FileSystem";
 import { Path } from "effect/Path";
 import {
@@ -13,7 +13,7 @@ import {
   prioritizeContext,
   recordUsage,
   renderBudgetedContext,
-} from "@engram/harnesses/shared";
+} from "@foretext/harnesses/shared";
 import { out } from "../io.js";
 
 export interface ContextOptions {
@@ -28,7 +28,7 @@ export interface ContextOptions {
 }
 
 /** Build the full digest text (bounded preamble + body) without printing it.
- * Used by `engram context`. */
+ * Used by `foretext context`. */
 const buildContextDigest = (opts: ContextOptions) =>
   Effect.gen(function* () {
     // Output is meant for machine/agent consumption → force plain text.
@@ -48,7 +48,7 @@ const buildContextDigest = (opts: ContextOptions) =>
       pinned = (yield* config.loadGlobal()).contextPinned === "on";
     }
 
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const fs = yield* FileSystem;
     const path = yield* Path;
     const root = yield* findProjectRoot(fs, path, process.cwd());
@@ -56,7 +56,7 @@ const buildContextDigest = (opts: ContextOptions) =>
     const scopes = scopesToQuery(opts.scope, projectRootOpt);
 
     const blocks: string[] = [];
-    const candidates: Engram[] = [];
+    const candidates: Note[] = [];
     const now = Date.now();
     let duplicateIds = 0;
     let omitted = 0;
@@ -67,18 +67,18 @@ const buildContextDigest = (opts: ContextOptions) =>
       const scanned = yield* store.scan(scope);
       omitted += scanned.omittedFiles;
       duplicateIds += scanned.duplicateIds.length;
-      const engrams = searchEngrams(
+      const notes = searchNotes(
         pinned ? scanned.entries.filter((entry) => entry.pinned) : scanned.entries,
         opts.query,
         tokens === undefined ? opts.limit : undefined,
         { includeInactive: opts.all === true, now },
-      ).map((r) => r.engram);
+      ).map((r) => r.note);
       if (tokens !== undefined) {
-        for (const entry of engrams) candidates.push(entry);
+        for (const entry of notes) candidates.push(entry);
         continue;
       }
-      if (!engrams.length) continue;
-      const rendered = renderContext(engrams, {
+      if (!notes.length) continue;
+      const rendered = renderContext(notes, {
         query: opts.query,
         full: opts.full,
         scope,
@@ -86,7 +86,7 @@ const buildContextDigest = (opts: ContextOptions) =>
       });
       if (scopes.length > 1) {
         if (!first) blocks.push("");
-        blocks.push(`## ${scope === "personal" ? "Personal" : "Project"} engram`);
+        blocks.push(`## ${scope === "personal" ? "Personal" : "Project"} note`);
         first = false;
       }
       blocks.push(rendered);
@@ -120,26 +120,26 @@ const buildContextDigest = (opts: ContextOptions) =>
     // Bounded, cap-protected preamble, prepended so it can never be cut by
     // downstream truncation: the incomplete-memory warning first (stdout,
     // because agents may ignore stderr), then duplicate visibility that stays
-    // constant-length and points to `engram check` instead of listing an
+    // constant-length and points to `foretext check` instead of listing an
     // unbounded offender set.
     const preamble: string[] = [];
     if (omitted > 0) preamble.push(incompleteMemoryWarning(omitted));
     if (duplicateIds > 0) {
       preamble.push(
-        `# WARNING: duplicate engram ids (${duplicateIds} ${duplicateIds === 1 ? "id" : "ids"})\n` +
-          "Multiple files claim the same id, so `engram show <id>` cannot resolve them. " +
-          "Run `engram check --scope all` for exact paths, or `engram dedupe` to renumber.",
+        `# WARNING: duplicate note ids (${duplicateIds} ${duplicateIds === 1 ? "id" : "ids"})\n` +
+          "Multiple files claim the same id, so `foretext show <id>` cannot resolve them. " +
+          "Run `foretext check --scope all` for exact paths, or `foretext dedupe` to renumber.",
       );
     }
 
-    const body = blocks.length ? blocks.join("\n\n") : "(no engrams available)";
+    const body = blocks.length ? blocks.join("\n\n") : "(no notes available)";
     return {
       text: preamble.length ? [...preamble, body].join("\n\n") : body,
       hasPayload: preamble.length > 0 || blocks.length > 0,
     };
   });
 
-/** `engram context` — print the digest for injection. */
+/** `foretext context` — print the digest for injection. */
 export const contextCommand = (opts: ContextOptions) =>
   Effect.gen(function* () {
     const started = performance.now();

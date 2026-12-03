@@ -1,4 +1,4 @@
-import type { Engram, Scope } from "@engram/core";
+import type { Note, Scope } from "@foretext/core";
 import { bootstrapCandidates } from "./bootstrap.js";
 
 export const CONTEXT_TOKEN_METHOD = "utf8-nfkd-bytes-v1";
@@ -15,7 +15,7 @@ export function contextTokenError(value: number): string | undefined {
 }
 
 /** Reuse bootstrap priority among eligible manual results, then keep retrieval order. */
-export function prioritizeContext(entries: ReadonlyArray<Engram>): Engram[] {
+export function prioritizeContext(entries: ReadonlyArray<Note>): Note[] {
   const { candidates } = bootstrapCandidates(entries, {
     now: 0, // Eligibility has already been resolved by the caller.
     includeInactive: true,
@@ -70,15 +70,15 @@ interface ContextBudgetOptions {
 const ENTRY_SEPARATOR = "\n\n";
 const TRUNCATION_MARKER = " … [truncated]";
 
-export function renderBudgetedContext(entries: ReadonlyArray<Engram>, opts: ContextBudgetOptions) {
+export function renderBudgetedContext(entries: ReadonlyArray<Note>, opts: ContextBudgetOptions) {
   const effective = Math.min(opts.tokens, opts.maxTokens ?? opts.tokens);
   // Keep required headers independent of user-controlled query and path lengths.
-  const heading = `# Engram context (${opts.scopes.join(" + ")}${opts.query ? "; query matches" : ""})`;
+  const heading = `# Foretext context (${opts.scopes.join(" + ")}${opts.query ? "; query matches" : ""})`;
   const preamble = [heading];
   if (opts.personalOnly) preamble.push("No project found; showing personal memory.");
   if (opts.omittedFiles || opts.duplicateIds) {
     preamble.push(
-      `WARNING: skipped files: ${opts.omittedFiles}; duplicate ids: ${opts.duplicateIds}. Run engram check --scope all.`,
+      `WARNING: skipped files: ${opts.omittedFiles}; duplicate ids: ${opts.duplicateIds}. Run foretext check --scope all.`,
     );
   }
   const header = preamble.join("\n");

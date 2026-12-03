@@ -1,2 +1,2 @@
-/** Pi extension entry — re-exported from @engram/harnesses and bundled here. */
-export { default } from "@engram/harnesses/pi";
+/** Pi extension entry — re-exported from @foretext/harnesses and bundled here. */
+export { default } from "@foretext/harnesses/pi";

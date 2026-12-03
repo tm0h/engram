@@ -16,7 +16,7 @@
  * - falseAbstainRate = non-abstention cases returning zero results /
    non-abstention cases
  * - stale rate = staleReturned / totalReturned where a returned id is stale
- *   iff effectiveStatus(engram, case nowMs) != "active" (lifecycle-derived;
+ *   iff effectiveStatus(note, case nowMs) != "active" (lifecycle-derived;
  *   the contract has no per-case stale marker)
  * - forbidden rate = forbiddenReturned / totalReturned
  * - abstention accuracy = correct abstentions / abstention-eligible queries
@@ -27,8 +27,8 @@
  * precision end to end; rounding happens once at report render time
  * (round6, 6 decimal places), never mid-pipeline.
  */
-import { effectiveStatus, type Engram } from "../domain.js";
-import { CORPUS_CATEGORIES } from "@engram/core/corpus";
+import { effectiveStatus, type Note } from "../domain.js";
+import { CORPUS_CATEGORIES } from "@foretext/core/corpus";
 import type {
   CategoryMetric,
   KAggregate,
@@ -163,14 +163,14 @@ function contractPassed(q: QueryCase, ranked: ReadonlyArray<string>): boolean {
 }
 
 /** Compute the full metric report from ground truth, outcomes, the k
- * values, and the corpus engrams (for lifecycle staleness). Outcomes must
+ * values, and the corpus notes (for lifecycle staleness). Outcomes must
  * map 1:1 onto query cases. All aggregate ratios are unrounded; the report
  * renderer rounds once. */
 export function computeMetrics(
   queries: ReadonlyArray<QueryCase>,
   outcomes: ReadonlyArray<QueryOutcome>,
   kValues: ReadonlyArray<number>,
-  engramsById: ReadonlyMap<string, Engram>,
+  notesById: ReadonlyMap<string, Note>,
 ): MetricReport {
   const ks = canonicalizeKValues(kValues);
   const byQueryId = new Map<string, QueryCase>();
@@ -210,7 +210,7 @@ export function computeMetrics(
     const eligible = q.relevantIds.length > 0;
     let staleReturned = 0;
     for (const id of o.rankedIds) {
-      const entry = engramsById.get(id);
+      const entry = notesById.get(id);
       if (entry !== undefined && effectiveStatus(entry, q.nowMs) !== "active") {
         staleReturned += 1;
       }

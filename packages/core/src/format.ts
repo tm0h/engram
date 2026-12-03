@@ -6,12 +6,12 @@ import { personalStoreName } from "./paths.js";
 import { searchRelevance } from "./search-output.js";
 import { matchingSnippet } from "./snippets.js";
 import chalk from "chalk";
-import type { Engram, EngramType } from "./domain.js";
+import type { Note, NoteType } from "./domain.js";
 import type { LinkAdjacency, LinkTargetResolution } from "./links.js";
 import type { SearchResult } from "./search.js";
 import { truncate } from "./util.js";
 
-function typeColor(type: EngramType): string {
+function typeColor(type: NoteType): string {
   switch (type) {
     case "decision":
       return chalk.magenta(type);
@@ -40,15 +40,15 @@ function tagsStr(tags: ReadonlyArray<string>): string {
 }
 
 /** One-line summary used by `list` and `context` digests. */
-export function summaryLine(m: Engram): string {
+export function summaryLine(m: Note): string {
   const pin = m.pinned ? chalk.yellow("★ ") : "  ";
   return `${pin}${chalk.bold(m.id)} ${typeColor(m.type)} ${m.title}${tagsStr(m.tags)}`;
 }
 
 /** Render the `list` view. */
-export function renderList(engrams: ReadonlyArray<Engram>): string {
-  if (!engrams.length) return chalk.gray("(no engrams)");
-  return engrams
+export function renderList(notes: ReadonlyArray<Note>): string {
+  if (!notes.length) return chalk.gray("(no notes)");
+  return notes
     .map((m) => {
       const line = summaryLine(m);
       const meta = chalk.gray(`      ${dateShort(m.updated)}${m.author ? ` · ${m.author}` : ""}`);
@@ -58,8 +58,8 @@ export function renderList(engrams: ReadonlyArray<Engram>): string {
     .join("\n");
 }
 
-/** Render a single engram in full (the `show` view). */
-export function renderFull(m: Engram): string {
+/** Render a single note in full (the `show` view). */
+export function renderFull(m: Note): string {
   // Lifecycle/provenance block: only defined values get labels, so old
   // entries render exactly as before. reviewAfter/expires are shown as the
   // exact stored instants, never date-shortened: the boundary is the
@@ -103,7 +103,7 @@ export function renderFull(m: Engram): string {
 export function renderSearch(results: ReadonlyArray<SearchResult>, query = ""): string {
   if (!results.length) return chalk.gray("(no matches)");
   return results
-    .map(({ engram: m, score }) => {
+    .map(({ note: m, score }) => {
       const line = summaryLine(m);
       const meta = chalk.gray(
         `      ${dateShort(m.updated)} · score ${score}${m.author ? ` · ${m.author}` : ""}`,
@@ -124,17 +124,17 @@ export interface ContextOpts {
 }
 
 /** Render an agent-ready context digest (the `context` command). */
-export function renderContext(engrams: ReadonlyArray<Engram>, opts: ContextOpts): string {
-  if (!engrams.length) {
-    return chalk.gray(`No engrams in scope "${opts.scope}".`);
+export function renderContext(notes: ReadonlyArray<Note>, opts: ContextOpts): string {
+  if (!notes.length) {
+    return chalk.gray(`No notes in scope "${opts.scope}".`);
   }
 
   // Query mode: dump full bodies of matches.
   if (opts.query) {
-    const header = `# Engram search: "${opts.query}" (${engrams.length})\n`;
+    const header = `# Foretext search: "${opts.query}" (${notes.length})\n`;
     return (
       header +
-      engrams
+      notes
         .map(
           (m) =>
             `## [${m.id}] ${m.title}\n${m.type} · ${dateShort(m.updated)}${m.author ? ` · ${m.author}` : ""}${tagsStr(m.tags)}\n\n${m.body || "_(no body)_"}`,
@@ -146,15 +146,15 @@ export function renderContext(engrams: ReadonlyArray<Engram>, opts: ContextOpts)
   // Digest / full mode.
   const where =
     opts.scope === "personal"
-      ? `personal engram (~/${personalStoreName()})`
-      : `project engram${opts.root ? ` (${opts.root})` : ""}`;
-  const header = `# ${where}\n${engrams.length} engram${engrams.length === 1 ? "" : "s"}.`;
+      ? `personal note (~/${personalStoreName()})`
+      : `project note${opts.root ? ` (${opts.root})` : ""}`;
+  const header = `# ${where}\n${notes.length} note${notes.length === 1 ? "" : "s"}.`;
 
   if (opts.full) {
     return (
       header +
       "\n\n" +
-      engrams
+      notes
         .map(
           (m) =>
             `## [${m.id}] ${m.title}\n${m.type}${tagsStr(m.tags)} · ${dateShort(m.updated)}\n\n${m.body || "_(no body)_"}`,
@@ -164,8 +164,8 @@ export function renderContext(engrams: ReadonlyArray<Engram>, opts: ContextOpts)
   }
 
   // Compact digest: group decisions/pinned first, then the rest.
-  const decisions = engrams.filter((m) => m.type === "decision" || m.pinned);
-  const rest = engrams.filter((m) => !(m.type === "decision" || m.pinned));
+  const decisions = notes.filter((m) => m.type === "decision" || m.pinned);
+  const rest = notes.filter((m) => !(m.type === "decision" || m.pinned));
   const blocks: string[] = [];
   if (decisions.length) {
     blocks.push(`## Decisions & pinned\n${decisions.map(summaryLine).join("\n")}`);
@@ -184,7 +184,7 @@ export function renderContext(engrams: ReadonlyArray<Engram>, opts: ContextOpts)
  * the same pagination math. */
 export type LinksRow = (
   | { readonly direction: "outgoing"; readonly resolution: LinkTargetResolution }
-  | { readonly direction: "incoming"; readonly entry: Engram }
+  | { readonly direction: "incoming"; readonly entry: Note }
 ) & { readonly relation?: "supersedes" | "superseded by" | "related" | "related by" };
 
 /** Direct edges only; lifecycle history remains visible even when inactive. */

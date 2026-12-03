@@ -15,7 +15,7 @@ const SEP = "/";
 /** Walk up from `start` to the nearest directory with a project memory config.
  *
  * Two boundaries keep discovery local:
- * - The walk stops at the nearest `.git`: a project engram lives inside its
+ * - The walk stops at the nearest `.git`: a project note lives inside its
  *   repo, so a store above the Git root is never treated as the project store.
  * - The home directory holds personal memory and is never a project root.
  */

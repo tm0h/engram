@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { changeStats, readStats } from "@engram/harnesses/shared";
+import { changeStats, readStats } from "@foretext/harnesses/shared";
 import { out } from "../io.js";
 
 type StatsOptions = {
@@ -23,7 +23,7 @@ export const statsCommand = (opts: StatsOptions) =>
     yield* out(`Collection: ${report.collection}`);
     if (report.state === "empty") return yield* out("No usage statistics recorded.");
     if (report.state === "invalid")
-      return yield* out("Statistics file is invalid. Use engram stats --clear to reset it.");
+      return yield* out("Statistics file is invalid. Use foretext stats --clear to reset it.");
     if (report.state === "unavailable")
       return yield* out("Local usage statistics are unavailable.");
 

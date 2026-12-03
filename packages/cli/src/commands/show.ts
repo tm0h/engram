@@ -1,14 +1,14 @@
-/** `engram show <id>` */
+/** `foretext show <id>` */
 import { Effect, Result } from "effect";
-import { EngramStore } from "@engram/core";
-import { resolveScope } from "@engram/core";
-import { renderFull } from "@engram/core";
-import { recordUsage } from "@engram/harnesses/shared";
+import { NoteStore } from "@foretext/core";
+import { resolveScope } from "@foretext/core";
+import { renderFull } from "@foretext/core";
+import { recordUsage } from "@foretext/harnesses/shared";
 import { out } from "../io.js";
 
 export const showCommand = (id: string, opts: { scope?: string }) =>
   Effect.gen(function* () {
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const projectRoot = yield* store.projectRoot();
     const primary = resolveScope(opts.scope, projectRoot);
 
@@ -18,7 +18,7 @@ export const showCommand = (id: string, opts: { scope?: string }) =>
     const tried = yield* store.get(primary, id).pipe(Effect.result);
     const mem = Result.isSuccess(tried)
       ? tried.success
-      : (tried.failure as { _tag?: string })._tag === "EngramNotFoundError"
+      : (tried.failure as { _tag?: string })._tag === "NoteNotFoundError"
         ? yield* store.get(primary === "personal" ? "project" : "personal", id)
         : yield* Effect.fail(tried.failure);
 

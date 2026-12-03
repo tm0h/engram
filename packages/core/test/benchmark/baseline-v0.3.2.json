@@ -1,8 +1,8 @@
 {
-  "benchmark": "engram-retrieval-benchmark",
+  "benchmark": "foretext-retrieval-benchmark",
   "corpusVersion": "0.3.2",
   "schemaVersion": 1,
-  "contractHash": "sha256:42ae522bac8d5396c103674c13baa8d4ffa1342d22c1ce5bea277329b5e48387",
+  "contractHash": "sha256:e3215a4c6d34ab8c2828c5026d20f7ee4c64766658c5e2a1412135ff9b1df461",
   "source": {
     "branch": "feat/eng-18-bm25",
     "integrationHead": "8a7cc202370491de6d46c6b29f951ab1bf8267da",
@@ -12,7 +12,7 @@
       "eng21Wiring": "605464c220a8665e2febc2df407bd0a4e77c41ac",
       "eng8Benchmark": "eec4da77aa84b5d21709b301a2d813ac629f7b98"
     },
-    "generatedWith": "wired search (ENG-18 BM25 ranker) via evaluateCase from @engram/core/corpus",
+    "generatedWith": "wired search (ENG-18 BM25 ranker) via evaluateCase from @foretext/core/corpus",
     "note": "source SHAs recorded at generation time; the gate validates corpusVersion + contractHash + measured cases/metrics. Regenerated under ENG-18; the picked SHAs predate the ranker change and are unchanged.",
     "snapshotReview": {
       "baseHead": "0e66520e5a1dcd47d066c8f3c2ad2f5a9a85d190",

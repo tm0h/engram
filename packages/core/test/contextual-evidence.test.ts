@@ -3,10 +3,10 @@ import {
   contextualEvidence,
   prepareContextualEvidence,
   contextualQuery,
-  searchEngrams,
-  type Engram,
+  searchNotes,
+  type Note,
 } from "../src/index.js";
-const entry = (body: string, over: Partial<Engram> = {}): Engram => ({
+const entry = (body: string, over: Partial<Note> = {}): Note => ({
   id: "0001",
   title: "Stored knowledge",
   body,
@@ -37,7 +37,7 @@ describe("automatic recall evidence", () => {
     ["fact", "unrelated", false, 0],
   ])("judges %s against %s by content coverage", (prompt, body, confident, coverage) => {
     const m = entry(body);
-    const result = searchEngrams([m], prompt, undefined, { explain: true, literal: true })[0];
+    const result = searchNotes([m], prompt, undefined, { explain: true, literal: true })[0];
     expect(result).toBeDefined();
     expect(contextualEvidence(result!, contextualQuery(prompt), prompt)).toMatchObject({
       confident,
@@ -54,13 +54,13 @@ describe("automatic recall evidence", () => {
       entry("x"),
       entry("unrelated", { triggers: [prompt] }),
     ];
-    const ranked = searchEngrams(entries, prompt, undefined, { explain: true, literal: true });
+    const ranked = searchNotes(entries, prompt, undefined, { explain: true, literal: true });
     for (const result of ranked) {
       expect(evaluate(result)).toEqual(contextualEvidence(result, query, prompt));
     }
-    const complete = ranked.find((r) => r.engram === entries[0])!;
-    const weak = ranked.find((r) => r.engram === entries[1])!;
-    const trigger = ranked.find((r) => r.engram === entries[2])!;
+    const complete = ranked.find((r) => r.note === entries[0])!;
+    const weak = ranked.find((r) => r.note === entries[1])!;
+    const trigger = ranked.find((r) => r.note === entries[2])!;
     expect(evaluate(complete)).toMatchObject({ confident: true, coverage: 1, trigger: false });
     expect(evaluate(weak)).toMatchObject({ confident: false, coverage: 0, trigger: false });
     expect(evaluate(trigger)).toMatchObject({ confident: true, trigger: true });
@@ -73,18 +73,18 @@ describe("automatic recall evidence", () => {
 
   it("keeps ordinary structured search unchanged, with explicit literal interpretation for prompts", () => {
     const m = entry("sqlite migration");
-    expect(searchEngrams([m], 'title:"sqlite migration"')).toEqual([]);
-    expect(
-      searchEngrams([m], 'title:"sqlite migration"', undefined, { literal: true }),
-    ).toHaveLength(1);
-    expect(searchEngrams([m], "migrat*", undefined, { literal: true })).toEqual(
-      searchEngrams([m], "migrat", undefined, { literal: true }),
+    expect(searchNotes([m], 'title:"sqlite migration"')).toEqual([]);
+    expect(searchNotes([m], 'title:"sqlite migration"', undefined, { literal: true })).toHaveLength(
+      1,
+    );
+    expect(searchNotes([m], "migrat*", undefined, { literal: true })).toEqual(
+      searchNotes([m], "migrat", undefined, { literal: true }),
     );
   });
 
   it("requires exact original trigger text, even when sanitizing prompt syntax", () => {
     const m = entry("unrelated", { triggers: ["body:deploy"] });
-    const result = searchEngrams([m], "body:deploy", undefined, {
+    const result = searchNotes([m], "body:deploy", undefined, {
       explain: true,
       literal: true,
     })[0]!;

@@ -1,12 +1,12 @@
 {
-  "name": "engram",
+  "name": "foretext",
   "owner": {
     "name": "tm0h",
     "url": "https://github.com/tm0h"
   },
   "plugins": [
     {
-      "name": "engram",
+      "name": "foretext",
       "source": "./packages/harnesses/claude",
       "description": "Git-native memory for AI agents: record and recall decisions, gotchas, and conventions via Foretext. Project memory is committed and shared; personal memory stays local."
     }

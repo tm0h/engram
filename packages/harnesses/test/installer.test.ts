@@ -39,10 +39,10 @@ const runExit = <A>(
   eff: Effect.Effect<A, InstallerError, never>,
 ): Promise<Exit.Exit<A, InstallerError>> => Effect.runPromiseExit(eff);
 
-const BEGIN = ">>> engram:test-asset >>>";
-const END = "<<< engram:test-asset <<<";
-const BEGIN_FILE = ">>> engram:test-file >>>";
-const END_FILE = "<<< engram:test-file <<<";
+const BEGIN = ">>> foretext:test-asset >>>";
+const END = "<<< foretext:test-asset <<<";
+const BEGIN_FILE = ">>> foretext:test-file >>>";
+const END_FILE = "<<< foretext:test-file <<<";
 
 const textAsset = (over: Partial<Extract<AssetSpec, { kind: "text" }>> = {}): AssetSpec => ({
   kind: "text",
@@ -66,7 +66,7 @@ const jsonAsset = (over: Partial<Extract<AssetSpec, { kind: "json" }>> = {}): As
   kind: "json",
   id: "test-json",
   path: "config/settings.json",
-  keyPath: ["integrations", "engram"],
+  keyPath: ["integrations", "foretext"],
   value: { enabled: true, level: 2 },
   ...over,
 });
@@ -126,7 +126,7 @@ describe("installer / spec validation", () => {
     expect(dupPath?.message).toContain("asset-b");
     expect(dupPath?.message).toContain("config/settings.json");
 
-    expect(validateSpec(spec([textAsset({ path: "config/tool.conf.engram-tmp" })]))?.code).toBe(
+    expect(validateSpec(spec([textAsset({ path: "config/tool.conf.foretext-tmp" })]))?.code).toBe(
       "invalid_spec",
     );
   });
@@ -191,7 +191,7 @@ describe("installer / pure planning", () => {
     const jsonPlan = planInstall({
       root: "/root",
       states: [
-        state(jsonAsset(), "drift", '{"integrations":{"engram":{"enabled":false}},"other":1}'),
+        state(jsonAsset(), "drift", '{"integrations":{"foretext":{"enabled":false}},"other":1}'),
       ],
       leftovers: [],
     });
@@ -200,9 +200,9 @@ describe("installer / pure planning", () => {
       {
         op: "write",
         path: "config/settings.json",
-        before: '{"integrations":{"engram":{"enabled":false}},"other":1}',
+        before: '{"integrations":{"foretext":{"enabled":false}},"other":1}',
         after:
-          '{\n  "integrations": {\n    "engram": {\n      "enabled": true,\n      "level": 2\n    }\n  },\n  "other": 1\n}\n',
+          '{\n  "integrations": {\n    "foretext": {\n      "enabled": true,\n      "level": 2\n    }\n  },\n  "other": 1\n}\n',
       },
     ]);
 
@@ -316,7 +316,7 @@ describe("installer / pure planning", () => {
           state(
             jsonAsset({ value: { enabled: true } }),
             "current",
-            '{\n  "integrations": {\n    "engram": {\n      "enabled": true\n    }\n  },\n  "keep": "me"\n}\n',
+            '{\n  "integrations": {\n    "foretext": {\n      "enabled": true\n    }\n  },\n  "keep": "me"\n}\n',
           ),
         ],
         leftovers: [],
@@ -325,7 +325,7 @@ describe("installer / pure planning", () => {
       op: "write",
       path: "config/settings.json",
       before:
-        '{\n  "integrations": {\n    "engram": {\n      "enabled": true\n    }\n  },\n  "keep": "me"\n}\n',
+        '{\n  "integrations": {\n    "foretext": {\n      "enabled": true\n    }\n  },\n  "keep": "me"\n}\n',
       after: '{\n  "keep": "me"\n}\n',
     });
   });
@@ -345,7 +345,7 @@ describe("installer / pure planning", () => {
 describe("installer / scan and apply", () => {
   let tmp = "";
   beforeEach(() => {
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-installer-"));
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-installer-"));
   });
   afterEach(() => {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -424,7 +424,7 @@ describe("installer / scan and apply", () => {
     const doc = JSON.parse(afterInstall);
     expect(doc.zeta).toBe("unknown setting");
     expect(doc.alpha).toBe(1);
-    expect(doc.integrations.engram).toEqual({ enabled: true, level: 2 });
+    expect(doc.integrations.foretext).toEqual({ enabled: true, level: 2 });
     expect(Object.keys(doc)).toEqual(["zeta", "alpha", "integrations"]);
 
     // drift: rewrite the owned value; unknown keys must still survive
@@ -439,7 +439,7 @@ describe("installer / scan and apply", () => {
       fs.readFileSync(path.join(tmp, "config", "settings.json"), "utf8"),
     );
     expect(afterUpdate.zeta).toBe("unknown setting");
-    expect(afterUpdate.integrations.engram).toEqual({ enabled: true, level: 2 });
+    expect(afterUpdate.integrations.foretext).toEqual({ enabled: true, level: 2 });
 
     // uninstall: owned key gone, unknown keys intact
     const current = await run(scanAssets(tmp, s));
@@ -494,9 +494,9 @@ describe("installer / scan and apply", () => {
 
   it("reports stale temp files as leftovers with actionable relative paths", async () => {
     fs.mkdirSync(path.join(tmp, "config"), { recursive: true });
-    fs.writeFileSync(path.join(tmp, "config", "tool.conf.engram-tmp"), "half written");
+    fs.writeFileSync(path.join(tmp, "config", "tool.conf.foretext-tmp"), "half written");
     const scanned = await run(scanAssets(tmp, spec([textAsset()])));
-    expect(scanned.leftovers).toEqual(["config/tool.conf.engram-tmp"]);
+    expect(scanned.leftovers).toEqual(["config/tool.conf.foretext-tmp"]);
   });
 
   it("interrupted apply: nothing partial on disk, leftover diagnosed, rerun recovers", async () => {
@@ -557,11 +557,11 @@ describe("installer / scan and apply", () => {
 /* ------------------- markered file assets: header (ENG-37) ------------------- */
 
 describe("installer / markered file header (ENG-37 exception)", () => {
-  const HEADER = "---\ndescription: engram rules\nalwaysApply: true\n---";
+  const HEADER = "---\ndescription: note rules\nalwaysApply: true\n---";
 
   let tmp = "";
   beforeEach(() => {
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-header-"));
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-header-"));
   });
   afterEach(() => {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -577,7 +577,7 @@ describe("installer / markered file header (ENG-37 exception)", () => {
   const headeredAsset = (over: Partial<Extract<AssetSpec, { kind: "file" }>> = {}): AssetSpec =>
     fileAsset({
       id: "test-file",
-      path: "rules/engram.mdc",
+      path: "rules/foretext.mdc",
       content: "guidance body line",
       markers: { begin: BEGIN_FILE, end: END_FILE },
       header: HEADER,
@@ -607,10 +607,10 @@ describe("installer / markered file header (ENG-37 exception)", () => {
     const plan = planInstall(scan);
     expect(plan.actions).toEqual([
       { op: "mkdir", path: "rules" },
-      { op: "write", path: "rules/engram.mdc", before: null, after: headeredFile() },
+      { op: "write", path: "rules/foretext.mdc", before: null, after: headeredFile() },
     ]);
     await run(applyPlan(tmp, plan));
-    expect(read("rules/engram.mdc")).toBe(headeredFile());
+    expect(read("rules/foretext.mdc")).toBe(headeredFile());
     scan = await run(scanAssets(tmp, s));
     expect(scan.states[0]!.status).toBe("current");
     expect(planInstall(scan).actions).toHaveLength(0);
@@ -619,20 +619,20 @@ describe("installer / markered file header (ENG-37 exception)", () => {
   it("foreign header edits are drift and a plain repair rewrites header + block", async () => {
     const s = spec([headeredAsset()]);
     const tamperedHeader = headeredFile().replace("alwaysApply: true", "alwaysApply: false");
-    write("rules/engram.mdc", tamperedHeader);
+    write("rules/foretext.mdc", tamperedHeader);
 
     let scan = await run(scanAssets(tmp, s));
     expect(scan.states[0]!.status).toBe("drift");
     expect(scan.states[0]!.reasons).toContain("unmanaged content outside managed block");
     await run(applyPlan(tmp, planInstall(scan)));
-    expect(read("rules/engram.mdc")).toBe(headeredFile());
+    expect(read("rules/foretext.mdc")).toBe(headeredFile());
 
     // inner and header drift at once reports both reasons
     write(
-      "rules/engram.mdc",
+      "rules/foretext.mdc",
       headeredFile()
         .replace("guidance body line", "edited")
-        .replace("description: engram rules", "description: mine"),
+        .replace("description: note rules", "description: mine"),
     );
     scan = await run(scanAssets(tmp, s));
     expect(scan.states[0]!.status).toBe("drift");
@@ -641,13 +641,13 @@ describe("installer / markered file header (ENG-37 exception)", () => {
       "unmanaged content outside managed block",
     ]);
     await run(applyPlan(tmp, planInstall(scan)));
-    expect(read("rules/engram.mdc")).toBe(headeredFile());
+    expect(read("rules/foretext.mdc")).toBe(headeredFile());
   });
 
   it("a foreign file without markers stays blocked: no silent clobber without force", async () => {
     const s = spec([headeredAsset()]);
     const foreignFile = "---\ndescription: user rules\nalwaysApply: true\n---\n\nMine.\n";
-    write("rules/engram.mdc", foreignFile);
+    write("rules/foretext.mdc", foreignFile);
 
     let scan = await run(scanAssets(tmp, s));
     expect(scan.states[0]!.status).toBe("blocked");
@@ -655,24 +655,24 @@ describe("installer / markered file header (ENG-37 exception)", () => {
     expect(plan.actions).toHaveLength(0);
     expect(plan.blocked).toHaveLength(1);
     await run(applyPlan(tmp, plan)); // refused plan is a no-op
-    expect(read("rules/engram.mdc")).toBe(foreignFile);
+    expect(read("rules/foretext.mdc")).toBe(foreignFile);
 
     // force is the only path over foreign content, and it lands on header+block
     plan = planInstall(scan, { force: true });
     await run(applyPlan(tmp, plan));
-    expect(read("rules/engram.mdc")).toBe(headeredFile());
+    expect(read("rules/foretext.mdc")).toBe(headeredFile());
   });
 
   it("uninstall removes exactly header + block; extra content blocks without force", async () => {
     const s = spec([headeredAsset()]);
     // nothing managed installed: header-only and block-only files are no-ops
-    write("rules/engram.mdc", HEADER);
+    write("rules/foretext.mdc", HEADER);
     let scan = await run(scanAssets(tmp, s));
     expect(scan.states[0]!.status).toBe("blocked"); // no markers: foreign file
     expect(planUninstall(scan).actions).toHaveLength(0);
 
     const blockOnly = fileBlock("guidance body line");
-    write("rules/engram.mdc", blockOnly);
+    write("rules/foretext.mdc", blockOnly);
     scan = await run(scanAssets(tmp, s));
     expect(scan.states[0]!.status).toBe("drift"); // managed block missing its header
     expect(scan.states[0]!.reasons).toEqual(["unmanaged content outside managed block"]);
@@ -682,14 +682,14 @@ describe("installer / markered file header (ENG-37 exception)", () => {
     scan = await run(scanAssets(tmp, s));
     let plan = planUninstall(scan);
     expect(plan.actions).toEqual([
-      { op: "remove", path: "rules/engram.mdc", before: headeredFile() },
+      { op: "remove", path: "rules/foretext.mdc", before: headeredFile() },
     ]);
     await run(applyPlan(tmp, plan));
-    expect(fs.existsSync(path.join(tmp, "rules/engram.mdc"))).toBe(false);
+    expect(fs.existsSync(path.join(tmp, "rules/foretext.mdc"))).toBe(false);
 
     // trailing unmanaged content: uninstall refuses and keeps the file
     const withExtra = `${headeredFile()}\nhand-added note\n`;
-    write("rules/engram.mdc", withExtra);
+    write("rules/foretext.mdc", withExtra);
     scan = await run(scanAssets(tmp, s));
     plan = planUninstall(scan);
     expect(plan.actions).toHaveLength(0);
@@ -700,23 +700,23 @@ describe("installer / markered file header (ENG-37 exception)", () => {
         reasons: ["managed file has extra unmanaged content (use force to remove)"],
       },
     ]);
-    expect(read("rules/engram.mdc")).toBe(withExtra);
+    expect(read("rules/foretext.mdc")).toBe(withExtra);
     plan = planUninstall(scan, { force: true });
     await run(applyPlan(tmp, plan));
-    expect(fs.existsSync(path.join(tmp, "rules/engram.mdc"))).toBe(false);
+    expect(fs.existsSync(path.join(tmp, "rules/foretext.mdc"))).toBe(false);
   });
 
   it("CRLF header lines classify drift once and repair to the declared LF header", async () => {
     const s = spec([headeredAsset()]);
-    const crlf = `---\r\ndescription: engram rules\r\nalwaysApply: true\r\n---\n${fileBlock("guidance body line")}`;
-    write("rules/engram.mdc", crlf);
+    const crlf = `---\r\ndescription: note rules\r\nalwaysApply: true\r\n---\n${fileBlock("guidance body line")}`;
+    write("rules/foretext.mdc", crlf);
 
     let scan = await run(scanAssets(tmp, s));
     // markers still match (trim), but header comparison is exact
     expect(scan.states[0]!.status).toBe("drift");
     expect(scan.states[0]!.reasons).toEqual(["unmanaged content outside managed block"]);
     await run(applyPlan(tmp, planInstall(scan)));
-    expect(read("rules/engram.mdc")).toBe(headeredFile());
+    expect(read("rules/foretext.mdc")).toBe(headeredFile());
 
     scan = await run(scanAssets(tmp, s));
     expect(scan.states[0]!.status).toBe("current");
@@ -746,7 +746,7 @@ describe("installer / markered file header (ENG-37 exception)", () => {
 describe("installer / text asset trailing-newline preservation (SPEC 3a)", () => {
   let tmp = "";
   beforeEach(() => {
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-nonl-"));
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-nonl-"));
   });
   afterEach(() => {
     fs.rmSync(tmp, { recursive: true, force: true });

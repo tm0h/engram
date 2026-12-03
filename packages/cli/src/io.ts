@@ -44,7 +44,7 @@ export interface EpipeGuardOptions {
 /**
  * Handle EPIPE from an output stream with conventional SIGPIPE semantics
  * (exit 141 = 128 + SIGPIPE[13]) instead of crashing on the unhandled
- * "error" event. This is what lets `engram add ... | head -1` exit cleanly.
+ * "error" event. This is what lets `foretext add ... | head -1` exit cleanly.
  *
  * EPIPE-only: any other stream error is re-raised (or handed to
  * onOtherError) so real I/O failures still surface loudly.

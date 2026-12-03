@@ -20,7 +20,7 @@ Split tuning and holdout by project before tuning. Keep the holdout
 unchanged across both arms of the comparison.
 
 Freeze gold labels before scoring. Give each case the query, scope, current
-path, timestamp, any evaluation limit, required engram IDs, optional supporting
+path, timestamp, any evaluation limit, required note IDs, optional supporting
 IDs, stale or forbidden IDs, and expected abstention. Have a second reviewer
 resolve disagreements before freezing labels. Record the workload version and
 hash, gold label changes, commands, engine SHAs, hardware, runtime, and search
@@ -58,8 +58,8 @@ to reach the agent is a delivery failure.
 From the repository root:
 
 ```sh
-pnpm --filter @engram/core benchmark
-node --import tsx packages/core/src/benchmark/run.ts --out /var/tmp/engram-retrieval.json
+pnpm --filter @foretext/core benchmark
+node --import tsx packages/core/src/benchmark/run.ts --out /var/tmp/foretext-retrieval.json
 pnpm exec vp test run packages/core/test/benchmark/baseline-gate.test.ts
 ```
 

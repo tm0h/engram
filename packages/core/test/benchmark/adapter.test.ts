@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vite-plus/test";
 import { ContractCorpusAdapter, renderEntry } from "../../src/benchmark/adapter.js";
-import type { LoadedCorpus } from "@engram/core/corpus";
+import type { LoadedCorpus } from "@foretext/core/corpus";
 import { DEFAULT_NOW_MS, loadFixtureLoaded } from "./helpers.js";
 
 const fixturePath = fileURLToPath(

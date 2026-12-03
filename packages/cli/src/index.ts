@@ -2,7 +2,7 @@
 /**
  * Foretext — git-native agent memory.
  *
- * Engrams are plain Markdown files (YAML frontmatter + body). The `project`
+ * Notes are plain Markdown files (YAML frontmatter + body). The `project`
  * scope lives in <repo>/.foretext/ (or an existing .engram/) and can be committed so the whole team (and
  * cloud sessions) share it. The `personal` scope lives in ~/.foretext/ (or an existing ~/.engram/) and
  * is never committed.
@@ -13,8 +13,8 @@ import { Command, InvalidArgumentError, Option as CommandOption } from "commande
 import { Effect, Exit, Cause } from "effect";
 import chalk from "chalk";
 import process from "node:process";
-import { MainLive } from "@engram/core";
-import { formatDomainError, isValidScopeArg, type DomainError } from "@engram/core";
+import { MainLive } from "@foretext/core";
+import { formatDomainError, isValidScopeArg, type DomainError } from "@foretext/core";
 import * as Init from "./commands/init.js";
 import * as Add from "./commands/add.js";
 import * as List from "./commands/list.js";
@@ -41,7 +41,7 @@ import { statsCommand } from "./commands/stats.js";
 // WU-1; keep the registration append-only and minimal.
 import * as Install from "./commands/install.js";
 import * as Hook from "./commands/hook.js";
-import { MIN_CONTEXT_TOKENS, recordHookUsageArgument } from "@engram/harnesses/shared";
+import { MIN_CONTEXT_TOKENS, recordHookUsageArgument } from "@foretext/harnesses/shared";
 import { captureCommand } from "./commands/capture.js";
 import { exportCommand, importCommand } from "./commands/migration.js";
 import { installEpipeGuard } from "./io.js";
@@ -55,7 +55,7 @@ installEpipeGuard(process.stderr);
 
 const DOMAIN_TAGS = new Set([
   "ProjectNotInitializedError",
-  "EngramNotFoundError",
+  "NoteNotFoundError",
   "AmbiguousIdError",
   "DuplicateIdError",
   "InvalidTypeError",
@@ -106,7 +106,7 @@ program
 program
   .command("import [files...]")
   .description("Preview Markdown or a local template pack for pending review.")
-  .option("--pack <name>", "Load a named template pack from ENGRAM_PACK_DIR.")
+  .option("--pack <name>", "Load a named template pack from FORETEXT_PACK_DIR.")
   .option("--format <format>", "agents | claude | cursor | readme | hermes | openclaw")
   .option("-s, --scope <scope>", "project (default) | personal")
   .option("--apply", "Stage eligible candidates after previewing them.")
@@ -134,13 +134,13 @@ program
 
 program
   .command("add [content]")
-  .description("Record an engram. Body comes from the argument, --stdin, or $EDITOR.")
-  .option("-t, --title <title>", "Engram title.")
+  .description("Record a note. Body comes from the argument, --stdin, or $EDITOR.")
+  .option("-t, --title <title>", "Note title.")
   .option("--type <type>", "decision | fact | preference | note | issue | context")
   .option("--tags <tags>", "Comma-separated tags.")
   .option("-s, --scope <scope>", "personal | project (default: project if initialized)")
   .option("--stdin", "Read body from stdin.")
-  .option("--pinned", "Pin this engram (always surfaces in digests).")
+  .option("--pinned", "Pin this note (always surfaces in digests).")
   .option("--author <name>", "Override author.")
   .option("--status <status>", "Lifecycle status: active | superseded | archived.")
   .option("--supersedes <id>", "Id of the older entry this one replaces.")
@@ -205,7 +205,7 @@ program
 
 program
   .command("list")
-  .description("List engrams.")
+  .description("List notes.")
   .option("-s, --scope <scope>", "personal | project | all")
   .option("--type <type>", "Filter by type.")
   .option("--tag <tag>", "Filter by tag.")
@@ -225,7 +225,7 @@ program
 
 program
   .command("search <query>")
-  .description("Search engrams by keyword/tag/type.")
+  .description("Search notes by keyword/tag/type.")
   .option("-s, --scope <scope>", "personal | project | all")
   .option(
     "-n, --limit <n>",
@@ -268,7 +268,7 @@ program
 
 program
   .command("show <id>")
-  .description("Show an engram in full (id or unique prefix).")
+  .description("Show a note in full (id or unique prefix).")
   .option("-s, --scope <scope>", "personal | project")
   .action((id: string, opts: Record<string, string | undefined>) =>
     run(Show.showCommand(id, { scope: opts.scope })),
@@ -328,15 +328,15 @@ for (const command of ["links", "related"])
 program
   .command("edit <id> [content]")
   .description(
-    "Edit an engram: flags replace fields; no flags opens $EDITOR; --stdin replaces the body.",
+    "Edit a note: flags replace fields; no flags opens $EDITOR; --stdin replaces the body.",
   )
   .option("-t, --title <title>", "New title.")
   .option("--type <type>", "decision | fact | preference | note | issue | context")
   .option("--tags <tags>", "Comma-separated tags (replaces existing).")
   .option("-s, --scope <scope>", "personal | project")
   .option("--stdin", "Read the new body from stdin.")
-  .option("--pinned", "Pin the engram.")
-  .option("--no-pinned", "Unpin the engram.")
+  .option("--pinned", "Pin the note.")
+  .option("--no-pinned", "Unpin the note.")
   .option("--author <name>", "Override author.")
   .option("--status <status>", "Lifecycle status: active | superseded | archived.")
   .option("--supersedes <id>", "Id of the older entry this one replaces.")
@@ -419,7 +419,7 @@ program
 program
   .command("remove <id>")
   .alias("rm")
-  .description("Delete an engram.")
+  .description("Delete a note.")
   .option("-s, --scope <scope>", "personal | project")
   .option("-y, --yes", "Skip confirmation.")
   .action((id: string, opts: Record<string, string | boolean | undefined>) =>
@@ -435,11 +435,11 @@ program
   .command("context")
   .description("Emit an agent-ready digest to inject into a session. Add --query for specifics.")
   .option("-s, --scope <scope>", "personal | project | all")
-  .option("-q, --query <query>", "Return full bodies of engrams matching a query.")
-  .option("--full", "Include full bodies of every engram.")
+  .option("-q, --query <query>", "Return full bodies of notes matching a query.")
+  .option("--full", "Include full bodies of every note.")
   .option("--pinned", "Include only pinned entries. Defaults to the contextPinned config value.")
   .option("--no-pinned", "Include pinned and unpinned entries.")
-  .option("-n, --limit <n>", "Max engrams.", (v: string) => parseInt(v, 10))
+  .option("-n, --limit <n>", "Max notes.", (v: string) => parseInt(v, 10))
   .option("--all", "Include inactive entries (superseded, archived, expired).")
   .option(
     "--tokens <count>",
@@ -567,12 +567,12 @@ program
 
 program
   .command("where")
-  .description("Show resolved engram paths and current default scope.")
+  .description("Show resolved note paths and current default scope.")
   .action(() => run(Where.whereCommand()));
 
 program
   .command("dedupe")
-  .description("Renumber duplicate engram ids (e.g. after merging branches).")
+  .description("Renumber duplicate note ids (e.g. after merging branches).")
   .option("-s, --scope <scope>", "personal | project (default: project if initialized)")
   .action((opts: Record<string, string | undefined>) =>
     run(
@@ -630,7 +630,7 @@ program
   .description(
     "Install Foretext integration assets: project targets (generic | cursor | claude) and the OpenClaw workspace (openclaw) via --root, the Hermes profile (hermes) via explicit --root, user-level hosts (claude-code | codex) via --home. Use --status or --dry-run for read-only views.",
   )
-  .option("--uninstall", "Remove only engram-owned content for the target.")
+  .option("--uninstall", "Remove only foretext-owned content for the target.")
   .option("--status", "Show the current installation state. Never writes.")
   .option("--dry-run", "Print the exact planned changes. Never writes.")
   .option("--yes", "Skip the interactive confirmation (required for non-interactive use).")
@@ -659,7 +659,7 @@ program
 program
   .command("hook <host> <event>")
   .description(
-    "Lifecycle hook entry point: print the bounded engram digest for host injection. Always exits 0.",
+    "Lifecycle hook entry point: print the bounded note digest for host injection. Always exits 0.",
   )
   .action((host: string, event: string) => run(Hook.hookCommand({ host, event })));
 

@@ -1,5 +1,5 @@
 /**
- * `engram install` command tests (ENG-58): confirmation flow (A4: non-TTY
+ * `foretext install` command tests (ENG-58): confirmation flow (A4: non-TTY
  * without --yes refuses; status/dry-run never write; idempotent re-runs
  * still confirm), install/uninstall into isolated homes, codex feature-flag
  * reporting, and no-backup semantics (A8). Runs the real command Effect over
@@ -7,22 +7,22 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vite-plus/test";
 import { Effect } from "effect";
-import { MainLive } from "@engram/core";
+import { MainLive } from "@foretext/core";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { installCommand } from "../src/commands/install.js";
 import {
   CURSOR_BEGIN_MARKER,
-  ENGRAM_GUIDANCE_TEMPLATE,
+  FORETEXT_GUIDANCE_TEMPLATE,
   GENERIC_BEGIN_MARKER,
   GENERIC_END_MARKER,
   claudeCodeSpec,
   parseSidecarLedger,
   SIDECAR_FILENAME,
-} from "@engram/harnesses/installer";
+} from "@foretext/harnesses/installer";
 import { fileURLToPath } from "node:url";
-import type { AssetSpec } from "@engram/harnesses/shared";
+import type { AssetSpec } from "@foretext/harnesses/shared";
 
 /* ------------------------------ helpers ------------------------------ */
 
@@ -48,13 +48,13 @@ const userCodexHooks = (): string =>
     2,
   )}\n`;
 
-describe("engram install command", () => {
+describe("foretext install command", () => {
   let tmp = "";
   let outLines: string[] = [];
   let spies: Array<ReturnType<typeof vi.spyOn>> = [];
 
   beforeEach(() => {
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-install-"));
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-install-"));
     outLines = [];
     spies = [
       vi.spyOn(console, "log").mockImplementation(((...args: unknown[]) => {
@@ -92,8 +92,43 @@ describe("engram install command", () => {
         .flatMap((e) =>
           e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)],
         );
-    return !walk(tmp).some((f) => /\.engram-tmp$|\.bak$|~$/.test(f));
+    return !walk(tmp).some((f) => /\.foretext-tmp$|\.bak$|~$/.test(f));
   };
+
+  it("replaces ledger-owned old hooks and preserves unrelated host settings", async () => {
+    const opts = { target: "codex", home: tmp, yes: true };
+    const hooks = writeHomeFile(".codex/hooks.json", userCodexHooks());
+    await runInstall(opts);
+    const ledger = path.join(tmp, ".codex", SIDECAR_FILENAME);
+    const legacy = path.join(tmp, ".codex", "engram-managed.json");
+    const oldHooks = fs.readFileSync(hooks, "utf8").replaceAll("foretext", "engram");
+    fs.writeFileSync(hooks, oldHooks);
+    fs.writeFileSync(legacy, fs.readFileSync(ledger, "utf8").replaceAll("foretext", "engram"));
+    fs.rmSync(ledger);
+
+    await runInstall({ ...opts, dryRun: true });
+    expect(fs.readFileSync(hooks, "utf8")).toBe(oldHooks);
+    expect(fs.existsSync(legacy)).toBe(true);
+
+    await runInstall(opts);
+    expect(fs.readFileSync(hooks, "utf8")).toContain("user-own-codex");
+    expect(fs.readFileSync(hooks, "utf8")).toContain("foretext hook codex startup");
+    expect(fs.readFileSync(hooks, "utf8")).not.toContain("engram hook");
+    expect(fs.existsSync(ledger)).toBe(true);
+    expect(fs.existsSync(legacy)).toBe(false);
+  });
+
+  it("updates the old managed AGENTS block while preserving project instructions", async () => {
+    const file = writeHomeFile(
+      "AGENTS.md",
+      "Project guidance.\n<!-- BEGIN: engram-agents-instructions -->\nOld instructions.\n<!-- END: engram-agents-instructions -->\n",
+    );
+    await runInstall({ target: "generic", root: tmp, yes: true });
+    const current = fs.readFileSync(file, "utf8");
+    expect(current).toContain("Project guidance.\n");
+    expect(current).toContain(GENERIC_BEGIN_MARKER);
+    expect(current).not.toContain("engram-agents-instructions");
+  });
 
   it("refuses unknown targets, enumerating all supported targets", async () => {
     await expect(runInstall({ target: "nope" })).rejects.toThrow(
@@ -102,16 +137,16 @@ describe("engram install command", () => {
   });
 
   it("installs only the OpenClaw workspace skill and preserves local edits on uninstall", async () => {
-    const skill = path.join(tmp, "skills/engram-project-memory/SKILL.md");
+    const skill = path.join(tmp, "skills/foretext-project-memory/SKILL.md");
     const opts = { target: "openclaw", root: tmp, yes: true };
     await runInstall({ ...opts, dryRun: true });
-    expect(output()).toContain("skills/engram-project-memory/SKILL.md");
+    expect(output()).toContain("skills/foretext-project-memory/SKILL.md");
     expect(fs.readdirSync(tmp)).toEqual([]);
 
     await runInstall(opts);
     const installed = fs.readFileSync(skill, "utf8");
-    expect(installed).toMatch(/^---\nname: engram-project-memory\n/);
-    expect(installed).toContain("engram search");
+    expect(installed).toMatch(/^---\nname: foretext-project-memory\n/);
+    expect(installed).toContain("foretext search");
     expect(installed).toContain("--scope project");
     expect(fs.existsSync(path.join(tmp, "openclaw.json"))).toBe(false);
 
@@ -122,8 +157,8 @@ describe("engram install command", () => {
   });
 
   it("refuses to replace or remove a user-owned OpenClaw skill", async () => {
-    const foreign = "---\nname: engram-project-memory\ndescription: My skill\n---\n";
-    const skill = writeHomeFile("skills/engram-project-memory/SKILL.md", foreign);
+    const foreign = "---\nname: foretext-project-memory\ndescription: My skill\n---\n";
+    const skill = writeHomeFile("skills/foretext-project-memory/SKILL.md", foreign);
     const opts = { target: "openclaw", root: tmp, yes: true };
     await expect(runInstall(opts)).rejects.toThrow(/blocked asset/);
     await expect(runInstall({ ...opts, uninstall: true })).rejects.toThrow(/blocked asset/);
@@ -149,8 +184,8 @@ describe("engram install command", () => {
     expect(output()).toContain(`root: ${path.join(tmp, "home", ".claude")}`);
     expect(output()).toContain("settings.json: absent");
     // P2a + turn-5 P2: nothing installed, so no ownership claims at all
-    expect(output()).not.toContain("engram-owned entries");
-    expect(output()).not.toContain("matches engram spec but not owned");
+    expect(output()).not.toContain("foretext-owned entries");
+    expect(output()).not.toContain("matches note spec but not owned");
     expect(fs.readFileSync(settings, "utf8")).toBe(userClaudeSettings());
   });
 
@@ -161,20 +196,20 @@ describe("engram install command", () => {
     await runInstall({ target: "claude-code", status: true, home: homeDir });
     const ids = output()
       .split("\n")
-      .find((l) => l.startsWith("engram-owned entries:"));
+      .find((l) => l.startsWith("foretext-owned entries:"));
     expect(ids).toBeDefined();
     for (const event of ["startup", "resume", "compact"]) {
-      expect(ids).toContain(`engram-hook:claude-code:${event}`);
+      expect(ids).toContain(`foretext-hook:claude-code:${event}`);
     }
-    expect(output()).not.toContain("matches engram spec but not owned");
+    expect(output()).not.toContain("matches note spec but not owned");
   });
 
   it("status reports spec-matching hooks as not owned without the sidecar (turn-5 P2)", async () => {
     const homeDir = path.join(tmp, "home");
-    // user-written settings containing hooks identical to the engram spec,
+    // user-written settings containing hooks identical to the note spec,
     // but no sidecar: ownership cannot be claimed from content alone
     const spec = claudeCodeSpec();
-    const engramGroups = (
+    const noteGroups = (
       spec.assets[0] as Extract<AssetSpec, { kind: "jsonEntries" }>
     ).entries[0]!.groups.map((g) => g.group);
     writeHomeFile(
@@ -184,7 +219,7 @@ describe("engram install command", () => {
           hooks: {
             SessionStart: [
               { hooks: [{ type: "command", command: "user-own-hook" }] },
-              ...engramGroups,
+              ...noteGroups,
             ],
           },
         },
@@ -194,13 +229,13 @@ describe("engram install command", () => {
     );
 
     await runInstall({ target: "claude-code", status: true, home: homeDir });
-    expect(output()).not.toContain("engram-owned entries:");
+    expect(output()).not.toContain("foretext-owned entries:");
     const unowned = output()
       .split("\n")
-      .find((l) => l.startsWith("matches engram spec but not owned:"));
+      .find((l) => l.startsWith("matches note spec but not owned:"));
     expect(unowned).toBeDefined();
     for (const event of ["startup", "resume", "compact"]) {
-      expect(unowned).toContain(`engram-hook:claude-code:${event}`);
+      expect(unowned).toContain(`foretext-hook:claude-code:${event}`);
     }
   });
 
@@ -210,18 +245,18 @@ describe("engram install command", () => {
     fs.rmSync(path.join(homeDir, ".claude", SIDECAR_FILENAME));
     outLines = [];
     await runInstall({ target: "claude-code", status: true, home: homeDir });
-    expect(output()).not.toContain("engram-owned entries:");
-    expect(output()).toContain("matches engram spec but not owned:");
+    expect(output()).not.toContain("foretext-owned entries:");
+    expect(output()).toContain("matches note spec but not owned:");
   });
 
   it("install refuses a plan with a blocked sidecar and writes no hooks (P1a)", async () => {
     const settings = writeHomeFile("home/.claude/settings.json", userClaudeSettings());
     // foreign file at the sidecar path blocks the sidecar asset
-    writeHomeFile("home/.claude/engram-managed.json", "{}\n");
+    writeHomeFile("home/.claude/foretext-managed.json", "{}\n");
 
     await expect(
       runInstall({ target: "claude-code", yes: true, home: path.join(tmp, "home") }),
-    ).rejects.toThrow(/refusing to install.*blocked asset\(s\).*engram-claude-code-sidecar/);
+    ).rejects.toThrow(/refusing to install.*blocked asset\(s\).*foretext-claude-code-sidecar/);
     // no hooks written without the ownership ledger
     const doc = JSON.parse(fs.readFileSync(settings, "utf8")) as Record<string, any>;
     expect(doc.hooks.SessionStart).toHaveLength(1); // user entry only
@@ -241,7 +276,7 @@ describe("engram install command", () => {
 
       await runInstall({ target: "codex", yes: true });
       expect(fs.existsSync(path.join(codexHome, "hooks.json"))).toBe(true);
-      expect(fs.existsSync(path.join(codexHome, "engram-managed.json"))).toBe(true);
+      expect(fs.existsSync(path.join(codexHome, "foretext-managed.json"))).toBe(true);
 
       await runInstall({ target: "claude-code", yes: true });
       expect(fs.existsSync(path.join(claudeDir, "settings.json"))).toBe(true);
@@ -283,15 +318,15 @@ describe("engram install command", () => {
 
     const doc = JSON.parse(fs.readFileSync(settings, "utf8")) as Record<string, any>;
     const groups = doc.hooks.SessionStart as Array<Record<string, any>>;
-    expect(groups).toHaveLength(4); // 1 user + 3 engram
+    expect(groups).toHaveLength(4); // 1 user + 3 note
     expect(groups[0].hooks[0].command).toBe("user-own-hook");
-    // engram groups carry only documented Claude schema keys (turn-2, F2)
+    // note groups carry only documented Claude schema keys (turn-2, F2)
     expect(Object.keys(doc)).toEqual(["hooks"]);
     for (const g of groups.slice(1)) {
       for (const key of Object.keys(g)) expect(["matcher", "hooks"]).toContain(key);
       expect(g.matcher).toMatch(/^(startup|resume|compact)$/);
     }
-    // ownership ledger lives in the engram-owned sidecar
+    // ownership ledger lives in the foretext-owned sidecar
     const ledger = parseSidecarLedger(
       fs.readFileSync(path.join(tmp, "home", ".claude", SIDECAR_FILENAME), "utf8"),
     );
@@ -316,7 +351,7 @@ describe("engram install command", () => {
     expect(noBackupFiles()).toBe(true);
   });
 
-  it("uninstall --yes removes only engram-owned entries (A3)", async () => {
+  it("uninstall --yes removes only foretext-owned entries (A3)", async () => {
     const settings = writeHomeFile("home/.claude/settings.json", userClaudeSettings());
     const homeDir = path.join(tmp, "home");
     await runInstall({ target: "claude-code", yes: true, home: homeDir });
@@ -340,10 +375,10 @@ describe("engram install command", () => {
   it("blocked reasons never advertise a nonexistent --force flag; status tips differentiate blocked vs drift (F5, F6)", async () => {
     const homeDir = path.join(tmp, "home");
     // a foreign file at the sidecar path blocks the sidecar asset
-    writeHomeFile("home/.claude/engram-managed.json", "{}\n");
+    writeHomeFile("home/.claude/foretext-managed.json", "{}\n");
 
     await runInstall({ target: "claude-code", status: true, home: homeDir });
-    expect(output()).toContain("engram-managed.json: blocked");
+    expect(output()).toContain("foretext-managed.json: blocked");
     expect(output()).toContain("unmanaged file exists at target path");
     expect(output()).not.toContain("use force");
     // blocked-state tip: manual removal first, then reinstall or uninstall
@@ -352,10 +387,10 @@ describe("engram install command", () => {
 
     outLines = [];
     await runInstall({ target: "claude-code", dryRun: true, home: homeDir });
-    expect(output()).toContain("BLOCKED engram-claude-code-sidecar");
+    expect(output()).toContain("BLOCKED foretext-claude-code-sidecar");
     expect(output()).not.toContain("use force");
     // dry-run still writes nothing (A4)
-    expect(fs.readFileSync(path.join(tmp, "home/.claude/engram-managed.json"), "utf8")).toBe(
+    expect(fs.readFileSync(path.join(tmp, "home/.claude/foretext-managed.json"), "utf8")).toBe(
       "{}\n",
     );
 
@@ -363,14 +398,14 @@ describe("engram install command", () => {
     // fresh second home so the foreign blocked sidecar above does not apply
     const driftHome = path.join(tmp, "drift-home");
     await runInstall({ target: "claude-code", yes: true, home: driftHome });
-    const sidecarPath = path.join(driftHome, ".claude/engram-managed.json");
+    const sidecarPath = path.join(driftHome, ".claude/foretext-managed.json");
     fs.writeFileSync(
       sidecarPath,
       fs.readFileSync(sidecarPath, "utf8").replace('"version": 1', '"version": 99'),
     );
     outLines = [];
     await runInstall({ target: "claude-code", status: true, home: driftHome });
-    expect(output()).toContain("engram-managed.json: drift");
+    expect(output()).toContain("foretext-managed.json: drift");
     expect(output()).toContain("tip: repair with");
   });
 
@@ -389,7 +424,7 @@ describe("engram install command", () => {
     // install still manages hooks.json; the user's flag is left untouched
     await runInstall({ target: "codex", yes: true, home: homeDir });
     const doc = JSON.parse(fs.readFileSync(hooks, "utf8")) as Record<string, any>;
-    expect(doc.hooks.SessionStart).toHaveLength(2); // 1 user + 1 engram
+    expect(doc.hooks.SessionStart).toHaveLength(2); // 1 user + 1 note
     expect(doc.hooks.PostCompact).toHaveLength(1);
     // entries carry only spec-valid keys; the ledger lives in the sidecar
     for (const g of [...doc.hooks.SessionStart, ...doc.hooks.PostCompact]) {
@@ -434,7 +469,7 @@ describe("engram install command", () => {
     const installed = fs.readFileSync(agents, "utf8");
     expect(installed).toContain(GENERIC_BEGIN_MARKER);
     expect(installed).toContain(GENERIC_END_MARKER);
-    expect(installed).toContain(ENGRAM_GUIDANCE_TEMPLATE);
+    expect(installed).toContain(FORETEXT_GUIDANCE_TEMPLATE);
 
     // status: read-only view
     outLines = [];
@@ -464,12 +499,12 @@ describe("engram install command", () => {
     expect(installed.startsWith(foreign)).toBe(true);
 
     // drift: a hand edit inside the managed block is repaired, foreign kept
-    fs.writeFileSync(agents, installed.replace("engram search", "engram SERACH"));
+    fs.writeFileSync(agents, installed.replace("foretext search", "note SERACH"));
     await runInstall({ target: "generic", yes: true, root: proj });
     const repaired = fs.readFileSync(agents, "utf8");
     expect(repaired.startsWith(foreign)).toBe(true);
-    expect(repaired).toContain("engram search");
-    expect(repaired).not.toContain("engram SERACH");
+    expect(repaired).toContain("foretext search");
+    expect(repaired).not.toContain("note SERACH");
 
     // uninstall: managed block removed, foreign content and the file survive
     outLines = [];
@@ -572,7 +607,7 @@ describe("engram install command", () => {
 
   /* ---------------------- cursor: project-local (ENG-37) ---------------------- */
 
-  const cursorRule = (proj: string): string => path.join(proj, ".cursor", "rules", "engram.mdc");
+  const cursorRule = (proj: string): string => path.join(proj, ".cursor", "rules", "foretext.mdc");
 
   it("cursor: dry-run plans, install --yes scaffolds .cursor/rules, status and re-run are read-only", async () => {
     const proj = path.join(tmp, "proj");
@@ -582,7 +617,9 @@ describe("engram install command", () => {
     await runInstall({ target: "cursor", dryRun: true, root: proj });
     expect(output()).toContain(`Install plan for cursor in ${proj}`);
     expect(output()).toContain("create directory .cursor/rules");
-    expect(output()).toMatch(/write \.cursor[/\\]rules[/\\]engram\.mdc \(new file -> \d+ bytes\)/);
+    expect(output()).toMatch(
+      /write \.cursor[/\\]rules[/\\]foretext\.mdc \(new file -> \d+ bytes\)/,
+    );
     expect(output()).toContain("Dry run: no changes were written.");
     expect(fs.existsSync(path.join(proj, ".cursor"))).toBe(false);
 
@@ -593,14 +630,14 @@ describe("engram install command", () => {
     const installed = fs.readFileSync(cursorRule(proj), "utf8");
     expect(installed).toContain(CURSOR_BEGIN_MARKER);
     expect(installed).toContain("alwaysApply: true");
-    expect(installed).toContain(ENGRAM_GUIDANCE_TEMPLATE);
+    expect(installed).toContain(FORETEXT_GUIDANCE_TEMPLATE);
 
     // status: read-only view
     outLines = [];
     await runInstall({ target: "cursor", status: true, root: proj });
     expect(output()).toContain("target: cursor");
     expect(output()).toContain(`root: ${proj}`);
-    expect(output()).toContain(".cursor/rules/engram.mdc: current");
+    expect(output()).toContain(".cursor/rules/foretext.mdc: current");
     expect(fs.readFileSync(cursorRule(proj), "utf8")).toBe(installed);
 
     // idempotent re-run with --yes changes nothing
@@ -624,11 +661,11 @@ describe("engram install command", () => {
 
     // drift: hand edits inside the block AND in the frontmatter header are
     // repaired, user file kept
-    fs.writeFileSync(cursorRule(proj), installed.replace("engram search", "engram SERACH"));
+    fs.writeFileSync(cursorRule(proj), installed.replace("foretext search", "note SERACH"));
     await runInstall({ target: "cursor", yes: true, root: proj });
     let repaired = fs.readFileSync(cursorRule(proj), "utf8");
-    expect(repaired).toContain("engram search");
-    expect(repaired).not.toContain("engram SERACH");
+    expect(repaired).toContain("foretext search");
+    expect(repaired).not.toContain("note SERACH");
     expect(fs.readFileSync(userRule, "utf8")).toBe(userContent);
 
     fs.writeFileSync(cursorRule(proj), repaired.replace("alwaysApply: true", "alwaysApply: false"));
@@ -646,15 +683,15 @@ describe("engram install command", () => {
     expect(noBackupFiles()).toBe(true);
   });
 
-  it("cursor: a pre-existing foreign engram.mdc is refused, not clobbered", async () => {
+  it("cursor: a pre-existing foreign foretext.mdc is refused, not clobbered", async () => {
     const proj = path.join(tmp, "proj");
     const rulePath = cursorRule(proj);
     fs.mkdirSync(path.dirname(rulePath), { recursive: true });
-    const foreignFile = "---\ndescription: my own engram notes\nalwaysApply: true\n---\n\nMine.\n";
+    const foreignFile = "---\ndescription: my own note notes\nalwaysApply: true\n---\n\nMine.\n";
     fs.writeFileSync(rulePath, foreignFile);
 
     await expect(runInstall({ target: "cursor", yes: true, root: proj })).rejects.toThrow(
-      /refusing to install.*blocked asset\(s\).*engram-cursor-rules/,
+      /refusing to install.*blocked asset\(s\).*foretext-cursor-rules/,
     );
     expect(fs.readFileSync(rulePath, "utf8")).toBe(foreignFile);
   });
@@ -671,9 +708,9 @@ describe("engram install command", () => {
   /* ---------------------- claude: project-local (ENG-37) ---------------------- */
 
   const claudeSkillFile = (proj: string): string =>
-    path.join(proj, ".claude", "skills", "engram", "SKILL.md");
+    path.join(proj, ".claude", "skills", "foretext", "SKILL.md");
   const claudeLauncherFile = (proj: string): string =>
-    path.join(proj, ".claude", "skills", "engram", "bin", "engram");
+    path.join(proj, ".claude", "skills", "foretext", "bin", "foretext");
   /** Source-of-truth scaffold asset, read from its in-repo location. */
   const repoScaffoldSkill = (): string =>
     fs.readFileSync(
@@ -687,9 +724,9 @@ describe("engram install command", () => {
 
     await runInstall({ target: "claude", dryRun: true, root: proj });
     expect(output()).toContain(`Install plan for claude in ${proj}`);
-    expect(output()).toContain("create directory .claude/skills/engram");
-    expect(output()).toMatch(/write \.claude[/\\]skills[/\\]engram[/\\]SKILL\.md \(new file/);
-    expect(output()).toMatch(/write .*bin[/\\]engram \(new file/);
+    expect(output()).toContain("create directory .claude/skills/foretext");
+    expect(output()).toMatch(/write \.claude[/\\]skills[/\\]foretext[/\\]SKILL\.md \(new file/);
+    expect(output()).toMatch(/write .*bin[/\\]foretext \(new file/);
     expect(output()).toContain("Dry run: no changes were written.");
     expect(fs.existsSync(path.join(proj, ".claude"))).toBe(false);
 
@@ -700,7 +737,7 @@ describe("engram install command", () => {
     const launcher = fs.readFileSync(claudeLauncherFile(proj), "utf8");
     // frontmatter-first skill, shebang-first launcher, from the repo sources
     expect(skill.startsWith("---\n")).toBe(true);
-    expect(skill).toContain("# Engram memory");
+    expect(skill).toContain("# Foretext memory");
     expect(launcher.startsWith("#!/bin/sh\n")).toBe(true);
     expect(launcher).toMatch(/foretext@\d+\.\d+\.\d+/);
     const frontmatter = skill.slice(0, skill.indexOf("---\n", 4) + 4);
@@ -710,8 +747,8 @@ describe("engram install command", () => {
     await runInstall({ target: "claude", status: true, root: proj });
     expect(output()).toContain("target: claude");
     expect(output()).toContain(`root: ${proj}`);
-    expect(output()).toContain(".claude/skills/engram/SKILL.md: current");
-    expect(output()).toContain(".claude/skills/engram/bin/engram: current");
+    expect(output()).toContain(".claude/skills/foretext/SKILL.md: current");
+    expect(output()).toContain(".claude/skills/foretext/bin/foretext: current");
     expect(fs.readFileSync(claudeSkillFile(proj), "utf8")).toBe(skill);
 
     outLines = [];

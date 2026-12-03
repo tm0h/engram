@@ -2,7 +2,7 @@
  * Types for the ENG-8 deterministic retrieval benchmark runner.
  *
  * The benchmark consumes the real ENG-11 contract through the
- * `@engram/core/corpus` subpath (never the barrel): corpus types are the
+ * `@foretext/core/corpus` subpath (never the barrel): corpus types are the
  * real ones, the loaded corpus comes from the real `loadCorpus`, and
  * evaluation is the real `evaluateCase` (injected into the runner as a
  * function so the runner stays testable). No mirror types remain.
@@ -10,14 +10,14 @@
  * Determinism contract for the whole benchmark module family:
  * - every evaluation instant is resolved per case (case.now, else the
  *   manifest defaultNow) and carried as `nowMs`; wall clocks are never read
- * - stable ordering by engram/case id ascending (codepoint compare)
+ * - stable ordering by note/case id ascending (codepoint compare)
  *   everywhere this code orders anything
  * - latency is measured through an injected clock and is reported, never
  *   scored, so wall-clock noise cannot change any metric value
  */
-import type { Engram } from "../domain.js";
+import type { Note } from "../domain.js";
 import type { SearchResult } from "../search.js";
-import type { CorpusCase, CorpusCategory } from "@engram/core/corpus";
+import type { CorpusCase, CorpusCategory } from "@foretext/core/corpus";
 
 export type { CorpusCase, CorpusCategory };
 
@@ -42,7 +42,7 @@ export interface CorpusMeta {
  *   Only these queries are abstention-eligible. Over-abstention on other
  *   queries surfaces through falseAbstainRate and Recall.
  * - `nowMs`: resolved evaluation instant (case.now else manifest
- *   defaultNow). Lifecycle staleness is effectiveStatus(engram, nowMs) !=
+ *   defaultNow). Lifecycle staleness is effectiveStatus(note, nowMs) !=
  *   "active"; the contract has no per-case stale marker.
  * - `source`: the contract case, handed unchanged to the injected evaluate
  *   fn (which reads scope/query/limit/includeInactive/now off it). */
@@ -59,14 +59,14 @@ export interface QueryCase {
   readonly source: CorpusCase;
 }
 
-/** Canonical input to the runner: corpus identity, the loaded engrams, and
+/** Canonical input to the runner: corpus identity, the loaded notes, and
  * the mapped query cases. */
 export interface RunInput {
   readonly meta: CorpusMeta;
   /** Manifest defaultNow as epoch ms, passed through to the injected
    * evaluate fn (evaluateCase's third parameter). */
   readonly defaultNowMs: number | undefined;
-  readonly entries: ReadonlyArray<Engram>;
+  readonly entries: ReadonlyArray<Note>;
   readonly queries: ReadonlyArray<QueryCase>;
 }
 
@@ -195,7 +195,7 @@ export interface BenchmarkResult {
  * `evaluateCase` (the pinned procedure's executable form). The runner never
  * implements the procedure; production binds the real `evaluateCase`. */
 export type EvaluateFn = (
-  engrams: ReadonlyArray<Engram>,
+  notes: ReadonlyArray<Note>,
   c: CorpusCase,
   defaultNowMs?: number,
 ) => ReadonlyArray<SearchResult>;

@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync } from "
 import { join } from "node:path";
 
 const [root] = process.argv.slice(2);
-const bin = process.env.ENGRAM_E2E_BIN!;
+const bin = process.env.FORETEXT_E2E_BIN!;
 const pending = join(root, ".foretext/pending");
 mkdirSync(root);
 
@@ -59,7 +59,7 @@ function adapter(
 const git = spawnSync("git", ["init", "--quiet"], { cwd: root, encoding: "utf8" });
 assert.equal(git.status, 0, git.stderr);
 cli(["init", "--tracked"]);
-const canonical = join(root, ".foretext/engrams");
+const canonical = join(root, ".foretext/notes");
 const canonicalFiles = () => readdirSync(canonical).filter((name) => name.endsWith(".md"));
 assert.deepEqual(canonicalFiles(), []);
 

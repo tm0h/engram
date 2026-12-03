@@ -7,7 +7,7 @@ import {
   validateEntry,
   type Frontmatter,
   type StoreDiagnosticCode,
-} from "@engram/core";
+} from "@foretext/core";
 import { decodeMemory, memorySnapshots, type SnapshotSource } from "./memory-snapshots.js";
 
 export const maxDiffDetails = 100;

@@ -78,13 +78,13 @@ export const pendingApprovalId = (candidateId: string, created: number): string 
 
 export const nowISO = (): string => new Date().toISOString();
 
-export const slugify = (input: string): string => {
+export const slugify = (input: string, emptySlug = "note"): string => {
   const slug = input
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
-  return slug || "engram";
+  return slug || emptySlug;
 };
 
 export const parseTags = (input?: string): ReadonlyArray<string> => {

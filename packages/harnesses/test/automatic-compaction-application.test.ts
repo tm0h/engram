@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Hooks } from "@opencode-ai/plugin";
-import { projectConfigPath, projectEngramsDir } from "@engram/core";
+import { projectConfigPath, projectNotesDir } from "@foretext/core";
 import { createContextTransform } from "../src/opencode/context-transform.js";
 import { registerAutoContext } from "../src/pi/context-hook.js";
 import type { AutomaticContextDiagnostics } from "../src/shared/automatic-compaction.js";
@@ -60,11 +60,11 @@ const tasks = [
 ] as const;
 
 const seed = (cwd: string) => {
-  mkdirSync(projectEngramsDir(cwd), { recursive: true });
+  mkdirSync(projectNotesDir(cwd), { recursive: true });
   writeFileSync(projectConfigPath(cwd), JSON.stringify({ version: 1, tracked: true }));
   for (const entry of entries) {
     writeFileSync(
-      join(projectEngramsDir(cwd), `${entry.id}-memory.md`),
+      join(projectNotesDir(cwd), `${entry.id}-memory.md`),
       [
         "---",
         `id: "${entry.id}"`,
@@ -119,12 +119,12 @@ function recallAtFive(system: string, injected: string, ids: readonly string[]) 
 it.each(["pi", "opencode"] as const)(
   "%s lowers injected cost at matched Recall@5 and task success",
   async (harness) => {
-    const cwd = mkdtempSync(join(tmpdir(), "engram-compaction-eval-"));
+    const cwd = mkdtempSync(join(tmpdir(), "foretext-compaction-eval-"));
     const home = join(cwd, "home");
     vi.stubEnv("HOME", home);
-    vi.stubEnv("ENGRAM_STATS", "off");
+    vi.stubEnv("FORETEXT_STATS", "off");
     try {
-      mkdirSync(join(home, ".engram"), { recursive: true });
+      mkdirSync(join(home, ".foretext"), { recursive: true });
       seed(cwd);
       let diagnostics: AutomaticContextDiagnostics | undefined;
       const onDiagnostics = (value: AutomaticContextDiagnostics) => {
@@ -212,7 +212,7 @@ it.each(["pi", "opencode"] as const)(
       expect(results.reduce((sum, row) => sum + row.compacted, 0)).toBeLessThan(
         results.reduce((sum, row) => sum + row.baseline, 0),
       );
-      if (process.env.ENGRAM_PRINT_COMPACTION_EVAL)
+      if (process.env.FORETEXT_PRINT_COMPACTION_EVAL)
         process.stdout.write(JSON.stringify({ harness, results }) + "\n");
     } finally {
       vi.unstubAllEnvs();

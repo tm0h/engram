@@ -3,7 +3,7 @@ import { Effect, Schedule, Schema } from "effect";
 import { FileSystem } from "effect/FileSystem";
 import { Path } from "effect/Path";
 import { writeAtomicFile } from "./atomic-file.js";
-import { EngramTypeSchema, ScopeSchema, SourceTypeSchema } from "./domain.js";
+import { NoteTypeSchema, ScopeSchema, SourceTypeSchema } from "./domain.js";
 import type { Scope } from "./domain.js";
 import { ProjectNotInitializedError, SecretScanBlockedError, ValidationError } from "./errors.js";
 import { findProjectRoot } from "./location.js";
@@ -33,7 +33,7 @@ const timestamp = Schema.String.check(
 
 const Proposed = Schema.Struct({
   title: nonBlank,
-  type: EngramTypeSchema,
+  type: NoteTypeSchema,
   tags: Schema.Array(Schema.String),
   body: Schema.String,
   reviewAfter: Schema.optionalKey(timestamp),

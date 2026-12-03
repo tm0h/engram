@@ -37,7 +37,7 @@ expiry. Records contain only a local timestamp, operation category, counts, size
 durations, and outcomes. All collection and reporting happen on the machine.
 
 Use `foretext stats --disable` to stop collecting for the local account and
-`foretext stats --enable` to resume. Set `ENGRAM_STATS=off` in a CLI or host
+`foretext stats --enable` to resume. Set `FORETEXT_STATS=off` in a CLI or host
 environment to opt out for those processes regardless of the saved setting.
 `foretext stats --clear` removes recorded events and preserves the collection
 setting. Use `foretext stats --disable --clear` to stop collection and remove
@@ -51,7 +51,7 @@ remove `stats/.lock` from the personal store, then retry.
 ## Secret and prompt-injection scanning
 
 Every write through `foretext add` and `foretext edit` (and the Pi/OpenCode
-`engram_add`/`engram_edit` tools) scans the complete serialized entry for
+`foretext_add`/`foretext_edit` tools) scans the complete serialized entry for
 credentials, high-entropy tokens, private-key markers, invisible Unicode,
 prompt-injection instructions, and credential-exfiltration instructions.
 Findings are deterministic and redacted: diagnostics name a rule id, line,
