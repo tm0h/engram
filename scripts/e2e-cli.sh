@@ -49,6 +49,8 @@ printf 'cli:    %s\n' "$cli_version"
 
 expected_version=$(node -p "require('./packages/cli/package.json').version")
 [[ "$cli_version" == "$expected_version" ]] || fail "installed CLI version drifted"
+[[ "$("$(dirname "$ENGRAM_E2E_BIN")/engram" --version)" == "$cli_version" ]] \
+  || fail "the engram alias disagrees with foretext"
 
 step "Repository gate"
 if [[ "${ENGRAM_E2E_SKIP_REPOSITORY_CHECKS:-0}" != 1 ]]; then
@@ -60,7 +62,7 @@ if [[ "${ENGRAM_E2E_SKIP_REPOSITORY_CHECKS:-0}" != 1 ]]; then
 fi
 pnpm --filter @engram/core benchmark
 if [[ "${ENGRAM_E2E_SKIP_REPOSITORY_CHECKS:-0}" != 1 ]]; then
-  pnpm --filter engram-cli build
+  pnpm --filter foretext build
 fi
 
 step "Disposable stores"
@@ -344,7 +346,7 @@ fi
 engram list --all | grep -F "Legacy release endpoint"
 engram context | grep -F "Use the release database"
 engram context --query release | grep -F "Release checks use an isolated database."
-engram context --help | grep -F "engram context --tokens 4000"
+engram context --help | grep -F "foretext context --tokens 4000"
 engram context --tokens 512 --query release > "$run_root/context.txt"
 grep -F "Release checks use an isolated database." "$run_root/context.txt"
 [[ $(wc -c < "$run_root/context.txt") -le 512 ]] || fail "context exceeded its byte budget"

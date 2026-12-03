@@ -66,7 +66,7 @@ From a clean checkout, install the pinned workspace dependencies and run the fol
 ```sh
 pnpm --filter @engram/core benchmark --out /tmp/engram-main.json
 node --import tsx packages/core/src/benchmark/experiments/run-abstention.ts > /tmp/engram-abstention-shadow.json
-pnpm --filter engram-cli build
+pnpm --filter foretext build
 node --import tsx scripts/memory-application/evaluate.ts \
   --bin packages/cli/dist/index.js --output /tmp/engram-maple-delivery.json \
   --task location-near-match --offline

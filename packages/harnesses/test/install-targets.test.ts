@@ -1227,7 +1227,7 @@ describe("claude install target (ENG-37)", () => {
     // shebang stays line 1; the body is the release-pinned launcher as-is
     expect(launcher.header).toBe("#!/bin/sh");
     expect(launcher.content).toBe(repoLauncher().slice(repoLauncher().indexOf("\n") + 1));
-    expect(launcher.content).toMatch(/engram-cli@\d+\.\d+\.\d+/);
+    expect(launcher.content).toMatch(/foretext@\d+\.\d+\.\d+/);
     expect(CLAUDE_LAUNCHER_BEGIN_MARKER).toContain(CLAUDE_LAUNCHER_ASSET_ID);
     expect(CLAUDE_LAUNCHER_END_MARKER).toContain(CLAUDE_LAUNCHER_ASSET_ID);
 
@@ -1291,7 +1291,7 @@ describe("claude install target (ENG-37)", () => {
     // version-pin bump scenario: an older release's pin inside the block
     writeRoot(
       ".claude/skills/engram/bin/engram",
-      launcherFile().replace(/engram-cli@\d+\.\d+\.\d+/, "engram-cli@0.0.1"),
+      launcherFile().replace(/foretext@\d+\.\d+\.\d+/, "foretext@0.0.1"),
     );
     writeRoot(
       ".claude/skills/engram/SKILL.md",

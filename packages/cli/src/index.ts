@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * engram — git-native agent memory.
+ * Foretext — git-native agent memory.
  *
  * Engrams are plain Markdown files (YAML frontmatter + body). The `project`
  * scope lives in <repo>/.engram/ and can be committed so the whole team (and
@@ -99,7 +99,7 @@ function run<A, E, R>(eff: Effect.Effect<A, E, R>): void {
 const program = new Command();
 
 program
-  .name("engram")
+  .name("foretext")
   .description("Git-native agent memory — personal + team/project memory any harness can use.")
   .version("0.7.0");
 
@@ -443,9 +443,9 @@ program
   .option("--all", "Include inactive entries (superseded, archived, expired).")
   .option(
     "--tokens <count>",
-    `Budget the complete digest using Engram's token accounting (minimum ${MIN_CONTEXT_TOKENS}).`,
+    `Budget the complete digest using Foretext's token accounting (minimum ${MIN_CONTEXT_TOKENS}).`,
   )
-  .addHelpText("after", "\nExample: engram context --tokens 4000")
+  .addHelpText("after", "\nExample: foretext context --tokens 4000")
   .action((opts: Record<string, string | number | boolean | undefined>) =>
     run(
       Context.contextCommand({
@@ -603,7 +603,7 @@ program
   .description("Compare project memory by ID across Git snapshots or the working tree. Read-only.")
   .option("--json", "Emit one versioned JSON report.")
   .option("--limit <count>", "Cap change and diagnostic detail separately (0–100, default 100).")
-  .addHelpText("after", "\nExamples: engram diff main | engram diff main...HEAD --json")
+  .addHelpText("after", "\nExamples: foretext diff main | foretext diff main...HEAD --json")
   .action((revision: string | undefined, opts: { json?: boolean; limit?: string }) =>
     run(diffCommand(revision, opts)),
   );
@@ -628,7 +628,7 @@ program
 program
   .command("install <target>")
   .description(
-    "Install engram integration assets: project targets (generic | cursor | claude) and the OpenClaw workspace (openclaw) via --root, the Hermes profile (hermes) via explicit --root, user-level hosts (claude-code | codex) via --home. Use --status or --dry-run for read-only views.",
+    "Install Foretext integration assets: project targets (generic | cursor | claude) and the OpenClaw workspace (openclaw) via --root, the Hermes profile (hermes) via explicit --root, user-level hosts (claude-code | codex) via --home. Use --status or --dry-run for read-only views.",
   )
   .option("--uninstall", "Remove only engram-owned content for the target.")
   .option("--status", "Show the current installation state. Never writes.")

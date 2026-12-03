@@ -1,6 +1,6 @@
-# engram Pi extension
+# Foretext Pi extension
 
-The published [`engram-cli`](https://www.npmjs.com/package/engram-cli) npm
+The published [`foretext`](https://www.npmjs.com/package/foretext) npm
 package doubles as a [Pi](https://github.com/earendil-works/pi)
 package: installing it gives the agent native engram tools with typed,
 validated parameters. No CLI-on-PATH shelling out, no prompt pasting.
@@ -8,18 +8,18 @@ validated parameters. No CLI-on-PATH shelling out, no prompt pasting.
 ## Install
 
 ```sh
-pi install npm:engram-cli          # global: engram tools available in every Pi session
+pi install npm:foretext          # global: engram tools available in every Pi session
 ```
 
 Or per-project (committed, teammates get it automatically after trust), in
 `.pi/settings.json`. Pin a tested version so everyone loads the same code:
 
 ```json
-{ "packages": ["npm:engram-cli@0.7.0"] }
+{ "packages": ["npm:foretext@0.7.0"] }
 ```
 
 A git install also works; pin a tag or commit:
-`pi install git:github.com/tm0h/engram@v0.7.0`.
+`pi install git:github.com/tm0h/foretext@v0.7.0`.
 
 Memory scope is independent of install scope: these tools read and write the
 same scopes as the CLI (`project` inside an initialized repo, `personal`
@@ -41,8 +41,8 @@ sessions can show one warning if memory is unavailable. Successful tool and
 reads the latest store and settings.
 
 ```sh
-engram config set autoContext off            # disable automatic recall
-engram config set autoContextScope both      # project (default) | personal | both
+foretext config set autoContext off            # disable automatic recall
+foretext config set autoContextScope both      # project (default) | personal | both
 ```
 
 Use `engram_context` for a workspace digest, or `engram_search` and
@@ -60,10 +60,10 @@ subagent flag for third-party integrations that impersonate a TUI session.
 
 Suggestions use the shared [admission rules](../../../../corpus/capture/admission.md)
 and stay pending until review. The pending detail includes the Pi session ID,
-session mode, lifecycle event, and evidence IDs. Engram holds up to 64 message
+session mode, lifecycle event, and evidence IDs. Foretext holds up to 64 message
 boundaries in memory, attempts up to eight proposals per flush, and waits up to
 200 ms for staging. Repeat lifecycle calls consume each observation only once.
-When an interactive notice appears, run `engram pending list --scope all` to
+When an interactive notice appears, run `foretext pending list --scope all` to
 review the suggestions.
 
 ## What you get

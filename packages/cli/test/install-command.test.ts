@@ -702,7 +702,7 @@ describe("engram install command", () => {
     expect(skill.startsWith("---\n")).toBe(true);
     expect(skill).toContain("# Engram memory");
     expect(launcher.startsWith("#!/bin/sh\n")).toBe(true);
-    expect(launcher).toMatch(/engram-cli@\d+\.\d+\.\d+/);
+    expect(launcher).toMatch(/foretext@\d+\.\d+\.\d+/);
     const frontmatter = skill.slice(0, skill.indexOf("---\n", 4) + 4);
     expect(repoScaffoldSkill().startsWith(frontmatter)).toBe(true);
 
@@ -735,7 +735,7 @@ describe("engram install command", () => {
     // version-pin bump: an upgrade leaves the old pin; re-run repairs it
     fs.writeFileSync(
       claudeLauncherFile(proj),
-      launcherBefore.replace(/engram-cli@\d+\.\d+\.\d+/, "engram-cli@0.0.1"),
+      launcherBefore.replace(/foretext@\d+\.\d+\.\d+/, "foretext@0.0.1"),
     );
     await runInstall({ target: "claude", yes: true, root: proj });
     expect(fs.readFileSync(claudeLauncherFile(proj), "utf8")).toBe(launcherBefore);

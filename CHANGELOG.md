@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   workspace. Supply `--path` for path applicability and `--explain` for
   selection diagnostics.
 
+### Changed
+
+- Engram is now Foretext. Install the `foretext` npm package and run
+  `foretext`. The `engram` command remains available as an alias. Existing
+  project and personal stores and `ENGRAM_*` settings work with either command.
+
 ## [0.7.0] - 2026-11-26
 
 ### Added

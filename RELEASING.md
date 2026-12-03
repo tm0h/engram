@@ -1,13 +1,13 @@
 # Releasing
 
-How a version of `engram-cli` gets published, and the one-time GitHub and npm
+How a version of `foretext` gets published, and the one-time GitHub and npm
 settings that make it safe. Those settings cannot be expressed in the
 repository, so this document records them; treat any drift from this list as
 a defect.
 
 ## The flow
 
-1. Dispatch the `release-prep` workflow with the target version (`X.Y.Z`).
+1. If this is the first Foretext release, see [first release setup](#first-release-under-the-foretext-name). Dispatch the `release-prep` workflow with the target version (`X.Y.Z`).
    It opens a PR that bumps the five synchronized version locations, the two
    Pi README pins, and rotates the CHANGELOG. Merging the PR never publishes.
 2. Merge the PR to `main` after review.
@@ -60,11 +60,29 @@ attempt to publish the immutable npm version again. Do not re-run all jobs.
 - Optionally add required reviewers; that is the manual approval gate before
   every publish.
 
-### npm trusted publisher for `engram-cli`
+### First release under the Foretext name
 
-On npmjs.com, configure the trusted publisher for `engram-cli` as:
+Rename the GitHub repository to `tm0h/foretext` before pushing the first
+Foretext release tag. The package's `repository.url` and the npm trusted
+publisher both refer to the renamed repository.
 
-- Repository: `tm0h/engram`
+If `foretext` has no package settings yet, a maintainer can register it by
+publishing a reviewed prerelease build interactively with npm and 2FA under
+a dist-tag such as `bootstrap`. Use a prerelease version distinct from the
+first stable release. Then configure trusted publishing and follow the normal
+tag workflow for the first stable release. Keep the workflow's `npm`
+environment and continue publishing without a CI token.
+
+Once the stable `foretext` package is installable and the upgrade path works,
+deprecate `engram-cli` with a message pointing to the
+[upgrade guide](https://github.com/tm0h/foretext/blob/main/docs/using-memory.md#upgrade-from-engram).
+Keep old versions available for pinned installs.
+
+### npm trusted publisher for `foretext`
+
+On npmjs.com, configure the trusted publisher for `foretext` as:
+
+- Repository: `tm0h/foretext`
 - Workflow filename: `release.yml` (frozen)
 - Environment: `npm` (frozen)
 - Allowed action: `npm publish`

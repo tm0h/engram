@@ -1,5 +1,5 @@
 {
-  "name": "engram",
+  "name": "foretext-workspace",
   "version": "0.1.0",
   "private": true,
   "description": "A git-native memory tool for AI agents. Personal + team/project memory that any harness (Pi, Claude Code, cloud review bots) can use. Built with Effect.",

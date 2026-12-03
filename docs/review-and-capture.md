@@ -1,7 +1,7 @@
 # Review and capture memory
 
-Use `engram review` to find superseded, archived, expired, or review-due
-entries and broken lineage in the canonical store. Use `engram pending`
+Use `foretext review` to find superseded, archived, expired, or review-due
+entries and broken lineage in the canonical store. Use `foretext pending`
 to inspect proposals before adding them to memory. For changes across Git
 snapshots, see [review project memory changes](project-memory-diff.md).
 
@@ -23,12 +23,12 @@ quoting matched text. Files are published atomically under unique IDs.
 Pending files have no automatic expiry. Review them with the packaged CLI:
 
 ```sh
-engram pending list --scope all
-engram pending show <id>
-engram pending edit <id> --patch '{"title":"Updated decision","tags":["capture"]}'
-engram pending approve <id> --dry-run
-engram pending approve <id>
-engram pending reject <id>
+foretext pending list --scope all
+foretext pending show <id>
+foretext pending edit <id> --patch '{"title":"Updated decision","tags":["capture"]}'
+foretext pending approve <id> --dry-run
+foretext pending approve <id>
+foretext pending reject <id>
 ```
 
 Use full pending IDs. Review defaults to project scope when initialized and
@@ -49,7 +49,7 @@ Review likely duplicates and possible conflicts before retrying with
 `--confirm-write`. If validation fails, edit or reject the pending candidate.
 If queue cleanup fails after publication, retry approval to finish cleanup
 using the existing canonical memory. The leftover queue file cannot be edited.
-Use `engram edit` on the canonical memory to make changes.
+Use `foretext edit` on the canonical memory to make changes.
 
 Pass multiple IDs to `show`, `edit`, `approve`, or `reject` to process a
 batch in one scope. A batch edit applies the same patch to each candidate.
@@ -58,7 +58,7 @@ requires cleanup. `--json` emits one versioned document with a `results`
 array on stdout. Use `--yes` for non-interactive approval. To approve a
 previously reviewed proposal, pass `--expect <revision>` from its dry run
 with `--yes` and one ID. With `--yes --json`, pre-write previews go to
-stderr. Use `engram review` for
+stderr. Use `foretext review` for
 the canonical lifecycle report.
 
 After an interrupted process, remove leftover `.write-*` staging directories
@@ -73,10 +73,10 @@ review by default. A local project owner can opt in to automatic recording
 after reviewing a representative sample from the checkout. Personal capture
 always stays in the review queue.
 
-- `engram capture status` shows the mode, required evidence, and local audit.
-- `engram capture evidence < report.json` evaluates the reviewed sample.
-- `engram capture enable --confirm-owner` opts the project in after it qualifies.
-- `engram capture disable` immediately revokes the opt-in.
+- `foretext capture status` shows the mode, required evidence, and local audit.
+- `foretext capture evidence < report.json` evaluates the reviewed sample.
+- `foretext capture enable --confirm-owner` opts the project in after it qualifies.
+- `foretext capture disable` immediately revokes the opt-in.
 
 See the [capture graduation policy](../corpus/capture/graduation.md) for the
 report format, minimum samples, and automatic suspension rules.

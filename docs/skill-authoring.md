@@ -1,4 +1,4 @@
-# Authoring Engram skills
+# Authoring Foretext skills
 
 Keep the skill name and discovery metadata stable. Describe what the skill
 does and when it applies. Aim for about 120 lines or fewer in the Pi and

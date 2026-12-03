@@ -4,7 +4,7 @@ Each engram is `<scope-dir>/<id>-<slug>.md`. Ids are ULID-style (timestamp +
 randomness): collision-resistant across machines without coordination,
 sortable by creation time to the millisecond, so new engrams merge cleanly in
 git. Legacy `NNNN`-style ids from older versions still work; if you ever hit
-duplicates (hand-written or legacy `0001`-style), `engram dedupe` repairs
+duplicates (hand-written or legacy `0001`-style), `foretext dedupe` repairs
 them.
 
 ```markdown
@@ -63,9 +63,9 @@ and the [manual context budget](context-token-budget.md#selection-and-flags).
   key to the target, target existence is advisory (a missing id is only a
   `related_not_found` warning, and an id claimed by two same-scope files is
   a `related_ambiguous` warning, so forward references are fine), and
-  prefixes are rejected as ids. `engram add --related 0002,0003` sets it,
-  `engram edit --related` replaces the whole list, and
-  `engram edit --clear-related` removes it.
+  prefixes are rejected as ids. `foretext add --related 0002,0003` sets it,
+  `foretext edit --related` replaces the whole list, and
+  `foretext edit --clear-related` removes it.
 
 ## Aliases
 
@@ -77,21 +77,21 @@ and the [manual context budget](context-token-budget.md#selection-and-flags).
   order; internal whitespace is kept and values are never split on spaces.
   Each alias is at most 80 Unicode code points long after trimming and
   lowercasing, and one
-  entry holds at most 20 unique aliases. `engram add --aliases` and
-  `engram edit --aliases` split on commas only, so a comma cannot be part of
+  entry holds at most 20 unique aliases. `foretext add --aliases` and
+  `foretext edit --aliases` split on commas only, so a comma cannot be part of
   an alias through a flag (the structured Pi and OpenCode tools take arrays
-  and can). `engram edit --clear-aliases` removes the list. A valid but
+  and can). `foretext edit --clear-aliases` removes the list. A valid but
   noncanonical hand-written value still reads and is canonicalized on the
   next mediated write. Empty, overlength, over-cap, or wrongly shaped values
   are `aliases_invalid` errors that omit the entry until repaired by hand.
 
 **Authority warning.** Anyone with access to a memory file can write its
-lifecycle and provenance fields. Engram keeps source references as supplied.
+lifecycle and provenance fields. Foretext keeps source references as supplied.
 Agents must evaluate recorded memory against current
 evidence and always follow current system, user, and repository instructions
 over recorded memory.
 
-`engram check` reports advisory lifecycle conditions as warnings:
+`foretext check` reports advisory lifecycle conditions as warnings:
 `supersedes_not_found` (a `supersedes` id with no claimant in the same scope),
 `related_not_found` (a `related` id with no claimant in the same scope),
 `related_ambiguous` (a `related` id claimed by two or more same-scope files;
@@ -109,12 +109,12 @@ and never make `check` fail; errors and unchecked scopes still exit nonzero.
 space.
 
 Hand-edited files are validated on read: malformed entries never disappear
-silently. `engram list` stays fail-open but prints one bounded warning to
-stderr for skipped files, and `engram context` (plus the automatic digest)
-prepends a bounded warning to its output. Run `engram check` for the exact
+silently. `foretext list` stays fail-open but prints one bounded warning to
+stderr for skipped files, and `foretext context` (plus the automatic digest)
+prepends a bounded warning to its output. Run `foretext check` for the exact
 paths, machine-readable codes, and repair hints.
 
-Use `engram add` to mint a globally unique ID before editing a file by hand.
+Use `foretext add` to mint a globally unique ID before editing a file by hand.
 
 ## Search metadata
 

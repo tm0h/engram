@@ -5,7 +5,7 @@ description: Record and recall durable memory for this codebase with the engram 
 
 # Engram memory
 
-Use the `engram` CLI from `engram-cli`. If it is missing from PATH,
+Use the `engram` CLI from `foretext`. If it is missing from PATH,
 run `sh "${CLAUDE_SKILL_DIR}/bin/engram" <args>`. Resolve
 `CLAUDE_SKILL_DIR` to this installed skill directory.
 

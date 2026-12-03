@@ -297,7 +297,7 @@ describe("guidance / claude scaffold variant (ENG-37)", () => {
   it("preamble points at the launcher fallback, not the plugin, and stays scaffold-worded", () => {
     // the fallback is quoted: project paths may contain spaces (PR review R2)
     expect(scaffoldSkill).toContain('sh "${CLAUDE_SKILL_DIR}/bin/engram"');
-    expect(scaffoldSkill).toContain("engram-cli");
+    expect(scaffoldSkill).toContain("foretext");
     expect(scaffoldSkill).not.toContain("while this plugin is enabled");
   });
 
@@ -531,16 +531,17 @@ it("requires the user's approval before retrying a write advisory", () => {
 });
 
 it("documents human pending-memory review across the review guide and shipped skills", () => {
-  for (const file of [
-    "docs/review-and-capture.md",
-    ...skillDirs.map((dir) => `${dir}/references/review.md`),
-  ]) {
+  const sources = [
+    { file: "docs/review-and-capture.md", cli: "foretext" },
+    ...skillDirs.map((dir) => ({ file: `${dir}/references/review.md`, cli: "engram" })),
+  ];
+  for (const { file, cli } of sources) {
     const guidance = fs.readFileSync(path.join(repoRoot, file), "utf8");
     for (const command of ["list", "show", "edit", "approve", "reject"]) {
-      expect(guidance, file).toContain(`engram pending ${command}`);
+      expect(guidance, file).toContain(`${cli} pending ${command}`);
     }
-    expect(guidance, file).toContain("engram pending approve <id> --dry-run");
-    expect(guidance, file).toContain("engram capture status");
-    expect(guidance, file).toContain("engram capture disable");
+    expect(guidance, file).toContain(`${cli} pending approve <id> --dry-run`);
+    expect(guidance, file).toContain(`${cli} capture status`);
+    expect(guidance, file).toContain(`${cli} capture disable`);
   }
 });

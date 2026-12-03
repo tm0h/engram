@@ -2,14 +2,14 @@ FROM node:24-bookworm-slim
 
 ARG CANDIDATE_SHA=unknown
 
-LABEL org.opencontainers.image.title="engram-e2e"
+LABEL org.opencontainers.image.title="foretext-e2e"
 LABEL org.opencontainers.image.revision="${CANDIDATE_SHA}"
 
 ENV CI=1
 ENV TMPDIR=/var/tmp
 ENV COREPACK_HOME=/opt/corepack
 ENV ENGRAM_E2E_CANDIDATE_SHA="${CANDIDATE_SHA}"
-ENV ENGRAM_E2E_BIN=/opt/engram/bin/engram
+ENV ENGRAM_E2E_BIN=/opt/engram/bin/foretext
 
 RUN apt-get update \
   && apt-get install --yes --no-install-recommends ca-certificates git \
@@ -24,17 +24,17 @@ COPY --chown=node:node . .
 
 USER node
 RUN pnpm install --frozen-lockfile --cache-dir /opt/pnpm-cache --store-dir /opt/pnpm-store
-RUN pnpm --filter engram-cli build \
-  && pnpm --filter engram-cli pack --pack-destination /opt/engram-package
+RUN pnpm --filter foretext build \
+  && pnpm --filter foretext pack --pack-destination /opt/engram-package
 RUN mkdir -p /opt/engram-package/install-warm \
   && pnpm --dir /opt/engram-package/install-warm install --ignore-scripts \
-    /opt/engram-package/engram-cli-*.tgz \
+    /opt/engram-package/foretext-*.tgz \
     --cache-dir /opt/pnpm-cache \
     --store-dir /opt/pnpm-store
 
 USER root
 # Supply the packaged Pi extension with the same host peers used by workspace tests.
-RUN npm install --global --prefix /opt/engram /opt/engram-package/engram-cli-*.tgz \
+RUN npm install --global --prefix /opt/engram /opt/engram-package/foretext-*.tgz \
   && mkdir -p /opt/engram/lib/node_modules/@earendil-works \
   && ln -s /workspace/packages/harnesses/node_modules/@earendil-works/pi-ai /opt/engram/lib/node_modules/@earendil-works/pi-ai \
   && ln -s /workspace/packages/harnesses/node_modules/typebox /opt/engram/lib/node_modules/typebox \

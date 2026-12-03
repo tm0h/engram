@@ -33,7 +33,7 @@ function cli(cwd: string, args: string[]) {
 
 if (fixture) {
   const installed = createRequire(join(dirname(realpathSync(bin)), "index.js"));
-  const shipped = await import(pathToFileURL(installed.resolve("engram-cli/server")).href);
+  const shipped = await import(pathToFileURL(installed.resolve("foretext/server")).href);
   function message(id: string, text: string, role = "user") {
     const messageID = "msg_" + id;
     return {
