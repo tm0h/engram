@@ -24,8 +24,8 @@ function cli(args: string[], status = 0, cwd = root) {
 const json = (args: string[], status = 0) => JSON.parse(cli([...args, "--json"], status).stdout);
 const write = (file: string, text: string) => writeFileSync(join(root, file), text);
 const read = (file: string) => readFileSync(join(root, file), "utf8");
-const begin = "<!-- BEGIN: engram-memory-digest -->";
-const end = "<!-- END: engram-memory-digest -->";
+const begin = "<!-- BEGIN: foretext-memory-digest -->";
+const end = "<!-- END: foretext-memory-digest -->";
 const fakeSecret = "password=synthetic-fixture-value";
 const sources = {
   "AGENTS.md":
@@ -69,13 +69,13 @@ cli([
 ]);
 cli(["add", "--title", "Archived fixture", "--status", "archived", "Keep history out of startup."]);
 cli(["add", "--title", "Long fixture", "reference ".repeat(400)]);
-const canonical = ".engram/engrams";
+const canonical = ".foretext/notes";
 const snapshot = () =>
   readdirSync(join(root, canonical))
     .sort()
     .map((file) => [file, read(join(canonical, file))]);
 const before = snapshot();
-const queue = join(root, ".engram", "pending");
+const queue = join(root, ".foretext", "pending");
 const projectFiles = Object.keys(sources).slice(0, 4);
 
 const preview = json(["import", ...projectFiles], 1);
@@ -133,7 +133,7 @@ const openclaw = json([
 assert.equal(openclaw.results.length, 2);
 const pending = readdirSync(queue)
   .filter((file) => file.endsWith(".json"))
-  .map((file) => JSON.parse(read(join(".engram", "pending", file))));
+  .map((file) => JSON.parse(read(join(".foretext", "pending", file))));
 assert.equal(pending.length, 6);
 const cursor = pending.find((row) => row.importSource.format === "cursor");
 assert.match(cursor.proposed.body, /globs: tests\/\*\*/);
@@ -143,7 +143,9 @@ assert.deepEqual(checkout.importSource, { format: "agents", path: "AGENTS.md", l
 assert.equal(checkout.proposed.body, "Use linked worktrees for independent tasks.");
 assert.equal(checkout.provenanceClass, "file");
 const personal = hermes.results.map((row: { id: string }) =>
-  JSON.parse(readFileSync(join(process.env.HOME!, ".engram", "pending", row.id + ".json"), "utf8")),
+  JSON.parse(
+    readFileSync(join(process.env.HOME!, ".foretext", "pending", row.id + ".json"), "utf8"),
+  ),
 );
 assert.equal(personal[0].proposed.body, "A section sign § inside an entry.");
 assert.equal(personal[1].importSource.line, 3);
@@ -153,7 +155,11 @@ assert.deepEqual(snapshot(), before);
 
 write(
   "handwritten.md",
-  "# Manual 🌱\r\nTrailing spaces  \r\n" + begin + "\r\nOld digest\r\n" + end + "\r\n\r\nAfter\r\n",
+  "# Manual 🌱\r\nTrailing spaces  \r\n" +
+    begin.replace("foretext", "engram") +
+    "\r\nOld digest\r\n" +
+    end.replace("foretext", "engram") +
+    "\r\n\r\nAfter\r\n",
 );
 chmodSync(join(root, "handwritten.md"), 0o640);
 write("no-newline.md", "# Original without newline");
@@ -180,7 +186,7 @@ assert.deepEqual(
   ["written", "failed", "failed", "failed", "failed", "written", "written"],
 );
 const digest = read("new.md");
-assert.ok(digest.startsWith(begin + "\n# Engram context (project)\n"));
+assert.ok(digest.startsWith(begin + "\n# Foretext context (project)\n"));
 assert.ok(digest.endsWith(end + "\n"));
 assert.ok(digest.includes("Use pnpm for builds."));
 assert.ok(!digest.includes("Personal fixture"));
@@ -269,7 +275,8 @@ assert.deepEqual(
   ["staged", "staged"],
 );
 const portCandidates = ports.map(
-  (row: { id: string }) => JSON.parse(read(join(".engram", "pending", row.id + ".json"))).proposed,
+  (row: { id: string }) =>
+    JSON.parse(read(join(".foretext", "pending", row.id + ".json"))).proposed,
 );
 assert.deepEqual(
   portCandidates.map(({ title }: { title: string }) => title),

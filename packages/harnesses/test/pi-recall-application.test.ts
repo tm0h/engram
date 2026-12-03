@@ -18,8 +18,8 @@ import {
   SettingsManager,
   type ExtensionFactory,
 } from "@earendil-works/pi-coding-agent";
-import { projectConfigPath, projectEngramsDir } from "@engram/core";
-import engramExtension from "../src/pi/index.js";
+import { projectConfigPath, projectNotesDir } from "@foretext/core";
+import noteExtension from "../src/pi/index.js";
 import { autoContextOp, readStats, runOpAtDirectory } from "../src/shared/index.js";
 
 const tasks = [
@@ -30,7 +30,7 @@ const tasks = [
 
 const seed = (cwd: string, id: string, title: string, body: string) =>
   writeFileSync(
-    join(projectEngramsDir(cwd), `${id}-${title.toLowerCase().replace(" ", "-")}.md`),
+    join(projectNotesDir(cwd), `${id}-${title.toLowerCase().replace(" ", "-")}.md`),
     [
       "---",
       `id: "${id}"`,
@@ -64,14 +64,14 @@ const proposeChange: FauxResponseFactory = ({ messages, systemPrompt }) => {
 };
 
 it("improves configuration proposals over static bootstrap in Pi print and JSON modes", async () => {
-  const cwd = mkdtempSync(join(tmpdir(), "engram-pi-application-"));
+  const cwd = mkdtempSync(join(tmpdir(), "foretext-pi-application-"));
   const home = join(cwd, "home");
   const agentDir = join(cwd, "agent");
   vi.stubEnv("HOME", home);
-  vi.stubEnv("ENGRAM_STATS", "on");
+  vi.stubEnv("FORETEXT_STATS", "on");
   try {
-    mkdirSync(join(home, ".engram"), { recursive: true });
-    mkdirSync(projectEngramsDir(cwd), { recursive: true });
+    mkdirSync(join(home, ".foretext"), { recursive: true });
+    mkdirSync(projectNotesDir(cwd), { recursive: true });
     writeFileSync(projectConfigPath(cwd), JSON.stringify({ version: 1, tracked: true }));
     seed(cwd, "0001", "Orchid TTL", "Set orchid_ttl=604800 for published assets.");
     seed(cwd, "0002", "Cedar retries", "Set cedar_retries=3 for queued jobs.");
@@ -124,7 +124,7 @@ it("improves configuration proposals over static bootstrap in Pi print and JSON 
                       systemPrompt: event.systemPrompt + "\nEarlier extension",
                     }));
                   },
-                  delivery === "static" ? staticExtension : engramExtension,
+                  delivery === "static" ? staticExtension : noteExtension,
                 ],
               },
             });
@@ -183,7 +183,7 @@ it("improves configuration proposals over static bootstrap in Pi print and JSON 
               )
               .map((event) => JSON.parse(event.message.content[0].text)),
           ).toEqual(expected);
-          expect(stdout.join("")).not.toContain("<engram-memory>");
+          expect(stdout.join("")).not.toContain("<foretext-memory>");
         }
         if (delivery === "recall") {
           expect(captured).toHaveLength(4);
@@ -194,9 +194,9 @@ it("improves configuration proposals over static bootstrap in Pi print and JSON 
           for (const prompt of captured.slice(0, 3)) {
             expect(prompt).toContain("Project base");
             expect(prompt).toContain("Earlier extension");
-            expect(prompt.match(/<engram-memory>/g)).toHaveLength(1);
+            expect(prompt.match(/<foretext-memory>/g)).toHaveLength(1);
           }
-          expect(captured[3]).toContain("<engram-memory>"); // weak query still gets pins
+          expect(captured[3]).toContain("<foretext-memory>"); // weak query still gets pins
         }
 
         const responses = host.session.state.messages

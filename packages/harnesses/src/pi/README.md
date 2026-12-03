@@ -2,13 +2,13 @@
 
 The published [`foretext`](https://www.npmjs.com/package/foretext) npm
 package doubles as a [Pi](https://github.com/earendil-works/pi)
-package: installing it gives the agent native engram tools with typed,
+package: installing it gives the agent native note tools with typed,
 validated parameters. No CLI-on-PATH shelling out, no prompt pasting.
 
 ## Install
 
 ```sh
-pi install npm:foretext          # global: engram tools available in every Pi session
+pi install npm:foretext          # global: note tools available in every Pi session
 ```
 
 Or per-project (committed, teammates get it automatically after trust), in
@@ -37,7 +37,7 @@ during streaming continue with the running prompt's context.
 Weak matches, empty stores, disabled recall, and read failures leave the system
 prompt alone. Print and JSON modes use the same hook without UI. Interactive
 sessions can show one warning if memory is unavailable. Successful tool and
-`/engram` adds and edits invalidate any in-flight read. The next full prompt
+`/foretext` adds and edits invalidate any in-flight read. The next full prompt
 reads the latest store and settings.
 
 ```sh
@@ -45,8 +45,8 @@ foretext config set autoContext off            # disable automatic recall
 foretext config set autoContextScope both      # project (default) | personal | both
 ```
 
-Use `engram_context` for a workspace digest, or `engram_search` and
-`engram_show` for focused manual recall.
+Use `foretext_context` for a workspace digest, or `foretext_search` and
+`foretext_show` for focused manual recall.
 
 ## Pending memory suggestions
 
@@ -68,19 +68,19 @@ review the suggestions.
 
 ## What you get
 
-| Surface               | What it does                                                                                                                                         |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `engram_context` tool | Digest one-liners (id · type · title · tags), decisions & pinned first, `limit`/`offset` pagination.                                                 |
-| `engram_search` tool  | Relevance search (tags > alias > title > type > body) with paginated score metadata. Optional `explain` adds matched fields and score contributions. |
-| `engram_show` tool    | Full entry by id (unique prefixes work); long bodies are char-sliced with a next-call footer.                                                        |
-| `engram_add` tool     | Record an entry (type defaults from project config; `scope` defaults to `project` in a repo, `personal` outside).                                    |
-| `/engram` command     | Human dispatcher: `context` (default), `search`, `show`, `add <title> -- <body>`, `init`, `help`.                                                    |
-| `engram` skill        | When to load, search, and record; personal-vs-project rules.                                                                                         |
+| Surface                 | What it does                                                                                                                                         |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `foretext_context` tool | Digest one-liners (id · type · title · tags), decisions & pinned first, `limit`/`offset` pagination.                                                 |
+| `foretext_search` tool  | Relevance search (tags > alias > title > type > body) with paginated score metadata. Optional `explain` adds matched fields and score contributions. |
+| `foretext_show` tool    | Full entry by id (unique prefixes work); long bodies are char-sliced with a next-call footer.                                                        |
+| `foretext_add` tool     | Record an entry (type defaults from project config; `scope` defaults to `project` in a repo, `personal` outside).                                    |
+| `/foretext` command     | Human dispatcher: `context` (default), `search`, `show`, `add <title> -- <body>`, `init`, `help`.                                                    |
+| `foretext` skill        | When to load, search, and record; personal-vs-project rules.                                                                                         |
 
 ## Behavior notes
 
 Result footers always name the exact next call (e.g.
-`engram_context({"offset":25})`), and every result is capped (~8 kB) so a
+`foretext_context({"offset":25})`), and every result is capped (~8 kB) so a
 growing store can't flood the context window. Outside a project, reads fall
 back to personal scope with a note; writes to an uninitialized project scope
 return an actionable init hint.

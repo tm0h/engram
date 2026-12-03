@@ -80,8 +80,8 @@ jobs:
           check_eq "$(jq -r .version packages/harnesses/claude/.claude-plugin/plugin.json)" ".claude-plugin/plugin.json"
           check_all_pins packages/cli/src/index.ts \
             '(?<=\.version\(")[0-9]+\.[0-9]+\.[0-9]+(?="\))' "packages/cli/src/index.ts"
-          check_all_pins packages/harnesses/claude/bin/engram \
-            '(?<=foretext@)[0-9]+\.[0-9]+\.[0-9]+' "packages/harnesses/claude/bin/engram"
+          check_all_pins packages/harnesses/claude/bin/foretext \
+            '(?<=foretext@)[0-9]+\.[0-9]+\.[0-9]+' "packages/harnesses/claude/bin/foretext"
           check_all_pins packages/harnesses/src/pi/README.md \
             '(?<=foretext@)[0-9]+\.[0-9]+\.[0-9]+' "Pi README npm pins"
           check_all_pins packages/harnesses/src/pi/README.md \

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Engram } from "./domain.js";
+import type { Note } from "./domain.js";
 
 const segments = (path: string) => path.split("/");
 
@@ -10,13 +10,13 @@ export function parseRepositoryReference(ref: string) {
     !match ||
     /[:]/.test(match[2]) ||
     segments(match[2]).some((part) =>
-      ["", ".", "..", ".git", ".engram"].includes(part.toLowerCase()),
+      ["", ".", "..", ".git", ".foretext", ".engram"].includes(part.toLowerCase()),
     )
   )
     return undefined;
   return { revision: match[1], path: match[2] };
 }
 
-export function correctionBaseline({ path: _path, ...entry }: Engram): string {
+export function correctionBaseline({ path: _path, ...entry }: Note): string {
   return createHash("sha256").update(JSON.stringify(entry)).digest("hex");
 }

@@ -3,28 +3,28 @@ import { Effect, Result } from "effect";
 import { FileSystem } from "effect/FileSystem";
 import { Path } from "effect/Path";
 import {
-  EngramStore,
+  NoteStore,
   findProjectRoot,
   importLocation,
   reviewImport,
   scanContent,
-  searchEngrams,
+  searchNotes,
   writeAtomicFile,
   type ImportConflictNotice,
   type ImportProposal,
-} from "@engram/core";
+} from "@foretext/core";
 import {
   prioritizeContext,
   renderBudgetedContext,
   replaceManagedText,
-} from "@engram/harnesses/shared";
+} from "@foretext/harnesses/shared";
 import { out } from "../io.js";
 import { loadPack } from "../template-pack.js";
 import {
   DIGEST_BEGIN,
   DIGEST_END,
   DIGEST_ID,
-  hasUnsafeDigestSection,
+  normalizeDigestSection,
   parseImportMarkdown,
   supportedImportFormat,
 } from "../migration-markdown.js";
@@ -123,7 +123,9 @@ export const importCommand = (
     const cwd = process.cwd();
     const root = scope === "project" ? yield* findProjectRoot(fs, path, cwd) : null;
     if (scope === "project" && root === null)
-      return yield* Effect.fail(new Error("Run engram init before importing into project memory."));
+      return yield* Effect.fail(
+        new Error("Run foretext init before importing into project memory."),
+      );
     const proposals: ImportProposal[] = [];
     const rows: Array<Outcome | number> = [];
     if (opts.pack !== undefined) {
@@ -237,9 +239,9 @@ export const importCommand = (
   });
 
 const digest = Effect.gen(function* () {
-  const store = yield* EngramStore;
+  const store = yield* NoteStore;
   const scanned = yield* store.scan("project");
-  const entries = searchEngrams(scanned.entries, undefined).map(({ engram }) => engram);
+  const entries = searchNotes(scanned.entries, undefined).map(({ note }) => note);
   const candidates = prioritizeContext(
     entries.filter(
       (entry) =>
@@ -282,7 +284,7 @@ export const exportCommand = (files: string[], opts: { json?: boolean }) =>
     const cwd = process.cwd();
     const project = yield* findProjectRoot(fs, path, cwd);
     if (project === null)
-      return yield* Effect.fail(new Error("Run engram init before exporting project memory."));
+      return yield* Effect.fail(new Error("Run foretext init before exporting project memory."));
     const root = yield* fs.realPath(project);
     const content = yield* digest;
     const results: Outcome[] = [];
@@ -302,7 +304,7 @@ export const exportCommand = (files: string[], opts: { json?: boolean }) =>
         !/\.md$/i.test(relative) ||
         relative
           .split(path.sep)
-          .some((part) => ["..", ".git", ".engram"].includes(part.toLowerCase()))
+          .some((part) => ["..", ".git", ".foretext", ".engram"].includes(part.toLowerCase()))
       ) {
         results.push(failed(relative, "target_must_be_project_markdown"));
         continue;
@@ -329,20 +331,21 @@ export const exportCommand = (files: string[], opts: { json?: boolean }) =>
           const before = yield* inspect;
           const text = before?.text ?? "";
           const bom = text.startsWith("\uFEFF") ? "\uFEFF" : "";
-          const current = text.slice(bom.length);
-          const after = hasUnsafeDigestSection(current)
-            ? undefined
-            : replaceManagedText(
-                {
-                  kind: "text",
-                  id: DIGEST_ID,
-                  path: relative,
-                  beginMarker: DIGEST_BEGIN,
-                  endMarker: DIGEST_END,
-                  content,
-                },
-                current,
-              );
+          const current = normalizeDigestSection(text.slice(bom.length));
+          const after =
+            current === undefined
+              ? undefined
+              : replaceManagedText(
+                  {
+                    kind: "text",
+                    id: DIGEST_ID,
+                    path: relative,
+                    beginMarker: DIGEST_BEGIN,
+                    endMarker: DIGEST_END,
+                    content,
+                  },
+                  current,
+                );
           if (after === undefined)
             return yield* Effect.fail(new MigrationFileError("malformed_managed_section"));
           if (before && bom + after === text) return "unchanged";

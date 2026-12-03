@@ -1,6 +1,6 @@
-/** `engram links <id>` — the link graph around one entry (ENG-45).
+/** `foretext links <id>` — the link graph around one entry (ENG-45).
  *
- * Mirrors the shared `linksOp` contract through `@engram/core` only: exact
+ * Mirrors the shared `linksOp` contract through `@foretext/core` only: exact
  * ids, one scope (explicit flag wins, else project in a project / personal
  * outside), exactly one scan feeding `computeLinkAdjacency`, missing and
  * ambiguous targets as structured states, and private pagination over the
@@ -8,7 +8,7 @@
  * prefix lookup, no cross-scope fallback, no writes. */
 import { Effect } from "effect";
 import {
-  EngramStore,
+  NoteStore,
   computeLinkAdjacency,
   linkRows,
   incompleteMemoryWarning,
@@ -16,7 +16,7 @@ import {
   renderLinks,
   resolveScope,
   type LinksRow,
-} from "@engram/core";
+} from "@foretext/core";
 import { out } from "../io.js";
 
 /** Keep in sync with MAX_RESULT_CHARS in packages/harnesses/src/shared/pagination.ts. */
@@ -62,7 +62,7 @@ export const linksCommand = (
       return yield* Effect.fail(new Error(`limit must be at most ${MAX_LINKS_LIMIT}`));
     }
 
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const projectRoot = yield* store.projectRoot();
     // Exact-id graph semantics: no prefix lookup. An explicit project scope
     // outside a project fails the scan with ProjectNotInitializedError, which
@@ -88,7 +88,7 @@ export const linksCommand = (
       const n = scanned.diagnostics.length;
       warnings.push(
         `${n} store diagnostic${n === 1 ? "" : "s"} on sibling files; valid links above. ` +
-          "Run `engram check --scope all` for exact paths.",
+          "Run `foretext check --scope all` for exact paths.",
       );
     }
 
@@ -98,7 +98,7 @@ export const linksCommand = (
       const next = start + emitted;
       if (emitted === 0 || next >= total) return null;
       // CLI form in the continuation (R9): this command has no LLM tool.
-      const parts = [`engram ${includeLifecycle ? "related" : "links"} ${id}`];
+      const parts = [`foretext ${includeLifecycle ? "related" : "links"} ${id}`];
       if (opts.scope !== undefined) parts.push(`--scope ${opts.scope}`);
       parts.push(`--offset ${next}`);
       if (opts.limit !== undefined) parts.push(`--limit ${opts.limit}`);

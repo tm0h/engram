@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import type { Engram } from "../../src/domain.js";
-import { evaluateCase, loadCorpus } from "@engram/core/corpus";
+import type { Note } from "../../src/domain.js";
+import { evaluateCase, loadCorpus } from "@foretext/core/corpus";
 import type { CorpusCase, QueryCase, RunConfig } from "../../src/benchmark/types.js";
 
 /** Fixed benchmark configuration. `abstainThreshold` is deliberately
@@ -26,7 +26,7 @@ export function loadFixtureRaw(): unknown {
 }
 
 /** The fixture as a real LoadedCorpus: the raw object is
- * { manifest, engrams, cases } by design (loading, including issue
+ * { manifest, notes, cases } by design (loading, including issue
  * collection, is loadCorpus's job), so the empty issues list is attached
  * here. */
 export function loadFixtureLoaded() {
@@ -52,11 +52,11 @@ export function constantClock(): () => bigint {
   return () => 5n;
 }
 
-/** Domain Engram builder for metric tests (content is irrelevant to the
+/** Domain Note builder for metric tests (content is irrelevant to the
  * math; lifecycle fields are what matter). */
-export function engram(over: Partial<Engram> & { id: string }): Engram {
+export function note(over: Partial<Note> & { id: string }): Note {
   return {
-    title: `Engram ${over.id}`,
+    title: `Note ${over.id}`,
     type: "note",
     tags: [],
     scope: "project",
@@ -67,7 +67,7 @@ export function engram(over: Partial<Engram> & { id: string }): Engram {
     aliases: [],
     schemaVersion: 1,
     body: "",
-    path: `engrams/${over.id}.md`,
+    path: `notes/${over.id}.md`,
     ...over,
   };
 }

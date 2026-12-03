@@ -1,8 +1,8 @@
 /**
- * `engram hook` fail-open contract tests (ENG-58, leader ruling A2):
+ * `foretext hook` fail-open contract tests (ENG-58, leader ruling A2):
  * valid invocations always exit 0, injected stdout is capped at 8 KiB with a
  * truncation marker, context loading is wall-clock bounded, and stderr stays
- * suppressed unless ENGRAM_DEBUG is set. Failure paths inject a slow or
+ * suppressed unless FORETEXT_DEBUG is set. Failure paths inject a slow or
  * failing FileSystem under the real store; nothing shells out and no live
  * host is involved.
  */
@@ -15,14 +15,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
-  EngramStoreLive,
+  NoteStoreLive,
   ConfigRepoLive,
   MainLive,
   projectConfigPath,
-  projectEngramsDir,
+  projectNotesDir,
   slugify,
   stringifyFrontmatter,
-} from "@engram/core";
+} from "@foretext/core";
 import { HOOK_HOSTS, HOOK_EVENTS, capToBytes, hookCommand } from "../src/commands/hook.js";
 
 /* ------------------------------ helpers ------------------------------ */
@@ -40,8 +40,8 @@ const fm = (id: string, title: string): string =>
   });
 
 const mkProject = (): string => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-hook-proj-"));
-  fs.mkdirSync(projectEngramsDir(tmp), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-hook-proj-"));
+  fs.mkdirSync(projectNotesDir(tmp), { recursive: true });
   fs.writeFileSync(
     projectConfigPath(tmp),
     JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
@@ -50,13 +50,13 @@ const mkProject = (): string => {
 };
 
 const mkHome = (): string => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-hook-home-"));
-  fs.mkdirSync(path.join(tmp, ".engram", "engrams"), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-hook-home-"));
+  fs.mkdirSync(path.join(tmp, ".foretext", "notes"), { recursive: true });
   return tmp;
 };
 
 const seed = (proj: string, id: string, title: string): string => {
-  const file = path.join(projectEngramsDir(proj), `${id}-${slugify(title).slice(0, 80)}.md`);
+  const file = path.join(projectNotesDir(proj), `${id}-${slugify(title).slice(0, 80)}.md`);
   fs.writeFileSync(file, fm(id, title));
   return file;
 };
@@ -78,7 +78,7 @@ const slowReadLive = (ms: number) => {
     }),
   ).pipe(Layer.provide(NodeServices.layer));
   return Layer.mergeAll(
-    EngramStoreLive.pipe(Layer.provide(SlowFs), Layer.provide(NodeServices.layer)),
+    NoteStoreLive.pipe(Layer.provide(SlowFs), Layer.provide(NodeServices.layer)),
     NodeServices.layer,
     ConfigRepoLive.pipe(Layer.provide(NodeServices.layer)),
   );
@@ -106,13 +106,13 @@ const failingReadLive = () => {
     }),
   ).pipe(Layer.provide(NodeServices.layer));
   return Layer.mergeAll(
-    EngramStoreLive.pipe(Layer.provide(FailingFs), Layer.provide(NodeServices.layer)),
+    NoteStoreLive.pipe(Layer.provide(FailingFs), Layer.provide(NodeServices.layer)),
     NodeServices.layer,
     ConfigRepoLive.pipe(Layer.provide(NodeServices.layer)),
   );
 };
 
-describe("engram hook (fail-open contract, A2)", () => {
+describe("foretext hook (fail-open contract, A2)", () => {
   let origCwd = "";
   let origHome: string | undefined;
   let origDebug: string | undefined;
@@ -125,8 +125,8 @@ describe("engram hook (fail-open contract, A2)", () => {
   beforeEach(() => {
     origCwd = process.cwd();
     origHome = process.env.HOME;
-    origDebug = process.env.ENGRAM_DEBUG;
-    delete process.env.ENGRAM_DEBUG;
+    origDebug = process.env.FORETEXT_DEBUG;
+    delete process.env.FORETEXT_DEBUG;
     tmp = mkProject();
     home = mkHome();
     process.chdir(tmp);
@@ -150,8 +150,8 @@ describe("engram hook (fail-open contract, A2)", () => {
     process.chdir(origCwd);
     if (origHome === undefined) delete process.env.HOME;
     else process.env.HOME = origHome;
-    if (origDebug === undefined) delete process.env.ENGRAM_DEBUG;
-    else process.env.ENGRAM_DEBUG = origDebug;
+    if (origDebug === undefined) delete process.env.FORETEXT_DEBUG;
+    else process.env.FORETEXT_DEBUG = origDebug;
     fs.rmSync(tmp, { recursive: true, force: true });
     fs.rmSync(home, { recursive: true, force: true });
   });
@@ -180,18 +180,18 @@ describe("engram hook (fail-open contract, A2)", () => {
     for (let i = 1; i <= 50; i++)
       seed(tmp, String(i).padStart(4, "0"), "Unicode " + "🦄".repeat(200));
     fs.writeFileSync(
-      path.join(home, ".engram", "config.json"),
+      path.join(home, ".foretext", "config.json"),
       JSON.stringify({ version: 1, autoContext: "off" }),
     );
     await runHook({ host: "codex", event: "startup" });
     expect(stdout()).toBe("");
     fs.writeFileSync(
-      path.join(home, ".engram", "config.json"),
+      path.join(home, ".foretext", "config.json"),
       JSON.stringify({ version: 1, autoContextLimit: 100 }),
     );
     await runHook({ host: "codex", event: "startup" });
     expect(Buffer.byteLength(stdout(), "utf8")).toBeLessThanOrEqual(8192);
-    expect(stdout().trimEnd().endsWith("</engram-memory>")).toBe(true);
+    expect(stdout().trimEnd().endsWith("</foretext-memory>")).toBe(true);
   });
 
   it("prints the digest for a seeded project and exits cleanly", async () => {
@@ -214,7 +214,7 @@ describe("engram hook (fail-open contract, A2)", () => {
     await runHook({ host: "claude-code", event: "resume" });
     expect(Buffer.byteLength(stdout(), "utf8")).toBeLessThanOrEqual(8192);
     expect(stdout()).toContain("curated selection");
-    expect(stdout().trimEnd().endsWith("</engram-memory>")).toBe(true);
+    expect(stdout().trimEnd().endsWith("</foretext-memory>")).toBe(true);
   });
 
   it("fails open with empty output when the store cannot be listed; stderr silent without debug", async () => {
@@ -226,14 +226,14 @@ describe("engram hook (fail-open contract, A2)", () => {
     expect(stderr()).toBe("");
   });
 
-  it("suppresses stderr unless ENGRAM_DEBUG is set, then explains the failure (A2)", async () => {
+  it("suppresses stderr unless FORETEXT_DEBUG is set, then explains the failure (A2)", async () => {
     seed(tmp, "0001", "Unreachable note");
-    process.env.ENGRAM_DEBUG = "1";
+    process.env.FORETEXT_DEBUG = "1";
     await Effect.runPromise(
       Effect.provide(hookCommand({ host: "claude-code", event: "startup" }), failingReadLive()),
     );
     expect(stdout()).toBe("");
-    expect(stderr()).toContain("engram hook: context load failed:");
+    expect(stderr()).toContain("foretext hook: context load failed:");
   });
 
   it("bounds context loading by the wall clock and reports timeouts in debug (A2)", async () => {
@@ -247,7 +247,7 @@ describe("engram hook (fail-open contract, A2)", () => {
     expect(stdout()).toBe("");
     expect(stderr()).toBe("");
 
-    process.env.ENGRAM_DEBUG = "1";
+    process.env.FORETEXT_DEBUG = "1";
     await Effect.runPromise(
       Effect.provide(
         hookCommand({ host: "codex", event: "compact", timeoutMs: 1 }),
@@ -255,7 +255,7 @@ describe("engram hook (fail-open contract, A2)", () => {
       ),
     );
     expect(stdout()).toBe("");
-    expect(stderr()).toContain("engram hook: context load timed out after 1ms");
+    expect(stderr()).toContain("foretext hook: context load timed out after 1ms");
   });
 });
 

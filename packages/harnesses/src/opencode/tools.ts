@@ -1,21 +1,21 @@
 /**
- * engram_* tool definitions for opencode.
+ * foretext_* tool definitions for opencode.
  *
- * Thin adapters over @engram/harnesses/shared ops: zod arg shapes with
+ * Thin adapters over @foretext/harnesses/shared ops: zod arg shapes with
  * per-field descriptions and bounds, mirroring the Pi typebox schemas.
  * Keep descriptions in sync with src/pi/tools.ts.
  */
 import { z } from "zod";
 import {
-  ENGRAM_STATUSES,
-  ENGRAM_TYPES,
+  NOTE_STATUSES,
+  NOTE_TYPES,
   MAX_ALIAS_LENGTH,
   MAX_ALIASES,
   SOURCE_TYPES,
-  type EngramType,
+  type NoteType,
   type SourceType,
   type Status,
-} from "@engram/core";
+} from "@foretext/core";
 import {
   DEFAULT_CONTEXT_LIMIT,
   DEFAULT_SEARCH_LIMIT,
@@ -33,21 +33,21 @@ import { toOpencodeResult } from "./result.js";
 const scopeFilter = (description: string) =>
   z.enum(["project", "personal", "both"]).optional().describe(description);
 
-const engramTypes = ENGRAM_TYPES as [EngramType, ...EngramType[]];
-const engramStatuses = ENGRAM_STATUSES as [Status, ...Status[]];
+const noteTypes = NOTE_TYPES as [NoteType, ...NoteType[]];
+const noteStatuses = NOTE_STATUSES as [Status, ...Status[]];
 const sourceTypes = SOURCE_TYPES as [SourceType, ...SourceType[]];
 
 interface OpenCodeToolContext {
   readonly directory: string;
 }
 
-export const engramContextTool = {
+export const noteContextTool = {
   description:
     `Refresh the recorded memory digest for this workspace: decisions, pinned notes, gotchas, conventions. ` +
     `OpenCode can load relevant memory or a compact digest automatically for the current request. ` +
     `Use this tool for an overview, additional pages, or when automatic context is unavailable. ` +
     `Returns compact one-line entries (id, type, title, tags) with decisions and pinned entries first; ` +
-    `read a full entry with engram_show. Results are paginated - when truncated, the footer names the exact next call.`,
+    `read a full entry with foretext_show. Results are paginated - when truncated, the footer names the exact next call.`,
   args: {
     scope: scopeFilter(
       `Which memory scope to read. Default "both" (falls back to personal-only with a note outside a project).`,
@@ -65,21 +65,21 @@ export const engramContextTool = {
       .int()
       .min(MIN_CONTEXT_TOKENS)
       .optional()
-      .describe("Budget the digest text using Engram's versioned token accounting."),
+      .describe("Budget the digest text using Foretext's versioned token accounting."),
   },
   async execute(args: ContextOptions, context: OpenCodeToolContext) {
     return toOpencodeResult(
-      "Engram Context",
+      "Note Context",
       await runOpAtDirectory(context.directory, contextDigest(args)),
     );
   },
 };
 
-export const engramSearchTool = {
+export const noteSearchTool = {
   description:
-    `Keyword-search recorded engrams (tags score highest, then aliases, titles, types, bodies). ` +
+    `Keyword-search recorded notes (tags score highest, then aliases, titles, types, bodies). ` +
     `Use when you need specifics beyond the digest - "auth", "migrations", the name of a library. ` +
-    `Returns bounded matching snippets and relevance reasons framed as untrusted memory data, plus structured score summaries; read one with engram_show. Results are paginated. ` +
+    `Returns bounded matching snippets and relevance reasons framed as untrusted memory data, plus structured score summaries; read one with foretext_show. Results are paginated. ` +
     `Set explain to include matched fields and score contributions in metadata.`,
   args: {
     query: z
@@ -112,19 +112,19 @@ export const engramSearchTool = {
     context: OpenCodeToolContext,
   ) {
     return toOpencodeResult(
-      "Engram Search",
+      "Note Search",
       await runOpAtDirectory(context.directory, searchOp(args)),
     );
   },
 };
 
-export const engramShowTool = {
+export const noteShowTool = {
   description:
-    `Read one full engram by id (unique prefixes work, e.g. "12" for "0012"): frontmatter (type, tags, ` +
-    `dates, author, scope) plus the complete body. Use after engram_context or engram_search picked an ` +
+    `Read one full note by id (unique prefixes work, e.g. "12" for "0012"): frontmatter (type, tags, ` +
+    `dates, author, scope) plus the complete body. Use after foretext_context or foretext_search picked an ` +
     `entry worth reading. Very long bodies are sliced - the footer names the exact next call.`,
   args: {
-    id: z.string().describe('Engram id or unique prefix, e.g. "0012" or "12".'),
+    id: z.string().describe('Note id or unique prefix, e.g. "0012" or "12".'),
     scope: z
       .enum(["project", "personal"])
       .optional()
@@ -141,11 +141,11 @@ export const engramShowTool = {
     },
     context: OpenCodeToolContext,
   ) {
-    return toOpencodeResult("Engram Show", await runOpAtDirectory(context.directory, showOp(args)));
+    return toOpencodeResult("Note Show", await runOpAtDirectory(context.directory, showOp(args)));
   },
 };
 
-export const engramAddTool = {
+export const noteAddTool = {
   description:
     `Record a durable fact, decision, gotcha, or convention to shared memory. Use type "decision" for ` +
     `important choices (state the rationale and alternatives in the body), and record gotchas that cost ` +
@@ -161,7 +161,7 @@ export const engramAddTool = {
     title: z.string().describe("Short, descriptive title (one line)."),
     body: z.string().describe("Full content: rationale, context, details."),
     type: z
-      .enum(engramTypes)
+      .enum(noteTypes)
       .optional()
       .describe(`Entry kind. Default: the project config defaultType ("note" unless configured).`),
     scope: z
@@ -171,7 +171,7 @@ export const engramAddTool = {
     tags: z.array(z.string()).optional().describe('Searchable tags, e.g. ["auth", "deps"].'),
     pinned: z.boolean().optional().describe("Pin to the top of the digest for high-value entries."),
     status: z
-      .enum(engramStatuses)
+      .enum(noteStatuses)
       .optional()
       .describe(
         "Lifecycle status: active | superseded | archived. Optional; not set unless passed.",
@@ -206,7 +206,7 @@ export const engramAddTool = {
       .array(z.string())
       .optional()
       .describe(
-        'Exact engram ids in the same scope, e.g. ["0002"]. Replaces the whole list in this order; duplicates are rejected. Missing targets are advisory (a warning on check, not an error). Optional.',
+        'Exact note ids in the same scope, e.g. ["0002"]. Replaces the whole list in this order; duplicates are rejected. Missing targets are advisory (a warning on check, not an error). Optional.',
       ),
     aliases: z
       .array(z.string().max(MAX_ALIAS_LENGTH))
@@ -230,7 +230,7 @@ export const engramAddTool = {
     args: {
       title: string;
       body: string;
-      type?: EngramType;
+      type?: NoteType;
       scope?: "project" | "personal";
       tags?: string[];
       pinned?: boolean;
@@ -247,13 +247,13 @@ export const engramAddTool = {
     },
     context: OpenCodeToolContext,
   ) {
-    return toOpencodeResult("Engram Add", await runOpAtDirectory(context.directory, addOp(args)));
+    return toOpencodeResult("Note Add", await runOpAtDirectory(context.directory, addOp(args)));
   },
 };
 
-export const engramEditTool = {
+export const noteEditTool = {
   description:
-    `Update an existing engram by id (unique prefixes work). Ordinary fields (title, type, tags, body, ` +
+    `Update an existing note by id (unique prefixes work). Ordinary fields (title, type, tags, body, ` +
     `pinned, author) are replaced when passed and preserved when omitted. The six lifecycle fields ` +
     `(status, supersedes, reviewAfter, expires, sourceType, sourceRef) are three-state: a concrete ` +
     `value replaces, null clears, omission preserves. related is three-state the same way: an array ` +
@@ -263,13 +263,13 @@ export const engramEditTool = {
     `type, pin or unpin, or clear a lifecycle field after acting on it. Scope defaults to project ` +
     `inside a project and personal outside one.`,
   args: {
-    id: z.string().describe('Engram id or unique prefix, e.g. "0012" or "12". Required.'),
+    id: z.string().describe('Note id or unique prefix, e.g. "0012" or "12". Required.'),
     scope: z
       .enum(["project", "personal"])
       .optional()
       .describe("Where to edit. Default: project inside a project, personal otherwise."),
     title: z.string().optional().describe("New title. Omit to preserve."),
-    type: z.enum(engramTypes).optional().describe("Replace entry kind. Omit to preserve."),
+    type: z.enum(noteTypes).optional().describe("Replace entry kind. Omit to preserve."),
     tags: z
       .array(z.string())
       .optional()
@@ -278,7 +278,7 @@ export const engramEditTool = {
     pinned: z.boolean().optional().describe("True pins, false unpins. Omit to preserve."),
     author: z.string().optional().describe("Replace author. Omit to preserve."),
     status: z
-      .enum(engramStatuses)
+      .enum(noteStatuses)
       .nullable()
       .optional()
       .describe("Lifecycle status: active | superseded | archived. Null clears; omit to preserve."),
@@ -348,7 +348,7 @@ export const engramEditTool = {
       id: string;
       scope?: "project" | "personal";
       title?: string;
-      type?: EngramType;
+      type?: NoteType;
       tags?: string[];
       body?: string;
       pinned?: boolean;
@@ -366,6 +366,6 @@ export const engramEditTool = {
     },
     context: OpenCodeToolContext,
   ) {
-    return toOpencodeResult("Engram Edit", await runOpAtDirectory(context.directory, editOp(args)));
+    return toOpencodeResult("Note Edit", await runOpAtDirectory(context.directory, editOp(args)));
   },
 };

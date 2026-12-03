@@ -12,12 +12,12 @@ let home: string;
 let file: string;
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), "engram-stats-"));
-  const dir = join(home, ".engram", "stats");
+  home = mkdtempSync(join(tmpdir(), "foretext-stats-"));
+  const dir = join(home, ".foretext", "stats");
   mkdirSync(dir, { recursive: true });
   file = join(dir, "events.json");
   vi.stubEnv("HOME", home);
-  vi.stubEnv("ENGRAM_STATS", "on");
+  vi.stubEnv("FORETEXT_STATS", "on");
 });
 
 afterEach(() => {
@@ -86,7 +86,7 @@ it("serializes concurrent recording with disable and clear", async () => {
     }),
   );
   expect(await read()).toMatchObject({ state: "empty", collection: "disabled", events: 0 });
-  vi.stubEnv("ENGRAM_STATS", "off");
+  vi.stubEnv("FORETEXT_STATS", "off");
   await Effect.runPromise(changeStats("enable"));
   await Effect.runPromise(recordUsage(search()));
   expect(await read()).toMatchObject({ collection: "disabled", events: 0 });
@@ -94,7 +94,7 @@ it("serializes concurrent recording with disable and clear", async () => {
 });
 
 it("returns on a stalled write and leaves cleanup to the writer that holds the lock", async () => {
-  const lock = join(home, ".engram", "stats", ".lock");
+  const lock = join(home, ".foretext", "stats", ".lock");
   const { writeFile: realWriteFile } =
     await vi.importActual<typeof import("node:fs/promises")>("node:fs/promises");
   let notifyStarted!: () => void;

@@ -5,7 +5,7 @@ describe("projectReadmeContent", () => {
   it("describes the file format and agent usage", () => {
     const md = projectReadmeContent(true);
     expect(md).toContain("File format");
-    expect(md).toContain("engram context");
+    expect(md).toContain("foretext context");
     expect(md).toContain("type: decision");
     expect(md).toContain("never invent an id");
   });
@@ -41,9 +41,9 @@ describe("projectReadmeContent", () => {
 describe("injectSnippet", () => {
   it("tells agents how to use the CLI", () => {
     const s = injectSnippet();
-    expect(s).toContain("engram context");
-    expect(s).toContain("engram search");
-    expect(s).toContain("engram add");
+    expect(s).toContain("foretext context");
+    expect(s).toContain("foretext search");
+    expect(s).toContain("foretext add");
     expect(s).toContain("--scope personal");
   });
   it("warns agents never to hand-write files or guess ids", () => {

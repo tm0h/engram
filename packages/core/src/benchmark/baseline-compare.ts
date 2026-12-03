@@ -33,7 +33,7 @@
  * Not exported from packages/core/src/index.ts: benchmark scaffold, must
  * not affect the CLI bundle.
  */
-import { CORPUS_CATEGORIES } from "@engram/core/corpus";
+import { CORPUS_CATEGORIES } from "@foretext/core/corpus";
 import { byIdAsc, canonicalizeKValues, round6 } from "./metrics.js";
 
 /** One per-case row of the benchmark JSON (baseline and live share it). */

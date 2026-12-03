@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { MainLive, projectConfigPath, projectEngramsDir } from "@engram/core";
+import { MainLive, projectConfigPath, projectNotesDir } from "@foretext/core";
 import { searchCommand } from "../src/commands/search.js";
 
 describe("search JSON and explanations", () => {
@@ -14,8 +14,8 @@ describe("search JSON and explanations", () => {
   beforeEach(() => {
     original = process.cwd();
     originalHome = process.env.HOME;
-    root = fs.mkdtempSync(path.join(os.tmpdir(), "engram-search-json-"));
-    fs.mkdirSync(projectEngramsDir(root), { recursive: true });
+    root = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-search-json-"));
+    fs.mkdirSync(projectNotesDir(root), { recursive: true });
     fs.writeFileSync(
       projectConfigPath(root),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
@@ -25,18 +25,18 @@ describe("search JSON and explanations", () => {
       ["0002", "Other", "auth private detail"],
     ]) {
       fs.writeFileSync(
-        path.join(projectEngramsDir(root), `${id}-entry.md`),
+        path.join(projectNotesDir(root), `${id}-entry.md`),
         `---\nid: "${id}"\ntitle: ${title}\ntype: note\ntags: []\nscope: project\ncreated: 2026-01-01T00:00:00.000Z\nupdated: 2026-01-01T00:00:00.000Z\n---\n${body}\n`,
       );
     }
     process.chdir(root);
     const taskHome = path.join(root, "test-home");
-    fs.mkdirSync(path.join(taskHome, ".engram", "engrams"), { recursive: true });
+    fs.mkdirSync(path.join(taskHome, ".foretext", "notes"), { recursive: true });
     const personal = fs
-      .readFileSync(path.join(projectEngramsDir(root), "0001-entry.md"), "utf8")
+      .readFileSync(path.join(projectNotesDir(root), "0001-entry.md"), "utf8")
       .replace("scope: project", "scope: personal")
       .replace("Auth choice", "Auth personal");
-    fs.writeFileSync(path.join(taskHome, ".engram", "engrams", "0001-personal.md"), personal);
+    fs.writeFileSync(path.join(taskHome, ".foretext", "notes", "0001-personal.md"), personal);
     process.env.HOME = taskHome;
     lines = [];
     vi.spyOn(console, "log").mockImplementation((...args) => {

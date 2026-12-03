@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -238,7 +246,7 @@ assert.ok(tasks.length > 0, "Unknown task");
 assert.equal(new Set(corpus.map(({ id }) => id)).size, corpus.length);
 const bin = realpathSync(values.bin);
 const output = resolve(values.output);
-const root = mkdtempSync(join(tmpdir(), "engram-application-"));
+const root = mkdtempSync(join(tmpdir(), "foretext-application-"));
 const rows: Row[] = [];
 const fixtureMemory: Record<string, string[]> = {};
 let cliVersion: string;
@@ -246,8 +254,8 @@ let cliVersion: string;
 try {
   process.env.HOME = join(root, "home");
   process.env.XDG_CONFIG_HOME = join(root, "config");
-  process.env.ENGRAM_STATS = "off";
-  delete process.env.ENGRAM_DEBUG;
+  process.env.FORETEXT_STATS = "off";
+  delete process.env.FORETEXT_DEBUG;
   mkdirSync(process.env.HOME);
   for (const task of tasks) {
     const cwd = join(root, task.id);
@@ -261,11 +269,16 @@ try {
     cliVersion ??= cli("--version").trim();
     execFileSync("git", ["init", "--quiet", cwd]);
     cli("init", "--untracked");
+    const currentStore = join(cwd, ".foretext");
+    const store = existsSync(join(currentStore, "config.json"))
+      ? currentStore
+      : join(cwd, ".engram");
+    const notesDirectory = existsSync(join(store, "notes")) ? "notes" : "engrams";
     const memories = [...task.memories, distractor];
     const ids = memories.map((memory, index) => {
       const id = String(index + 1).padStart(4, "0");
       writeFileSync(
-        join(cwd, ".engram", "engrams", id + "-fixture.md"),
+        join(store, notesDirectory, id + "-fixture.md"),
         [
           "---",
           `id: ${JSON.stringify(id)}`,

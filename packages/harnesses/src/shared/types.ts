@@ -1,14 +1,14 @@
 /** Serializable types shared by every harness adapter (pi tools, CLI, …). */
-import type { EngramType, Scope, SourceType, Status } from "@engram/core";
+import type { NoteType, Scope, SourceType, Status } from "@foretext/core";
 
 /** Scope selection for read ops: one scope or both. */
 export type ScopeFilter = Scope | "both";
 
 /** One digest line's data. */
-export interface EngramLine {
+export interface NoteLine {
   readonly id: string;
   readonly title: string;
-  readonly type: EngramType;
+  readonly type: NoteType;
   readonly tags: ReadonlyArray<string>;
   readonly pinned: boolean;
   readonly scope: Scope;
@@ -61,7 +61,7 @@ export interface LinksOptions {
 export interface AddOptions {
   readonly title: string;
   readonly body: string;
-  readonly type?: EngramType;
+  readonly type?: NoteType;
   readonly scope?: Scope;
   readonly tags?: ReadonlyArray<string>;
   readonly pinned?: boolean;
@@ -87,7 +87,7 @@ export interface AddOptions {
   readonly confirmWrite?: boolean;
 }
 
-/** Edit an existing engram (see EngramPatch for the exact contract).
+/** Edit an existing note (see NotePatch for the exact contract).
  *
  * Ordinary fields (title, type, tags, body, pinned, author): omitted means
  * unchanged. The six lifecycle fields are three-state: omitted/undefined
@@ -100,7 +100,7 @@ export interface EditOptions {
   readonly id: string;
   readonly scope?: Scope;
   readonly title?: string;
-  readonly type?: EngramType;
+  readonly type?: NoteType;
   readonly tags?: ReadonlyArray<string>;
   readonly body?: string;
   readonly pinned?: boolean;

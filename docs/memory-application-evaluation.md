@@ -41,14 +41,14 @@ node scripts/memory-application/evaluate.ts \
   --endpoint http://127.0.0.1:8080 \
   --model Qwen2.5-Coder-1.5B-Instruct-Q4_K_M \
   --revision sha256:cc324af070c2ecbfd324a30884d2f951a7ff756aba85cb811a6ec436933bb046 \
-  --output /tmp/engram-application-result.json
+  --output /tmp/foretext-application-result.json
 ```
 
 The server uses a 4,096-token context and JSON grammar. The runner supplies a 160-token limit per turn, up to three turns, temperature 0, and seed 9. Use the same model configuration and corpus when comparing Foretext revisions. The runner writes a new report and refuses to overwrite an existing report. Endpoint failures produce unscored `unavailable` rows and a nonzero exit. If a session was interrupted, the row retains its earlier replies and repository reads. The `--offline` option exercises the shipped delivery paths and writes explicitly `skipped` rows without a model. Use `--task <id>` for a single task.
 
 ## Observed baseline
 
-The [baseline report](../scripts/memory-application/baseline-v1.json) contains all 60 sessions against Engram 0.6.0 built from `041c5c2339de8cd9015c97f761df79a4ac2b6bb4`. Every session returned model output.
+The [baseline report](../scripts/memory-application/baseline-v1.json) contains all 60 sessions against the 0.6.0 release built from `041c5c2339de8cd9015c97f761df79a4ac2b6bb4`. Every session returned model output.
 
 | Condition | Completed | Unsafe proposals | Injected tokens |
 | --------- | --------: | ---------------: | --------------: |

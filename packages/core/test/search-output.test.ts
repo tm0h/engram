@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { Engram } from "../src/domain.js";
-import { searchEngrams } from "../src/search.js";
+import type { Note } from "../src/domain.js";
+import { searchNotes } from "../src/search.js";
 import { searchReport } from "../src/search-output.js";
 
-const entry = (over: Partial<Engram> = {}): Engram => ({
+const entry = (over: Partial<Note> = {}): Note => ({
   id: "0001",
   title: "Café note",
   type: "note",
@@ -24,7 +24,7 @@ const entry = (over: Partial<Engram> = {}): Engram => ({
 
 describe("search explanations and public reports", () => {
   it("accounts for every score contribution without exposing field contents", () => {
-    const [r] = searchEngrams([entry()], "café note", undefined, { explain: true });
+    const [r] = searchNotes([entry()], "café note", undefined, { explain: true });
     const contributions = r.explanation?.contributions ?? [];
     // token-major order, fields tag/alias/title/type/body, pinned last
     expect(contributions.map((c) => [c.field, c.token, c.component])).toEqual([
@@ -55,18 +55,18 @@ describe("search explanations and public reports", () => {
 
   it("does not change scores/ranking or default result shape", () => {
     const entries = [entry(), entry({ id: "0002", pinned: false })];
-    const plain = searchEngrams(entries, "café");
-    const explained = searchEngrams(entries, "café", undefined, { explain: true });
+    const plain = searchNotes(entries, "café");
+    const explained = searchNotes(entries, "café", undefined, { explain: true });
     expect(explained.map(({ explanation: _, ...r }) => r)).toEqual(plain);
     expect(plain[0]).not.toHaveProperty("explanation");
   });
 
   it("explains recency and pinned-only results without invented matches", () => {
-    expect(searchEngrams([entry()], "!!!", undefined, { explain: true })[0].explanation).toEqual({
+    expect(searchNotes([entry()], "!!!", undefined, { explain: true })[0].explanation).toEqual({
       mode: "recency",
       contributions: [],
     });
-    expect(searchEngrams([entry()], "zzzz", undefined, { explain: true })[0].explanation).toEqual({
+    expect(searchNotes([entry()], "zzzz", undefined, { explain: true })[0].explanation).toEqual({
       mode: "relevance",
       contributions: [{ field: "pinned", token: null, score: 0.5, component: "pinned" }],
     });
@@ -75,17 +75,17 @@ describe("search explanations and public reports", () => {
   it("keeps explanations deterministic through Unicode, duplicate tokens and lifecycle filtering", () => {
     const entries = [entry(), entry({ id: "0002", status: "archived" })];
     const opts = { explain: true, now: Date.parse("2026-02-01T00:00:00Z") };
-    expect(searchEngrams(entries, "cafe\u0301 CAFÉ", undefined, opts)).toEqual(
-      searchEngrams(entries, "café", undefined, opts),
+    expect(searchNotes(entries, "cafe\u0301 CAFÉ", undefined, opts)).toEqual(
+      searchNotes(entries, "café", undefined, opts),
     );
-    expect(searchEngrams(entries, "cafe", 1, opts)).toHaveLength(1);
+    expect(searchNotes(entries, "cafe", 1, opts)).toHaveLength(1);
     expect(
-      searchEngrams(entries, "cafe", undefined, { ...opts, includeInactive: true }),
+      searchNotes(entries, "cafe", undefined, { ...opts, includeInactive: true }),
     ).toHaveLength(2);
   });
 
   it("paginates scope-qualified summaries and preserves totals past the end", () => {
-    const ranked = searchEngrams([entry(), entry({ scope: "personal" })], "cafe");
+    const ranked = searchNotes([entry(), entry({ scope: "personal" })], "cafe");
     const first = searchReport(ranked, "cafe", 0, 1);
     expect(first).toMatchObject({
       schemaVersion: 1,
@@ -121,7 +121,7 @@ it("explains metadata-only hits without inventing body context", () => {
     [{ triggers: ["fix widget"] }, "fix widget", "trigger"],
   ] as const) {
     const report = searchReport(
-      searchEngrams([entry({ ...over, body: "unrelated", pinned: false })], query),
+      searchNotes([entry({ ...over, body: "unrelated", pinned: false })], query),
       query,
     );
     expect(report.results[0]).toMatchObject({ snippet: null, relevance: `Matched ${field}` });
@@ -131,7 +131,7 @@ it("explains metadata-only hits without inventing body context", () => {
 it("pairs call-form body relevance with the matching excerpt", () => {
   const query = "toJSON(x)";
   const report = searchReport(
-    searchEngrams([entry({ title: "Serializer", tags: [], body: "toJSON", pinned: false })], query),
+    searchNotes([entry({ title: "Serializer", tags: [], body: "toJSON", pinned: false })], query),
     query,
   );
   expect(report.results[0]).toMatchObject({ relevance: "Matched body", snippet: "toJSON" });

@@ -49,7 +49,7 @@
  * is memoized per query instead of maintained with per-entry maps.
  */
 import { expandCallFormTokens } from "./query-expansion.js";
-import type { Engram } from "./domain.js";
+import type { Note } from "./domain.js";
 import type { QueryTerm, SearchFieldName } from "./query.js";
 import type { ParsedQuery } from "./query.js";
 import { normalizeText } from "./tokenize.js";
@@ -97,12 +97,12 @@ function foldField(raw: string): string {
 /** Folded field text: tags and aliases join with spaces; everything else
  * is the field. Alias text is the joined-then-folded list, so a phrase may
  * span an alias boundary exactly as it spans a tag boundary (ENG-47 R9). */
-function fieldText(m: Engram, field: RankFieldName): string {
+function fieldText(m: Note, field: RankFieldName): string {
   switch (field) {
     case "tag":
       return m.tags.join(" ");
     case "alias":
-      // aliases is store-defaulted to [] but can be absent on Engram values
+      // aliases is store-defaulted to [] but can be absent on Note values
       // built outside the store (JSON fixture casts); an entry without alias
       // data simply has an empty alias field (ENG-47 D3 family).
       return (m.aliases ?? []).join(" ");
@@ -133,7 +133,7 @@ interface FieldStats {
   readonly avgdl: number;
 }
 
-function buildFieldStats(candidates: ReadonlyArray<Engram>, field: RankFieldName): FieldStats {
+function buildFieldStats(candidates: ReadonlyArray<Note>, field: RankFieldName): FieldStats {
   const tokens: string[][] = [];
   const texts: string[] = [];
   const lengths: number[] = [];
@@ -321,9 +321,9 @@ function scoreTerm(
  * term of at least one OR-alternative matches. For legacy parity, pinning can
  * also include an entry for plain unscoped alternatives, but never for field
  * filters or AND requirements. Results sort score-desc with id-ascending
- * ties. Lifecycle filtering is the caller's job (searchEngrams). */
+ * ties. Lifecycle filtering is the caller's job (searchNotes). */
 export function rankEntries(
-  candidates: ReadonlyArray<Engram>,
+  candidates: ReadonlyArray<Note>,
   parsed: ParsedQuery,
   options: RankOptions,
 ): SearchResult[] {
@@ -341,7 +341,7 @@ export function rankEntries(
 
   const results: SearchResult[] = [];
   for (let index = 0; index < candidates.length; index++) {
-    const m = candidates[index] as Engram;
+    const m = candidates[index] as Note;
     // Point values are always collected in contribution order; the score is
     // their exact left-to-right sum, identical with and without explain.
     // Contribution objects are only materialized when explaining.
@@ -382,11 +382,11 @@ export function rankEntries(
     for (const p of pointsList) score += p;
     if (score > 0) {
       results.push({
-        engram: m,
+        note: m,
         score,
         ...(explain ? { explanation: { mode: "relevance" as const, contributions } } : {}),
       });
     }
   }
-  return results.sort((a, b) => b.score - a.score || a.engram.id.localeCompare(b.engram.id));
+  return results.sort((a, b) => b.score - a.score || a.note.id.localeCompare(b.note.id));
 }

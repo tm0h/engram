@@ -1,9 +1,9 @@
 /**
- * @engram/core — the engram engine.
+ * @foretext/core — the note engine.
  *
  * Pure library: domain models, stores, config, search, and rendering.
  * Any harness (CLI, editor plugin, review bot) can embed this; the
- * `engram` CLI in `packages/cli` is just one consumer.
+ * `note` CLI in `packages/cli` is just one consumer.
  */
 export * from "./domain.js";
 export * from "./errors.js";

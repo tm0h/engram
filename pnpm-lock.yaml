@@ -105,10 +105,10 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.0.0-rc.108(effect@4.0.0-rc.108)(ioredis@5.11.1)
-      '@engram/core':
+      '@foretext/core':
         specifier: workspace:*
         version: link:../core
-      '@engram/harnesses':
+      '@foretext/harnesses':
         specifier: workspace:*
         version: link:../harnesses
 
@@ -139,7 +139,7 @@ importers:
       '@earendil-works/pi-ai':
         specifier: ^0.84.2
         version: 0.84.2(ws@8.21.3)(zod@4.4.3)
-      '@engram/core':
+      '@foretext/core':
         specifier: workspace:*
         version: link:../core
       effect:

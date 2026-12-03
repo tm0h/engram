@@ -1,8 +1,9 @@
-import type { FileImportSource, ImportFormat, ImportProposal } from "@engram/core";
+import type { FileImportSource, ImportFormat, ImportProposal } from "@foretext/core";
 
-export const DIGEST_ID = "engram-memory-digest";
+export const DIGEST_ID = "foretext-memory-digest";
 export const DIGEST_BEGIN = "<!-- BEGIN: " + DIGEST_ID + " -->";
 export const DIGEST_END = "<!-- END: " + DIGEST_ID + " -->";
+const LEGACY_DIGEST_ID = "engram-memory-digest";
 
 const conventionHeading =
   /^(?:conventions|coding (?:style|standards|conventions)|style guide|development conventions|project conventions|repository guidelines|guidelines)$/i;
@@ -30,7 +31,7 @@ export function supportedImportFormat(
   return !format || format === detected ? detected : undefined;
 }
 
-const managedMarker = /^<!-- (BEGIN|END): (engram-[\w-]+) -->$/;
+const managedMarker = /^<!-- (BEGIN|END): ((?:foretext|engram)-[\w-]+) -->$/;
 const heading = /^ {0,3}(#{1,6})[\t ]+(\S.*)$/;
 const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/;
 
@@ -39,28 +40,35 @@ function closesFence(open: string, delimiter: RegExpExecArray): boolean {
 }
 
 /** Refuse to interpret marker-shaped user examples as a managed section. */
-export function hasUnsafeDigestSection(text: string): boolean {
+export function normalizeDigestSection(text: string): string | undefined {
   let inFence: string | undefined;
-  let inDigest = false;
-  for (const line of text.split("\n")) {
-    if (line.includes(DIGEST_ID) && /<!--.*(?:BEGIN|END)/i.test(line)) {
-      const marker = line.trim();
+  let digestId: string | undefined;
+  const lines = text.split("\n");
+  for (const [index, line] of lines.entries()) {
+    if (
+      (line.includes(DIGEST_ID) || line.includes(LEGACY_DIGEST_ID)) &&
+      /<!--.*(?:BEGIN|END)/i.test(line)
+    ) {
+      const marker = managedMarker.exec(line.trim());
       if (
         inFence ||
         !/^ {0,3}<!--/.test(line) ||
-        (marker !== DIGEST_BEGIN && marker !== DIGEST_END)
+        !marker ||
+        (marker[2] !== DIGEST_ID && marker[2] !== LEGACY_DIGEST_ID)
       )
-        return true;
-      inDigest = marker === DIGEST_BEGIN;
+        return undefined;
+      if (marker[1] === "BEGIN" ? digestId !== undefined : digestId !== marker[2]) return undefined;
+      digestId = marker[1] === "BEGIN" ? marker[2] : undefined;
+      lines[index] = line.replace(LEGACY_DIGEST_ID, DIGEST_ID);
       continue;
     }
-    if (inDigest) continue;
+    if (digestId !== undefined) continue;
     const delimiter = fence.exec(line);
     if (!delimiter) continue;
     if (!inFence) inFence = delimiter[1];
     else if (closesFence(inFence, delimiter)) inFence = undefined;
   }
-  return inFence !== undefined;
+  return inFence === undefined && digestId === undefined ? lines.join("\n") : undefined;
 }
 
 export function parseImportMarkdown(

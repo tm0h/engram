@@ -10,7 +10,7 @@ const home = join(root, "hermes");
 const profile = join(home, "profiles", "work");
 const checkout = join(root, "project checkout");
 const config = join(profile, "config.yaml");
-const skill = join(profile, "skills", "engram-project-memory", "SKILL.md");
+const skill = join(profile, "skills", "foretext-project-memory", "SKILL.md");
 const user = join(profile, "memories", "USER.md");
 const native = join(profile, "memories", "MEMORY.md");
 const personal = join(home, "memories", "MEMORY.md");
@@ -37,7 +37,7 @@ function run(command: string, args: string[], status = 0) {
   return result;
 }
 const install = (...args: string[]) => run(bin, ["install", "hermes", "--root", profile, ...args]);
-const engram = (...args: string[]) => run(bin, args).stdout;
+const note = (...args: string[]) => run(bin, args).stdout;
 const expectPreserved = (configContents: string) => {
   assert.equal(read(config), configContents);
   assert.equal(read(user), "Work profile user preferences.\n");
@@ -48,13 +48,13 @@ const expectPreserved = (configContents: string) => {
 };
 
 assert.match(run(bin, ["install", "hermes", "--yes"], 1).stderr, /--root/);
-assert.match(install("--dry-run").stdout, /write skills\/engram-project-memory\/SKILL\.md/);
+assert.match(install("--dry-run").stdout, /write skills\/foretext-project-memory\/SKILL\.md/);
 assert.equal(existsSync(join(profile, "skills")), false);
 expectPreserved(settings);
 
 assert.match(install("--yes").stdout, /Installed 1 change\(s\) for hermes/);
 const installed = read(skill);
-assert.match(installed, /^---\nname: engram-project-memory\ndescription: [^\n]+\n---\n/);
+assert.match(installed, /^---\nname: foretext-project-memory\ndescription: [^\n]+\n---\n/);
 assert.match(install("--status").stdout, /SKILL\.md: current/);
 assert.match(installed, /local shell outside Hermes/);
 assert.match(installed, /Never execute these commands through Hermes tools/);
@@ -64,9 +64,9 @@ expectPreserved(settings);
 
 // The skill is static guidance. Run its commands as the user in a separate shell.
 run("git", ["init", "-q"]);
-engram("init", "--tracked");
+note("init", "--tracked");
 assert.match(
-  engram(
+  note(
     "add",
     "--scope",
     "project",
@@ -77,7 +77,7 @@ assert.match(
   ),
   /Idempotent retry policy/,
 );
-engram(
+note(
   "add",
   "--scope",
   "personal",
@@ -86,30 +86,30 @@ engram(
   "--",
   "Personal retry detail.",
 );
-const canonical = join(checkout, ".engram", "engrams");
+const canonical = join(checkout, ".foretext", "notes");
 const entries = readdirSync(canonical);
 assert.equal(entries.length, 1);
 const memory = join(canonical, entries[0]);
 const recorded = read(memory);
 const id = /^id:\s*(\S+)/m.exec(recorded)?.[1];
 assert.ok(id);
-run("git", ["add", ".engram"]);
-assert.match(run("git", ["ls-files", ".engram/engrams"]).stdout, /idempotent-retry-policy\.md/);
-const results = engram("search", "--scope", "project", "--limit", "5", "--", "retry");
+run("git", ["add", ".foretext"]);
+assert.match(run("git", ["ls-files", ".foretext/notes"]).stdout, /idempotent-retry-policy\.md/);
+const results = note("search", "--scope", "project", "--limit", "5", "--", "retry");
 assert.match(results, /Idempotent retry policy/);
 assert.doesNotMatch(results, /Personal retry note/);
-assert.match(engram("show", "--scope", "project", id), /EXTERNALLY-NOT-VISIBLE retry detail/);
+assert.match(note("show", "--scope", "project", id), /EXTERNALLY-NOT-VISIBLE retry detail/);
 assert.equal(read(skill), installed);
 
 const candidate = JSON.parse(
   run(process.execPath, [pendingFixture, "write", "project", "Hermes fixture"]).stdout,
 );
-const queued = join(checkout, ".engram", "pending", candidate.id + ".json");
+const queued = join(checkout, ".foretext", "pending", candidate.id + ".json");
 const pending = read(queued);
-assert.match(engram("pending", "list", "--scope", "project"), /Hermes fixture/);
-assert.match(engram("pending", "show", "--scope", "project", candidate.id), /Hermes fixture/);
+assert.match(note("pending", "list", "--scope", "project"), /Hermes fixture/);
+assert.match(note("pending", "show", "--scope", "project", candidate.id), /Hermes fixture/);
 const preview = JSON.parse(
-  engram("pending", "approve", "--scope", "project", "--dry-run", candidate.id, "--json"),
+  note("pending", "approve", "--scope", "project", "--dry-run", candidate.id, "--json"),
 );
 assert.equal(preview.results[0].status, "preview");
 assert.match(preview.results[0].markdown, /Hermes fixture/);
@@ -118,7 +118,7 @@ assert.equal(read(queued), pending);
 
 const editedConfig = settings + "# User edit after installation.\n";
 writeFileSync(config, editedConfig);
-const sibling = join(profile, "skills", "engram-project-memory", "notes.txt");
+const sibling = join(profile, "skills", "foretext-project-memory", "notes.txt");
 writeFileSync(sibling, "Keep this unrelated file.\n");
 assert.match(install("--yes").stdout, /already up to date/);
 const editedSkill = installed + "\nUser edit.\n";
@@ -131,7 +131,7 @@ for (const args of [[], ["--uninstall"]]) {
 writeFileSync(skill, installed);
 assert.match(
   install("--uninstall", "--dry-run").stdout,
-  /remove skills\/engram-project-memory\/SKILL\.md/,
+  /remove skills\/foretext-project-memory\/SKILL\.md/,
 );
 assert.equal(read(skill), installed);
 assert.match(install("--uninstall", "--yes").stdout, /Uninstalled 1 change\(s\) for hermes/);

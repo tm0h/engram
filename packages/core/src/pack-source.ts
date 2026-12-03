@@ -1,5 +1,5 @@
 import { Schema } from "effect";
-import type { Engram } from "./domain.js";
+import type { Note } from "./domain.js";
 
 export const packSlug = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const packEntryPath = /^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+\.json$/;
@@ -39,7 +39,7 @@ export const parsePackRejection = (file: string) =>
     ),
   );
 
-export const canonicalPackSource = (entry: Engram) =>
+export const canonicalPackSource = (entry: Note) =>
   entry.sourceType === "file" && entry.sourceRef
     ? parseIdentity(
         /^pack:([a-z0-9][a-z0-9-]{0,63})@([1-9]\d{0,8})\/([a-z0-9][a-z0-9-]{0,63})#([a-f0-9]{64})$/.exec(

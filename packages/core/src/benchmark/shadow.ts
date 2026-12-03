@@ -24,31 +24,31 @@
  * not affect the CLI bundle. The direct-invocation CLI lives in
  * benchmark/shadow-cli.ts and never writes into the repo tree.
  */
-import type { Engram } from "../domain.js";
+import type { Note } from "../domain.js";
 import { parseTimestamp } from "../util.js";
-import { searchEngramsLegacy } from "../search.js";
-import { evaluateCase } from "@engram/core/corpus";
-import type { CorpusCase } from "@engram/core/corpus";
+import { searchNotesLegacy } from "../search.js";
+import { evaluateCase } from "@foretext/core/corpus";
+import type { CorpusCase } from "@foretext/core/corpus";
 import { byIdAsc, percentileNearestRank } from "./metrics.js";
 import { runBenchmark } from "./runner.js";
 import type { BenchmarkResult, EvaluateFn, RunConfig, RunInput } from "./types.js";
 
 /** The pre-ENG-18 evaluation seam: `evaluateCase`'s pinned procedure over
- * `searchEngramsLegacy` (scope filter, includeInactive, fixed per-case
+ * `searchNotesLegacy` (scope filter, includeInactive, fixed per-case
  * instant). Used as the "before" side of the shadow comparison; the
  * production `evaluateCase` is the "after" side. */
 export const evaluateCaseLegacy: EvaluateFn = (
-  engrams: ReadonlyArray<Engram>,
+  notes: ReadonlyArray<Note>,
   c: CorpusCase,
   defaultNowMs?: number,
 ) => {
-  const scoped = engrams.filter((e) => e.scope === c.scope);
+  const scoped = notes.filter((e) => e.scope === c.scope);
   const fromCase = c.now !== undefined ? parseTimestamp(c.now) : undefined;
   const nowMs = fromCase ?? defaultNowMs;
   if (nowMs === undefined) {
     throw new Error(`case ${c.id} has no fixed timestamp; refusing to read the wall clock`);
   }
-  return searchEngramsLegacy(scoped, c.query, c.limit, {
+  return searchNotesLegacy(scoped, c.query, c.limit, {
     includeInactive: c.includeInactive ?? false,
     now: nowMs,
   });

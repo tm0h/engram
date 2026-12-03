@@ -1,16 +1,16 @@
-/** `engram edit <id>` — modify an existing engram via flags, --stdin, or $EDITOR. */
+/** `foretext edit <id>` — modify an existing note via flags, --stdin, or $EDITOR. */
 import { Effect } from "effect";
 import chalk from "chalk";
-import { EngramStore } from "@engram/core";
-import { ConfigRepo } from "@engram/core";
-import { resolveScope } from "@engram/core";
-import { ENGRAM_TYPES } from "@engram/core";
-import type { Engram, EngramPatch, EngramType } from "@engram/core";
-import { InvalidTypeError, ValidationError } from "@engram/core";
+import { NoteStore } from "@foretext/core";
+import { ConfigRepo } from "@foretext/core";
+import { resolveScope } from "@foretext/core";
+import { NOTE_TYPES } from "@foretext/core";
+import type { Note, NotePatch, NoteType } from "@foretext/core";
+import { InvalidTypeError, ValidationError } from "@foretext/core";
 import { isInteractive, openEditor } from "../interactive.js";
-import type { EditedEngram } from "../interactive.js";
+import type { EditedNote } from "../interactive.js";
 import { resolveScanOptions, reportScanOutcome } from "../scanPolicy.js";
-import { parseTags, splitAliasList, validateAliases } from "@engram/core";
+import { parseTags, splitAliasList, validateAliases } from "@foretext/core";
 import { readStdin, out } from "../io.js";
 import { checkLifecycleConflicts, checkLifecycleValues } from "../lifecycle.js";
 import type {
@@ -47,16 +47,16 @@ export interface EditOptions extends LifecycleValueFlags, LifecycleClearFlags {
   readonly confirmWrite?: boolean;
 }
 
-const checkType = (t?: string): Effect.Effect<EngramType | undefined, InvalidTypeError> => {
+const checkType = (t?: string): Effect.Effect<NoteType | undefined, InvalidTypeError> => {
   if (!t) return Effect.succeed(undefined);
-  const lower = t.toLowerCase() as EngramType;
-  return ENGRAM_TYPES.includes(lower)
+  const lower = t.toLowerCase() as NoteType;
+  return NOTE_TYPES.includes(lower)
     ? Effect.succeed(lower)
     : Effect.fail(new InvalidTypeError({ type: t }));
 };
 
-/** A writable view of EngramPatch for constructing patch objects. */
-type PatchDraft = { -readonly [K in keyof EngramPatch]?: EngramPatch[K] };
+/** A writable view of NotePatch for constructing patch objects. */
+type PatchDraft = { -readonly [K in keyof NotePatch]?: NotePatch[K] };
 
 /** Flag-driven lifecycle patch: a clear flag wins its field (null = clear),
  * otherwise a validated value replaces it, otherwise the field is omitted
@@ -64,7 +64,7 @@ type PatchDraft = { -readonly [K in keyof EngramPatch]?: EngramPatch[K] };
 const lifecyclePatchFromFlags = (
   values: CheckedLifecycleValues,
   clears: LifecycleClearFlags,
-): Partial<EngramPatch> => {
+): Partial<NotePatch> => {
   const patch: PatchDraft = {};
   if (clears.clearStatus === true) patch.status = null;
   else if (values.status !== undefined) patch.status = values.status;
@@ -84,10 +84,7 @@ const lifecyclePatchFromFlags = (
 /** Editor-driven lifecycle patch: a changed value replaces it; a removed or
  * blanked line on a field that had a value is an explicit clear (null);
  * unchanged fields are omitted so they are preserved. */
-const lifecyclePatchFromEditor = (
-  mem: Engram,
-  next: CheckedLifecycleValues,
-): Partial<EngramPatch> => {
+const lifecyclePatchFromEditor = (mem: Note, next: CheckedLifecycleValues): Partial<NotePatch> => {
   const patch: PatchDraft = {};
   if (next.status === undefined) {
     if (mem.status !== undefined) patch.status = null;
@@ -120,7 +117,7 @@ const lifecyclePatchFromEditor = (
  *                    save of [] renders blank) and clears a populated list
  *   changed list  -> replaces the whole list
  * Flags still clear any state via --clear-related. */
-const relatedPatchFromEditor = (mem: Engram, edited: EditedEngram): Partial<EngramPatch> => {
+const relatedPatchFromEditor = (mem: Note, edited: EditedNote): Partial<NotePatch> => {
   if (edited.relatedDeleted === true) {
     return mem.related !== undefined ? { related: null } : {};
   }
@@ -141,7 +138,7 @@ const relatedPatchFromEditor = (mem: Engram, edited: EditedEngram): Partial<Engr
  * state on the model. Unchanged preserves, changed replaces; a replacement
  * array may carry empty comma members, which the core boundary rejects with
  * the flag wording. */
-const aliasesPatchFromEditor = (mem: Engram, edited: EditedEngram): Partial<EngramPatch> => {
+const aliasesPatchFromEditor = (mem: Note, edited: EditedNote): Partial<NotePatch> => {
   const next = edited.aliases;
   if (next === undefined) {
     return mem.aliases.length > 0 ? { aliases: null } : {};
@@ -153,7 +150,7 @@ const aliasesPatchFromEditor = (mem: Engram, edited: EditedEngram): Partial<Engr
 
 export const editCommand = (id: string, opts: EditOptions) =>
   Effect.gen(function* () {
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const cfg = yield* ConfigRepo;
     const projectRoot = yield* store.projectRoot();
     const scope = resolveScope(opts.scope, projectRoot);
@@ -188,7 +185,7 @@ export const editCommand = (id: string, opts: EditOptions) =>
 
     const mem = yield* store.get(scope, id);
 
-    let patch: EngramPatch = { ...lifecyclePatchFromFlags(lifecycle, opts) };
+    let patch: NotePatch = { ...lifecyclePatchFromFlags(lifecycle, opts) };
 
     // ENG-42 three-state mapping: clear wins, a parsed value replaces, an
     // absent flag (or a value that trims to nothing) preserves.

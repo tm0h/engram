@@ -22,7 +22,7 @@ function cli(args: string[], status = 0) {
   const result = spawnSync(bin, args, {
     cwd: root,
     encoding: "utf8",
-    env: { ...process.env, ENGRAM_PACK_DIR: packs },
+    env: { ...process.env, FORETEXT_PACK_DIR: packs },
   });
   assert.ifError(result.error);
   assert.equal(result.status, status, result.stderr + "\n" + result.stdout);
@@ -37,9 +37,9 @@ const entry = (title: string, body: string) => ({
   title,
   body,
 });
-const queue = join(root, ".engram", "pending");
+const queue = join(root, ".foretext", "pending");
 const pending = (id: string) => JSON.parse(readFileSync(join(queue, id + ".json"), "utf8"));
-const canonical = join(root, ".engram", "engrams");
+const canonical = join(root, ".foretext", "notes");
 const snapshot = (directory: string) =>
   readdirSync(directory, { withFileTypes: true, recursive: true })
     .filter((item) => !item.isDirectory())

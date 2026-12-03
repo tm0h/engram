@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { isAbsolute, resolve } from "node:path";
-import { MainLiveAt } from "@engram/core";
-import { CaptureMessageId, evaluateCapture, stageCapture } from "@engram/core/capture";
+import { MainLiveAt } from "@foretext/core";
+import { CaptureMessageId, evaluateCapture, stageCapture } from "@foretext/core/capture";
 import type { Hooks, PluginInput } from "@opencode-ai/plugin";
 import { Effect, Schema } from "effect";
 
-const NAME = "engram-capture";
-const TEMPLATE = "Engram handles this command locally. Direct the user to the Engram notification.";
+const NAME = "foretext-capture";
+const TEMPLATE = "Note handles this command locally. Direct the user to the Note notification.";
 const MAX_SESSIONS = 100;
 const MAX_MESSAGES = 64;
 const MAX_PROPOSALS = 8;
@@ -58,7 +58,7 @@ export function createCaptureCommand(
     value.command ??= {};
     if (Object.hasOwn(value.command, NAME)) return;
     value.command[NAME] = {
-      description: "Capture Engram memory suggestions for project review or opt-in recording",
+      description: "Capture Foretext memory suggestions for project review or opt-in recording",
       template: TEMPLATE,
     };
     registered = true;
@@ -92,7 +92,7 @@ export function createCaptureCommand(
     void Promise.resolve()
       .then(() =>
         client?.tui?.showToast({
-          body: { title: "Engram capture", message, variant },
+          body: { title: "Note capture", message, variant },
           query: { directory },
           signal: AbortSignal.timeout(CAPTURE_MS),
         }),
@@ -112,12 +112,12 @@ export function createCaptureCommand(
     }
     if (command !== NAME || !isId(sessionID)) return;
     if (args.trim() || parts.length !== 1) {
-      notify("Use /engram-capture without arguments.", "warning");
+      notify("Use /foretext-capture without arguments.", "warning");
       return;
     }
     if (parts[0].type !== "text" || parts[0].text !== TEMPLATE) return;
     if (active.has(sessionID)) {
-      notify("Engram capture is already running.");
+      notify("Note capture is already running.");
       return;
     }
 
@@ -231,21 +231,21 @@ export function createCaptureCommand(
       const result = await Promise.race([capture(), deadline]);
       if (recorded > 0) {
         notify(
-          `Engram automatically recorded ${recorded} ${recorded === 1 ? "memory" : "memories"}.`,
+          `Note automatically recorded ${recorded} ${recorded === 1 ? "memory" : "memories"}.`,
         );
       }
       if (count) {
         notify(
-          `Engram staged ${count} ${count === 1 ? "candidate" : "candidates"} for review. Run engram pending list --scope all.`,
+          `Note staged ${count} ${count === 1 ? "candidate" : "candidates"} for review. Run foretext pending list --scope all.`,
         );
       }
       if (result === "unavailable") {
-        notify("Engram capture could not complete for this session.", "warning");
+        notify("Note capture could not complete for this session.", "warning");
       } else if (!count && !recorded) {
-        notify("Engram found no new eligible candidates.");
+        notify("Note found no new eligible candidates.");
       }
     } catch {
-      notify("Engram capture could not complete. Run engram pending list --scope all.", "warning");
+      notify("Note capture could not complete. Run foretext pending list --scope all.", "warning");
     } finally {
       clearTimeout(timer);
       active.delete(sessionID);

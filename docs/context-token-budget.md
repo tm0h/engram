@@ -56,7 +56,7 @@ will use a new method identifier.
 
 ## Pi and OpenCode
 
-Pass `{"tokens":4000}` to the manual `engram_context` tool. The budget covers
+Pass `{"tokens":4000}` to the manual `foretext_context` tool. The budget covers
 the returned digest text. The existing tool-size ceiling also applies, so the
 effective budget is at most 8,192 units. The tool uses the same curated
 priority before applying its existing offset and entry limit. Other entries

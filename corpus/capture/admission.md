@@ -1,6 +1,6 @@
 # Review-only capture admission
 
-`engram-cli/capture` exports `CAPTURE_RULES_VERSION`, `evaluateCapture(request)`,
+`foretext/capture` exports `CAPTURE_RULES_VERSION`, `evaluateCapture(request)`,
 and `stageCapture(request, cwd)`. The host adapter constructs the request from
 its own event records. Assign a unique ID and an origin to every message. Use
 `user` for direct user-authored text and preserve `assistant`, `tool`, `recall`,
@@ -46,7 +46,7 @@ edit, approve, or reject the entry with the existing `pending` commands.
 
 ## Offline evaluation
 
-Run `pnpm --filter @engram/core benchmark:capture`. The evaluator runs on
+Run `pnpm --filter @foretext/core benchmark:capture`. The evaluator runs on
 messages and existing memory before reading the labels for scoring. The checked-in
 adjudication maps exact reviewed bodies to gold claims. The scorer checks scope
 and evidence separately. A duplicate suggestion is an emission that repeats a

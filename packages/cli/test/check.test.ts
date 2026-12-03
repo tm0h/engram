@@ -1,5 +1,5 @@
 /**
- * `engram check` command tests: scope resolution, per-diagnostic-class
+ * `foretext check` command tests: scope resolution, per-diagnostic-class
  * failures, human + JSON rendering, and exit-effect behavior. Runs the real
  * command Effect over MainLive (or a wrapped-FS layer for unreadable-file
  * cases) with stdout/stderr captured; nothing here shells out. Process-level
@@ -16,14 +16,14 @@ import path from "node:path";
 import {
   ConfigRepo,
   ConfigRepoLive,
-  EngramStore,
-  EngramStoreLive,
+  NoteStore,
+  NoteStoreLive,
   MainLive,
   projectConfigPath,
-  projectEngramsDir,
+  projectNotesDir,
   slugify,
   stringifyFrontmatter,
-} from "@engram/core";
+} from "@foretext/core";
 import { checkCommand } from "../src/commands/check.js";
 
 /** ENG-15: these tests exercise legacy CRUD behavior with scanning disabled; the scan gate has its own coverage. */
@@ -47,8 +47,8 @@ const fm = (over: Record<string, unknown> = {}, omit: ReadonlyArray<string> = []
 };
 
 const mkProject = (): string => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-check-"));
-  fs.mkdirSync(projectEngramsDir(tmp), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-check-"));
+  fs.mkdirSync(projectNotesDir(tmp), { recursive: true });
   fs.writeFileSync(
     projectConfigPath(tmp),
     JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
@@ -56,16 +56,16 @@ const mkProject = (): string => {
   return tmp;
 };
 
-const mkPlain = (): string => fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-plain-"));
+const mkPlain = (): string => fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-plain-"));
 
 const mkHome = (): string => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-chome-"));
-  fs.mkdirSync(path.join(tmp, ".engram", "engrams"), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-chome-"));
+  fs.mkdirSync(path.join(tmp, ".foretext", "notes"), { recursive: true });
   return tmp;
 };
 
 const seed = (proj: string, name: string, content: string): string => {
-  const file = path.join(projectEngramsDir(proj), name);
+  const file = path.join(projectNotesDir(proj), name);
   fs.writeFileSync(file, content);
   return file;
 };
@@ -104,7 +104,7 @@ const blockedReadLive = (blocked: (p: string) => boolean) => {
     }),
   ).pipe(Layer.provide(NodeServices.layer));
   return Layer.mergeAll(
-    EngramStoreLive.pipe(Layer.provide(FailingFs), Layer.provide(NodeServices.layer)),
+    NoteStoreLive.pipe(Layer.provide(FailingFs), Layer.provide(NodeServices.layer)),
     ConfigRepoLive.pipe(Layer.provide(FailingFs), Layer.provide(NodeServices.layer)),
     NodeServices.layer,
   );
@@ -135,7 +135,7 @@ const blockedDirLive = (blocked: (p: string) => boolean) => {
     }),
   ).pipe(Layer.provide(NodeServices.layer));
   return Layer.mergeAll(
-    EngramStoreLive.pipe(Layer.provide(FailingFs), Layer.provide(NodeServices.layer)),
+    NoteStoreLive.pipe(Layer.provide(FailingFs), Layer.provide(NodeServices.layer)),
     ConfigRepoLive.pipe(Layer.provide(FailingFs), Layer.provide(NodeServices.layer)),
     NodeServices.layer,
   );
@@ -167,7 +167,7 @@ const blockedExistsLive = (blocked: (p: string) => boolean) => {
     }),
   ).pipe(Layer.provide(NodeServices.layer));
   return Layer.mergeAll(
-    EngramStoreLive.pipe(Layer.provide(FailingFs), Layer.provide(NodeServices.layer)),
+    NoteStoreLive.pipe(Layer.provide(FailingFs), Layer.provide(NodeServices.layer)),
     ConfigRepoLive.pipe(Layer.provide(FailingFs), Layer.provide(NodeServices.layer)),
     NodeServices.layer,
   );
@@ -178,7 +178,7 @@ interface FailInfo {
   readonly message?: string;
 }
 
-describe("engram check", () => {
+describe("foretext check", () => {
   let origCwd = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -220,14 +220,14 @@ describe("engram check", () => {
   const errors = (): string => errLines.join("\n");
 
   const run = (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo | FileSystem>,
-    layer?: Layer.Layer<EngramStore | ConfigRepo, never, never>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo | FileSystem>,
+    layer?: Layer.Layer<NoteStore | ConfigRepo, never, never>,
   ): Promise<void> =>
     Effect.runPromise(Effect.provide(eff as never, layer ?? MainLive)) as Promise<void>;
 
   const runFail = (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo | FileSystem>,
-    layer?: Layer.Layer<EngramStore | ConfigRepo, never, never>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo | FileSystem>,
+    layer?: Layer.Layer<NoteStore | ConfigRepo, never, never>,
   ): Promise<FailInfo> =>
     Effect.runPromise(
       Effect.provide(Effect.flip(eff) as never, layer ?? MainLive),
@@ -237,7 +237,7 @@ describe("engram check", () => {
     Effect.runPromise(
       Effect.provide(
         Effect.gen(function* () {
-          const store = yield* EngramStore;
+          const store = yield* NoteStore;
           return yield* store.add(
             "personal",
             {
@@ -260,7 +260,7 @@ describe("engram check", () => {
     Effect.runPromise(
       Effect.provide(
         Effect.gen(function* () {
-          const store = yield* EngramStore;
+          const store = yield* NoteStore;
           return yield* store.add(
             "project",
             {
@@ -321,8 +321,8 @@ describe("engram check", () => {
     expect(info._tag).toBe("IntegrityCheckFailedError");
     expect(info.message).toContain("project scope could not be checked");
     expect(output()).toContain("project: could not be checked");
-    expect(output()).toContain('no .engram/ project found in "');
-    expect(output()).toContain("engram init");
+    expect(output()).toContain('no project memory store found in "');
+    expect(output()).toContain("foretext init");
   });
 
   it("all outside a project does not silently report success", async () => {
@@ -333,7 +333,7 @@ describe("engram check", () => {
     expect(output()).toContain("no problems found");
     // ...but project is named as unchecked and the command fails
     expect(output()).toContain("project: could not be checked");
-    expect(output()).toContain("engram init");
+    expect(output()).toContain("foretext init");
     expect(info._tag).toBe("IntegrityCheckFailedError");
     expect(info.message).toContain("project scope could not be checked");
   });
@@ -506,8 +506,8 @@ describe("engram check", () => {
     const o = output();
     expect(o).toContain("[filename_id_mismatch]");
     expect(o).toContain("[yaml_invalid]");
-    expect(o).toContain(path.join(projectEngramsDir(tmp), "0002-sample-note.md"));
-    expect(o).toContain(path.join(projectEngramsDir(tmp), "0001-broken.md"));
+    expect(o).toContain(path.join(projectNotesDir(tmp), "0002-sample-note.md"));
+    expect(o).toContain(path.join(projectNotesDir(tmp), "0001-broken.md"));
     expect(o).toContain('filename id "0002" does not match frontmatter id "0001"');
     expect(o).toContain("Fix the filename prefix or frontmatter id so they agree.");
     expect(o).toContain("invalid YAML");
@@ -572,7 +572,7 @@ describe("engram check", () => {
       code: "filename_id_mismatch",
       severity: "error",
       scope: "project",
-      file: path.join(projectEngramsDir(tmp), "0002-sample-note.md"),
+      file: path.join(projectNotesDir(tmp), "0002-sample-note.md"),
     });
     expect(typeof doc.diagnostics[0].message).toBe("string");
     expect(typeof doc.diagnostics[0].hint).toBe("string");
@@ -592,8 +592,8 @@ describe("engram check", () => {
     // the unchecked scope and its actionable reason live in the document
     expect(doc.uncheckableScopes).toHaveLength(1);
     expect(doc.uncheckableScopes[0].scope).toBe("project");
-    expect(doc.uncheckableScopes[0].message).toContain("no .engram/ project found");
-    expect(doc.uncheckableScopes[0].hint).toContain("engram init");
+    expect(doc.uncheckableScopes[0].message).toContain("no project memory store found");
+    expect(doc.uncheckableScopes[0].hint).toContain("foretext init");
   });
 
   it("json explicit uncheckable project scope still emits a parseable report", async () => {
@@ -613,11 +613,11 @@ describe("engram check", () => {
     expect(doc.diagnostics).toEqual([]);
     expect(doc.uncheckableScopes).toHaveLength(1);
     expect(doc.uncheckableScopes[0].scope).toBe("project");
-    expect(doc.uncheckableScopes[0].hint).toContain("engram init");
+    expect(doc.uncheckableScopes[0].hint).toContain("foretext init");
   });
 
   it("a scope whose directory cannot be listed is reported uncheckable", async () => {
-    const dir = projectEngramsDir(tmp);
+    const dir = projectNotesDir(tmp);
     const info = await runFail(
       checkCommand({ scope: "all" }),
       blockedDirLive((p) => p === dir) as never,
@@ -630,7 +630,7 @@ describe("engram check", () => {
   });
 
   it("json unlistable directory keeps stdout parseable", async () => {
-    const dir = projectEngramsDir(tmp);
+    const dir = projectNotesDir(tmp);
     const info = await runFail(
       checkCommand({ scope: "all", json: true }),
       blockedDirLive((p) => p === dir) as never,
@@ -650,7 +650,7 @@ describe("engram check", () => {
 
   it("explicit personal succeeds without touching project discovery", async () => {
     await addPersonal("Personal note");
-    // exists fails for every discovery probe (.engram/config.json, .git):
+    // exists fails for every discovery probe (.foretext/config.json, .git):
     // discovery could not run, yet personal must still be checked
     const layer = blockedExistsLive((p) => p.startsWith(tmp));
     await run(checkCommand({ scope: "personal" }), layer as never);
@@ -710,7 +710,7 @@ describe("engram check", () => {
   });
 });
 
-describe("engram check / secret-scan diagnostics (ENG-15)", () => {
+describe("foretext check / secret-scan diagnostics (ENG-15)", () => {
   let origCwd = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -753,11 +753,11 @@ describe("engram check / secret-scan diagnostics (ENG-15)", () => {
   const output = (): string => outLines.join("\n");
 
   const run = (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo | FileSystem>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo | FileSystem>,
   ): Promise<void> => Effect.runPromise(Effect.provide(eff as never, MainLive)) as Promise<void>;
 
   const runFail = (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo | FileSystem>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo | FileSystem>,
   ): Promise<FailInfo> =>
     Effect.runPromise(Effect.provide(Effect.flip(eff) as never, MainLive)) as Promise<FailInfo>;
 
@@ -865,7 +865,7 @@ describe("engram check / secret-scan diagnostics (ENG-15)", () => {
   });
 });
 
-describe("engram check / entry schemaVersion (ENG-41)", () => {
+describe("foretext check / entry schemaVersion (ENG-41)", () => {
   let origCwd = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -906,11 +906,11 @@ describe("engram check / entry schemaVersion (ENG-41)", () => {
   const output = (): string => outLines.join("\n");
 
   const run = (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo | FileSystem>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo | FileSystem>,
   ): Promise<void> => Effect.runPromise(Effect.provide(eff as never, MainLive)) as Promise<void>;
 
   const runFail = (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo | FileSystem>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo | FileSystem>,
   ): Promise<FailInfo> =>
     Effect.runPromise(Effect.provide(Effect.flip(eff) as never, MainLive)) as Promise<FailInfo>;
 
@@ -941,7 +941,7 @@ describe("engram check / entry schemaVersion (ENG-41)", () => {
       code: "schema_version_unsupported",
       severity: "warning",
       scope: "project",
-      file: path.join(projectEngramsDir(tmp), "0001-future-note.md"),
+      file: path.join(projectNotesDir(tmp), "0001-future-note.md"),
     });
     expect(typeof doc.diagnostics[0].message).toBe("string");
     expect(typeof doc.diagnostics[0].hint).toBe("string");
@@ -973,7 +973,7 @@ describe("engram check / entry schemaVersion (ENG-41)", () => {
       code: "schema_version_invalid",
       severity: "error",
       scope: "project",
-      file: path.join(projectEngramsDir(tmp), "0001-bad-version.md"),
+      file: path.join(projectNotesDir(tmp), "0001-bad-version.md"),
     });
   });
 
@@ -989,7 +989,7 @@ describe("engram check / entry schemaVersion (ENG-41)", () => {
   });
 });
 
-describe("engram check / aliases_invalid (ENG-46)", () => {
+describe("foretext check / aliases_invalid (ENG-46)", () => {
   let origCwd = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -1024,7 +1024,7 @@ describe("engram check / aliases_invalid (ENG-46)", () => {
   const output = (): string => outLines.join("\n");
 
   const runFail = (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo | FileSystem>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo | FileSystem>,
   ): Promise<FailInfo> =>
     Effect.runPromise(Effect.provide(Effect.flip(eff) as never, MainLive)) as Promise<FailInfo>;
 
@@ -1050,14 +1050,14 @@ describe("engram check / aliases_invalid (ENG-46)", () => {
       code: "aliases_invalid",
       severity: "error",
       scope: "project",
-      file: path.join(projectEngramsDir(tmp), "0001-bad-aliases.md"),
+      file: path.join(projectNotesDir(tmp), "0001-bad-aliases.md"),
     });
     expect(typeof doc.diagnostics[0].message).toBe("string");
     expect(typeof doc.diagnostics[0].hint).toBe("string");
   });
 });
 
-describe("engram check / link warnings (ENG-44)", () => {
+describe("foretext check / link warnings (ENG-44)", () => {
   let origCwd = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -1093,13 +1093,13 @@ describe("engram check / link warnings (ENG-44)", () => {
   const output = (): string => outLines.join("\n");
 
   const run = async (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo | FileSystem>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo | FileSystem>,
   ): Promise<void> => {
     await Effect.runPromise(Effect.provide(eff as never, MainLive));
   };
 
   const runFail = async (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo | FileSystem>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo | FileSystem>,
   ): Promise<FailInfo> =>
     (await Effect.runPromise(
       Effect.provide(Effect.flip(eff) as never, MainLive),

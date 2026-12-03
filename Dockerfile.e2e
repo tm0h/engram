@@ -8,16 +8,16 @@ LABEL org.opencontainers.image.revision="${CANDIDATE_SHA}"
 ENV CI=1
 ENV TMPDIR=/var/tmp
 ENV COREPACK_HOME=/opt/corepack
-ENV ENGRAM_E2E_CANDIDATE_SHA="${CANDIDATE_SHA}"
-ENV ENGRAM_E2E_BIN=/opt/engram/bin/foretext
+ENV FORETEXT_E2E_CANDIDATE_SHA="${CANDIDATE_SHA}"
+ENV FORETEXT_E2E_BIN=/opt/foretext/bin/foretext
 
 RUN apt-get update \
   && apt-get install --yes --no-install-recommends ca-certificates git \
   && rm -rf /var/lib/apt/lists/* \
-  && mkdir -p /workspace /opt/engram /opt/engram-package /opt/corepack /opt/pnpm-cache /opt/pnpm-store \
+  && mkdir -p /workspace /opt/foretext /opt/foretext-package /opt/corepack /opt/pnpm-cache /opt/pnpm-store \
   && corepack enable \
   && corepack install --global pnpm@11.21.0 \
-  && chown -R node:node /workspace /opt/engram-package /opt/pnpm-cache /opt/pnpm-store
+  && chown -R node:node /workspace /opt/foretext-package /opt/pnpm-cache /opt/pnpm-store
 
 WORKDIR /workspace
 COPY --chown=node:node . .
@@ -25,20 +25,20 @@ COPY --chown=node:node . .
 USER node
 RUN pnpm install --frozen-lockfile --cache-dir /opt/pnpm-cache --store-dir /opt/pnpm-store
 RUN pnpm --filter foretext build \
-  && pnpm --filter foretext pack --pack-destination /opt/engram-package
-RUN mkdir -p /opt/engram-package/install-warm \
-  && pnpm --dir /opt/engram-package/install-warm install --ignore-scripts \
-    /opt/engram-package/foretext-*.tgz \
+  && pnpm --filter foretext pack --pack-destination /opt/foretext-package
+RUN mkdir -p /opt/foretext-package/install-warm \
+  && pnpm --dir /opt/foretext-package/install-warm install --ignore-scripts \
+    /opt/foretext-package/foretext-*.tgz \
     --cache-dir /opt/pnpm-cache \
     --store-dir /opt/pnpm-store
 
 USER root
 # Supply the packaged Pi extension with the same host peers used by workspace tests.
-RUN npm install --global --prefix /opt/engram /opt/engram-package/foretext-*.tgz \
-  && mkdir -p /opt/engram/lib/node_modules/@earendil-works \
-  && ln -s /workspace/packages/harnesses/node_modules/@earendil-works/pi-ai /opt/engram/lib/node_modules/@earendil-works/pi-ai \
-  && ln -s /workspace/packages/harnesses/node_modules/typebox /opt/engram/lib/node_modules/typebox \
-  && rm -rf /opt/engram-package
+RUN npm install --global --prefix /opt/foretext /opt/foretext-package/foretext-*.tgz \
+  && mkdir -p /opt/foretext/lib/node_modules/@earendil-works \
+  && ln -s /workspace/packages/harnesses/node_modules/@earendil-works/pi-ai /opt/foretext/lib/node_modules/@earendil-works/pi-ai \
+  && ln -s /workspace/packages/harnesses/node_modules/typebox /opt/foretext/lib/node_modules/typebox \
+  && rm -rf /opt/foretext-package
 
 ENV PNPM_CONFIG_OFFLINE=true
 ENV PNPM_CONFIG_CACHE_DIR=/opt/pnpm-cache

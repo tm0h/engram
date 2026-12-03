@@ -12,7 +12,7 @@
  * timestamps are preserved unchanged so lifecycle filtering behaves on the
  * synthetic corpus exactly as on the source.
  */
-import type { Engram } from "../domain.js";
+import type { Note } from "../domain.js";
 
 /** Fixed filler pool: one sentence per clone index modulo pool size. */
 const FILLERS: ReadonlyArray<string> = [
@@ -26,19 +26,19 @@ const FILLERS: ReadonlyArray<string> = [
   "Keep this next to the runbook for quick access.",
 ];
 
-/** Build `size` synthetic engrams by round-robin cloning `entries`.
+/** Build `size` synthetic notes by round-robin cloning `entries`.
  * Throws a RangeError on a non-integer or negative size and when the
  * source list is empty and a nonzero size was requested. */
-export function syntheticCorpus(entries: ReadonlyArray<Engram>, size: number): Engram[] {
+export function syntheticCorpus(entries: ReadonlyArray<Note>, size: number): Note[] {
   if (!Number.isInteger(size) || size < 0) {
     throw new RangeError(`synthetic: size must be a nonnegative integer, got ${size}`);
   }
   if (size > 0 && entries.length === 0) {
     throw new RangeError("synthetic: source entries must not be empty for a nonzero size");
   }
-  const out: Engram[] = [];
+  const out: Note[] = [];
   for (let i = 0; i < size; i++) {
-    const src = entries[i % entries.length] as Engram;
+    const src = entries[i % entries.length] as Note;
     const variant = Math.floor(i / entries.length);
     out.push({
       ...src,

@@ -1,5 +1,5 @@
 /**
- * @engram/harnesses/shared — harness-agnostic operations over @engram/core.
+ * @foretext/harnesses/shared — harness-agnostic operations over @foretext/core.
  * Consumed by the Pi extension (and future MCP / JSON surfaces).
  */
 export * from "./types.js";
@@ -17,4 +17,5 @@ export {
   recordBootstrapUsage,
   recordHookUsageArgument,
   recordUsage,
+  statsDisabledByEnvironment,
 } from "./stats.js";

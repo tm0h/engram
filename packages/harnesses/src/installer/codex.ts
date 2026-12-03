@@ -1,6 +1,6 @@
 /**
  * ENG-58 `codex` install target: user-level Codex CLI lifecycle hooks in
- * <home>/.codex/hooks.json plus an engram-owned sidecar ledger (turn-2,
+ * <home>/.codex/hooks.json plus a Foretext-owned sidecar ledger (turn-2,
  * review F2). Declares WHAT to manage as data over the ENG-34 installer
  * core; the core owns HOW.
  *
@@ -8,14 +8,14 @@
  * - Hook config lives in hooks.json: {"hooks": {Event: [{hooks:
  *   [{type:"command", command, timeout}]}]}}. No matcher field in the
  *   observed schema, and the schema rejects unknown keys, so entries carry
- *   only spec-valid keys; the ownership ledger lives in the engram-owned
- *   engram-managed.json sidecar (markerless jsonEntries mode recognizes
- *   engram entries by canonical content equality; hand-edited entries are
+ *   only spec-valid keys; the ownership ledger lives in the foretext-owned
+ *   foretext-managed.json sidecar (markerless jsonEntries mode recognizes
+ *   note entries by canonical content equality; hand-edited entries are
  *   left alone).
  * - Event set includes SessionStart, SessionEnd, PreCompact, PostCompact,
  *   PreToolUse, PostToolUse, PermissionRequest, UserPromptSubmit. There is
  *   NO distinct resume event, so A6's startup and resume both map onto
- *   SessionStart (one entry serves both; the engram hook command is
+ *   SessionStart (one entry serves both; the foretext hook command is
  *   identical in both cases).
  * - The `hooks` feature is stage=stable and effective=true with an isolated
  *   empty CODEX_HOME, so installers must NOT touch config.toml. An explicit
@@ -25,7 +25,7 @@
  * A6: compaction maps onto PostCompact (context injection after compaction,
  * mirroring Claude Code's SessionStart:compact source).
  *
- * A5: hook commands invoke `engram` bare; PATH resolves at hook runtime.
+ * A5: hook commands invoke `note` bare; PATH resolves at hook runtime.
  */
 import { join } from "node:path";
 import type { AssetSpec, InstallSpec } from "../shared/installer.js";
@@ -39,21 +39,21 @@ export const codexRoot = (home: string): string => join(home.replace(/\/+$/, "")
 
 const sidecarEntries = (): SidecarEntry[] => [
   {
-    identity: "engram-hook:codex:startup",
+    identity: "foretext-hook:codex:startup",
     event: "SessionStart",
-    command: "engram hook codex startup",
+    command: "foretext hook codex startup",
   },
   {
-    identity: "engram-hook:codex:compact",
+    identity: "foretext-hook:codex:compact",
     event: "PostCompact",
-    command: "engram hook codex compact",
+    command: "foretext hook codex compact",
   },
 ];
 
 export const codexSpec = (): InstallSpec => {
   const asset: AssetSpec = {
     kind: "jsonEntries",
-    id: "engram-codex-hooks",
+    id: "foretext-codex-hooks",
     path: "hooks.json",
     mapPath: ["hooks"],
     entries: [
@@ -61,12 +61,12 @@ export const codexSpec = (): InstallSpec => {
         key: "SessionStart",
         groups: [
           {
-            identity: "engram-hook:codex:startup",
+            identity: "foretext-hook:codex:startup",
             group: {
               hooks: [
                 {
                   type: "command",
-                  command: "engram hook codex startup",
+                  command: "foretext hook codex startup",
                   timeout: HOST_HOOK_TIMEOUT_SECONDS,
                 },
               ],
@@ -78,12 +78,12 @@ export const codexSpec = (): InstallSpec => {
         key: "PostCompact",
         groups: [
           {
-            identity: "engram-hook:codex:compact",
+            identity: "foretext-hook:codex:compact",
             group: {
               hooks: [
                 {
                   type: "command",
-                  command: "engram hook codex compact",
+                  command: "foretext hook codex compact",
                   timeout: HOST_HOOK_TIMEOUT_SECONDS,
                 },
               ],
@@ -99,7 +99,7 @@ export const codexSpec = (): InstallSpec => {
 /**
  * Detect the user's explicit `hooks` feature flag from config.toml text.
  * Read-only reporting (A1/A3): an explicit `hooks = false` under [features]
- * disables hook execution; engram never modifies it. Absent flag means the
+ * disables hook execution; note never modifies it. Absent flag means the
  * stable default (enabled at the pinned minimum version).
  */
 export const codexHooksFlagState = (

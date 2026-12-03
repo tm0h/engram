@@ -3,16 +3,11 @@ import { tokenizeQuery } from "../src/tokenize.js";
 
 describe("case conventions", () => {
   it("splits camelCase into exact form plus subtokens", () => {
-    expect(tokenizeQuery("parseEngramStore")).toEqual([
-      "parseengramstore",
-      "parse",
-      "engram",
-      "store",
-    ]);
+    expect(tokenizeQuery("parseNoteStore")).toEqual(["parsenotestore", "parse", "note", "store"]);
   });
 
   it("splits PascalCase", () => {
-    expect(tokenizeQuery("EngramStore")).toEqual(["engramstore", "engram", "store"]);
+    expect(tokenizeQuery("NoteStore")).toEqual(["notestore", "note", "store"]);
   });
 
   it("splits acronym runs", () => {
@@ -34,10 +29,10 @@ describe("case conventions", () => {
   });
 
   it("splits dotted identifiers", () => {
-    expect(tokenizeQuery("parseEngramStore.add")).toEqual([
-      "parseengramstore.add",
+    expect(tokenizeQuery("parseNoteStore.add")).toEqual([
+      "parsenotestore.add",
       "parse",
-      "engram",
+      "note",
       "store",
       "add",
     ]);
@@ -91,7 +86,7 @@ describe("acronym plurals and digit shapes (ENG-21 remediation)", () => {
 
 describe("separator boundaries", () => {
   it("keeps scoped package names joined while exposing components", () => {
-    expect(tokenizeQuery("@engram/core")).toEqual(["engram/core", "engram", "core"]);
+    expect(tokenizeQuery("@foretext/core")).toEqual(["foretext/core", "foretext", "core"]);
   });
 
   it("splits colon-joined names", () => {
@@ -158,7 +153,7 @@ describe("safety", () => {
 
 describe("determinism and dedupe", () => {
   it("yields identical output for repeated calls", () => {
-    const q = "parseURLConfig @engram/core Café";
+    const q = "parseURLConfig @foretext/core Café";
     expect(tokenizeQuery(q)).toEqual(tokenizeQuery(q));
   });
 
@@ -174,13 +169,14 @@ describe("determinism and dedupe", () => {
 
 describe("mixed queries", () => {
   it("combines conventions with cross-token dedupe", () => {
-    expect(tokenizeQuery("parseEngramStore.add @engram/core packages/core/src/search.ts")).toEqual([
-      "parseengramstore.add",
+    expect(tokenizeQuery("parseNoteStore.add @foretext/core packages/core/src/search.ts")).toEqual([
+      "parsenotestore.add",
       "parse",
-      "engram",
+      "note",
       "store",
       "add",
-      "engram/core",
+      "foretext/core",
+      "foretext",
       "core",
       "packages/core/src/search.ts",
       "packages",
@@ -192,10 +188,10 @@ describe("mixed queries", () => {
   });
 
   it("handles a realistic retrieval query", () => {
-    expect(tokenizeQuery("engram-cli --save-dev NodeServices")).toEqual([
-      "engram-cli",
-      "engram",
-      "cli",
+    expect(tokenizeQuery("foretext-tools --save-dev NodeServices")).toEqual([
+      "foretext-tools",
+      "foretext",
+      "tools",
       "save-dev",
       "save",
       "dev",

@@ -8,9 +8,9 @@ import {
 } from "../src/abstention.js";
 import { parseQuery } from "../src/query.js";
 import { normalizeText, tokenizeQuery } from "../src/tokenize.js";
-import type { Engram } from "../src/domain.js";
+import type { Note } from "../src/domain.js";
 
-const mem = (over: Partial<Engram> & { id: string; title: string }): Engram => ({
+const mem = (over: Partial<Note> & { id: string; title: string }): Note => ({
   type: "note",
   tags: [],
   scope: "project",
@@ -30,7 +30,7 @@ const mem = (over: Partial<Engram> & { id: string; title: string }): Engram => (
  * "bravo". "alpha", "charlie", "delta", "echo", "foxtrot" are absent from
  * the candidate set entirely, so they carry maximum idf mass no entry can
  * cover; the best entry covers only "bravo". */
-const nearMatchList: Engram[] = [
+const nearMatchList: Note[] = [
   mem({ id: "m1", title: "Bravo report shipped", tags: ["bravo"], body: "status notes" }),
   mem({ id: "m2", title: "Filler one", body: "regular status update" }),
   mem({ id: "m3", title: "Filler two", body: "another routine item" }),
@@ -44,14 +44,14 @@ describe("abstention policy", () => {
   it("fires on a near-match shape: multi-token query, best entry covers a small share", () => {
     const parsed = parseQuery(nearMatchQuery);
     // Rank like the wired path would: contributions per entry from the real
-    // ranker semantics are approximated here by using searchEngrams in the
+    // ranker semantics are approximated here by using searchNotes in the
     // integration tests; at this level, build results by hand: every
     // candidate is included (all share filler tokens with the query? no) ...
     // Use the real included set instead: only entries matching at least one
     // alternative. Only m1 matches ("bravo").
     const results = [
       {
-        engram: nearMatchList[0] as Engram,
+        note: nearMatchList[0] as Note,
         score: 1,
         explanation: {
           mode: "relevance" as const,
@@ -74,7 +74,7 @@ describe("abstention policy", () => {
     const parsed = parseQuery("alpha bravo charlie delta");
     const results = [
       {
-        engram: list[0] as Engram,
+        note: list[0] as Note,
         score: 1,
         explanation: {
           mode: "relevance" as const,
@@ -97,7 +97,7 @@ describe("abstention policy", () => {
     const parsed = parseQuery("bravo");
     const results = [
       {
-        engram: nearMatchList[0] as Engram,
+        note: nearMatchList[0] as Note,
         score: 1,
         explanation: {
           mode: "relevance" as const,
@@ -116,7 +116,7 @@ describe("abstention policy", () => {
     const parsed = parseQuery("alpha AND bravo");
     const results = [
       {
-        engram: list[0] as Engram,
+        note: list[0] as Note,
         score: 1,
         explanation: {
           mode: "relevance" as const,
@@ -137,7 +137,7 @@ describe("abstention policy", () => {
     const parsed = parseQuery('"alpha bravo" charlie');
     const results = [
       {
-        engram: list[0] as Engram,
+        note: list[0] as Note,
         score: 1,
         explanation: {
           mode: "relevance" as const,
@@ -160,7 +160,7 @@ describe("abstention policy", () => {
     const parsed = parseQuery("title:alpha bravo");
     const results = [
       {
-        engram: list[0] as Engram,
+        note: list[0] as Note,
         score: 1,
         explanation: {
           mode: "relevance" as const,
@@ -186,7 +186,7 @@ describe("abstention policy", () => {
     const parsed = parseQuery("brav* alpha");
     const results = [
       {
-        engram: list[0] as Engram,
+        note: list[0] as Note,
         score: 1,
         explanation: {
           mode: "relevance" as const,
@@ -215,7 +215,7 @@ describe("abstention policy", () => {
     // pinned boost (token null); m1 grazes "bravo".
     const results = [
       {
-        engram: list[0] as Engram,
+        note: list[0] as Note,
         score: 0.5,
         explanation: {
           mode: "relevance" as const,
@@ -223,7 +223,7 @@ describe("abstention policy", () => {
         },
       },
       {
-        engram: list[1] as Engram,
+        note: list[1] as Note,
         score: 1,
         explanation: {
           mode: "relevance" as const,
@@ -251,7 +251,7 @@ describe("abstention policy", () => {
     const parsed = parseQuery("alpha bravo charlie delta echo foxtrot");
     const results = [
       {
-        engram: list[0] as Engram,
+        note: list[0] as Note,
         score: 5,
         explanation: {
           mode: "relevance" as const,
@@ -277,7 +277,7 @@ describe("abstention policy", () => {
     // explained results must NOT abstain when the caller passes ordinary
     // unexplained output; missing evidence is never zero coverage.
     const parsed = parseQuery(nearMatchQuery);
-    const unexplained = [{ engram: nearMatchList[0] as Engram, score: 17 }];
+    const unexplained = [{ note: nearMatchList[0] as Note, score: 17 }];
     const d = evaluateAbstention(nearMatchList, parsed, unexplained);
     expect(d.eligible).toBe(false);
     expect(d.bestCoverage).toBe(null);
@@ -287,14 +287,14 @@ describe("abstention policy", () => {
     // whole ranking unjudgeable (best-coverage max could be wrong).
     const partial = [
       {
-        engram: nearMatchList[0] as Engram,
+        note: nearMatchList[0] as Note,
         score: 1,
         explanation: {
           mode: "relevance" as const,
           contributions: [{ field: "tag" as const, token: "bravo", score: 1 }],
         },
       },
-      { engram: nearMatchList[1] as Engram, score: 1 },
+      { note: nearMatchList[1] as Note, score: 1 },
     ];
     expect(evaluateAbstention(nearMatchList, parsed, partial).abstain).toBe(false);
   });
@@ -322,7 +322,7 @@ describe("abstention policy", () => {
     const parsed = parseQuery(nearMatchQuery);
     const results = [
       {
-        engram: nearMatchList[0] as Engram,
+        note: nearMatchList[0] as Note,
         score: 1,
         explanation: {
           mode: "relevance" as const,
@@ -343,7 +343,7 @@ describe("abstention policy", () => {
     const parsed = parseQuery(nearMatchQuery);
     const results = [
       {
-        engram: nearMatchList[0] as Engram,
+        note: nearMatchList[0] as Note,
         score: 1,
         explanation: {
           mode: "relevance" as const,
@@ -363,7 +363,7 @@ describe("abstention policy", () => {
     const parsed = parseQuery(nearMatchQuery);
     const results = [
       {
-        engram: nearMatchList[0] as Engram,
+        note: nearMatchList[0] as Note,
         score: 1,
         explanation: {
           mode: "relevance" as const,

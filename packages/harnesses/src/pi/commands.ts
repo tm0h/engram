@@ -1,19 +1,19 @@
 /**
- * The `/engram` slash command — a single dispatcher over the shared ops.
+ * The `/foretext` slash command — a single dispatcher over the shared ops.
  *
- *   /engram                      digest (context)
- *   /engram context [scope]
- *   /engram search <query>
- *   /engram show <id>
- *   /engram links <id> [--scope project|personal] [--offset n] [--limit n]
- *   /engram add <title> -- <body> [--type X] [--scope Y] [--tags a,b] [--pinned]
- *   /engram edit <id> [flags] [-- <body>]
- *   /engram init [tracked|untracked]
- *   /engram help
+ *   /foretext                      digest (context)
+ *   /foretext context [scope]
+ *   /foretext search <query>
+ *   /foretext show <id>
+ *   /foretext links <id> [--scope project|personal] [--offset n] [--limit n]
+ *   /foretext add <title> -- <body> [--type X] [--scope Y] [--tags a,b] [--pinned]
+ *   /foretext edit <id> [flags] [-- <body>]
+ *   /foretext init [tracked|untracked]
+ *   /foretext help
  */
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-import type { EngramType, Scope, SourceType, Status } from "@engram/core";
-import { ENGRAM_STATUSES, ENGRAM_TYPES, SOURCE_TYPES, splitAliasList } from "@engram/core";
+import type { NoteType, Scope, SourceType, Status } from "@foretext/core";
+import { NOTE_STATUSES, NOTE_TYPES, SOURCE_TYPES, splitAliasList } from "@foretext/core";
 import {
   addOp,
   contextDigest,
@@ -28,23 +28,23 @@ import { MAX_LINKS_LIMIT } from "../shared/pagination.js";
 import { runOp } from "./run.js";
 
 const HELP = [
-  "engram - git-native memory for you and your team",
+  "note - git-native memory for you and your team",
   "",
-  "  /engram                  show the context digest (decisions & pinned first)",
-  "  /engram context [scope]  digest for scope: project | personal | both",
-  "  /engram search <query>   keyword search across recorded engrams",
-  "  /engram show <id>        read one full entry (unique prefixes work)",
-  "  /engram related <id>     lifecycle lineage + explicit links (exact id)",
-  "  /engram links <id>       link graph: outgoing related + incoming backlinks (exact id)",
+  "  /foretext                  show the context digest (decisions & pinned first)",
+  "  /foretext context [scope]  digest for scope: project | personal | both",
+  "  /foretext search <query>   keyword search across recorded notes",
+  "  /foretext show <id>        read one full entry (unique prefixes work)",
+  "  /foretext related <id>     lifecycle lineage + explicit links (exact id)",
+  "  /foretext links <id>       link graph: outgoing related + incoming backlinks (exact id)",
   "      flags: --scope project|personal   --offset n   --limit n (max " + MAX_LINKS_LIMIT + ")",
-  "  /engram add [--confirm-write] <title> -- <body>   record an entry",
+  "  /foretext add [--confirm-write] <title> -- <body>   record an entry",
   "      flags: --type decision|fact|preference|note|issue|context",
   "             --scope project|personal   --tags a,b   --aliases a,b   --pinned",
   "             --status active|superseded|archived   --supersedes <id>",
   "             --review-after <ts>   --expires <ts>",
   "             --source-type conversation|file|url|command|other",
   "             --source-ref <ref>   quote it if it contains spaces",
-  "  /engram edit <id> [flags] [-- <body>]   edit an entry (unique prefixes work)",
+  "  /foretext edit <id> [flags] [-- <body>]   edit an entry (unique prefixes work)",
   "      flags: --title <title>   --type decision|fact|preference|note|issue|context",
   "             --tags a,b   --aliases a,b   --scope project|personal   --pinned | --no-pinned",
   "             --author <name>   --confirm-write",
@@ -55,15 +55,15 @@ const HELP = [
   "             clear a field: --clear-status   --clear-supersedes",
   "             --clear-review-after   --clear-expires   --clear-source-type",
   "             --clear-source-ref   --clear-aliases",
-  "  /engram init [tracked|untracked]  initialize .engram/ here",
+  "  /foretext init [tracked|untracked]  initialize project memory here",
   "",
-  "Agents: prefer the engram_context / engram_search / engram_show / engram_add / engram_edit tools.",
+  "Agents: prefer the foretext_context / foretext_search / foretext_show / foretext_add / foretext_edit tools.",
 ].join("\n");
 
 interface ParsedAdd {
   title: string;
   body: string;
-  type?: EngramType;
+  type?: NoteType;
   scope?: Scope;
   tags?: string[];
   aliases?: ReadonlyArray<string>;
@@ -94,10 +94,10 @@ function parseAdd(rest: string): ParsedAdd | { ok: false; error: string } {
   };
   const type = flag("--type");
   if (type !== null) {
-    if (!(ENGRAM_TYPES as readonly string[]).includes(type)) {
-      return parseAddError(`Invalid --type "${type}". Valid: ${ENGRAM_TYPES.join(" | ")}`);
+    if (!(NOTE_TYPES as readonly string[]).includes(type)) {
+      return parseAddError(`Invalid --type "${type}". Valid: ${NOTE_TYPES.join(" | ")}`);
     }
-    parsed.type = type as EngramType;
+    parsed.type = type as NoteType;
   }
   const scope = flag("--scope");
   if (scope !== null) {
@@ -108,8 +108,8 @@ function parseAdd(rest: string): ParsedAdd | { ok: false; error: string } {
   }
   const status = flag("--status");
   if (status !== null) {
-    if (!(ENGRAM_STATUSES as readonly string[]).includes(status)) {
-      return parseAddError(`Invalid --status "${status}". Valid: ${ENGRAM_STATUSES.join(" | ")}`);
+    if (!(NOTE_STATUSES as readonly string[]).includes(status)) {
+      return parseAddError(`Invalid --status "${status}". Valid: ${NOTE_STATUSES.join(" | ")}`);
     }
     parsed.status = status as Status;
   }
@@ -172,7 +172,7 @@ interface ParsedEdit {
   id: string;
   scope?: Scope;
   title?: string;
-  type?: EngramType;
+  type?: NoteType;
   tags?: string[];
   aliases?: ReadonlyArray<string> | null;
   body?: string;
@@ -242,7 +242,7 @@ const LIFECYCLE_FLAG_PAIRS = [
   { value: "--source-ref", clear: "--clear-source-ref", field: "sourceRef" },
 ] as const;
 
-const EDIT_USAGE = "Usage: /engram edit <id> [flags] [-- <body>]";
+const EDIT_USAGE = "Usage: /foretext edit <id> [flags] [-- <body>]";
 
 /** Every recognized flag spelling. A bare token with one of these raw forms
  * can never be a flag's value: the value is simply missing. Quoting is the
@@ -265,7 +265,7 @@ const FLAG_SPELLINGS = new Set([
   ...LIFECYCLE_FLAG_PAIRS.flatMap((p) => [p.value, p.clear]),
 ]);
 
-/** Parse `/engram edit` arguments: the first token is the id (or unique
+/** Parse `/foretext edit` arguments: the first token is the id (or unique
  * prefix), then field flags, then an optional ` -- <body>` delimiter. The
  * body is everything after the first bare `--` token, verbatim, so
  * flag-looking text inside it is never parsed as flags. All conflicts and
@@ -332,10 +332,10 @@ function parseEdit(rest: string): ParsedEdit | { ok: false; error: string } {
       case "--type": {
         const v = nextValue();
         if (v === null) return parseEditError("Missing value for --type.");
-        if (!(ENGRAM_TYPES as readonly string[]).includes(v)) {
-          return parseEditError(`Invalid --type "${v}". Valid: ${ENGRAM_TYPES.join(" | ")}`);
+        if (!(NOTE_TYPES as readonly string[]).includes(v)) {
+          return parseEditError(`Invalid --type "${v}". Valid: ${NOTE_TYPES.join(" | ")}`);
         }
-        parsed.type = v as EngramType;
+        parsed.type = v as NoteType;
         break;
       }
       case "--tags": {
@@ -417,7 +417,8 @@ interface ParsedLinks {
   limit?: number;
 }
 
-const LINKS_USAGE = "Usage: /engram links <id> [--scope project|personal] [--offset n] [--limit n]";
+const LINKS_USAGE =
+  "Usage: /foretext links <id> [--scope project|personal] [--offset n] [--limit n]";
 
 /** Recognized links flags: a bare one is a missing value, never a literal. */
 const LINKS_FLAGS = new Set(["--scope", "--offset", "--limit"]);
@@ -427,7 +428,7 @@ const parseLinksError = (error: string): { ok: false; error: string } => ({ ok: 
 const isNonNegativeInteger = (v: string): boolean =>
   /^\d+$/.test(v) && Number.isSafeInteger(Number(v));
 
-/** Parse `/engram links` arguments: exact id first, then value flags. Rejects
+/** Parse `/foretext links` arguments: exact id first, then value flags. Rejects
  * missing ids, unknown flags, repeated value flags, non-integers, negative
  * offsets, zero or excessive limits, and trailing positional arguments —
  * all before the operation runs. Exact ids only: graph semantics, no
@@ -506,8 +507,8 @@ async function dispatch(
     else if (remainder === "tracked") tracked = true;
     else if (ctx.hasUI)
       tracked = await ctx.ui.confirm(
-        "engram init",
-        "Track the team engram in git? (shared with your team; answer No to gitignore it)",
+        "foretext init",
+        "Track the team note in git? (shared with your team; answer No to gitignore it)",
       );
     const r = await runOp(initOp({ tracked }));
     notify(r.text, r.isError ? "error" : "info");
@@ -516,7 +517,7 @@ async function dispatch(
 
   if (sub === "search") {
     if (!remainder) {
-      notify("Usage: /engram search <query>", "error");
+      notify("Usage: /foretext search <query>", "error");
       return;
     }
     const r = await runOp(searchOp({ query: remainder }));
@@ -526,7 +527,7 @@ async function dispatch(
 
   if (sub === "show") {
     if (!remainder) {
-      notify("Usage: /engram show <id>", "error");
+      notify("Usage: /foretext show <id>", "error");
       return;
     }
     const r = await runOp(showOp({ id: remainder }));
@@ -541,7 +542,7 @@ async function dispatch(
     }
     const parsed = parseLinks(remainder);
     if ("error" in parsed) {
-      notify(parsed.error.replace("/engram links", `/engram ${sub}`), "error");
+      notify(parsed.error.replace("/foretext links", `/foretext ${sub}`), "error");
       return;
     }
     const r = await runOp(sub === "related" ? relatedOp(parsed) : linksOp(parsed));
@@ -557,7 +558,7 @@ async function dispatch(
     }
     if (!parsed.title) {
       notify(
-        "Usage: /engram add [--confirm-write] <title> -- <body> [--type X] [--scope Y] [--tags a,b]",
+        "Usage: /foretext add [--confirm-write] <title> -- <body> [--type X] [--scope Y] [--tags a,b]",
         "error",
       );
       return;
@@ -594,15 +595,15 @@ async function dispatch(
 }
 
 export interface RegisterCommandOptions {
-  /** Called after a successful /engram write (add today, edit with it)
+  /** Called after a successful /foretext write (add today, edit with it)
    * e.g. to refresh the auto context. Success only. */
   readonly onWriteSuccess?: () => void;
 }
 
-export function registerEngramCommand(pi: ExtensionAPI, opts: RegisterCommandOptions = {}): void {
-  pi.registerCommand("engram", {
+export function registerNoteCommand(pi: ExtensionAPI, opts: RegisterCommandOptions = {}): void {
+  pi.registerCommand("foretext", {
     description:
-      "engram memory: context | search | show | links | related | add | edit | init | help",
+      "note memory: context | search | show | links | related | add | edit | init | help",
     handler: async (args: string, ctx: ExtensionCommandContext) => {
       await dispatch(args, ctx, opts.onWriteSuccess);
     },

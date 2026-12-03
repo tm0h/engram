@@ -3,11 +3,11 @@ import { rankEntries } from "./rank.js";
 import { parseQuery } from "./query.js";
 import { normalizeText } from "./tokenize.js";
 import { matchingSnippet } from "./snippets.js";
-import type { Engram } from "./domain.js";
+import type { Note } from "./domain.js";
 import type { SearchExplanation, SearchResult } from "./search.js";
 
 export interface SearchSummary extends Pick<
-  Engram,
+  Note,
   "id" | "scope" | "title" | "type" | "tags" | "updated" | "pinned"
 > {
   readonly score: number;
@@ -36,7 +36,7 @@ export function searchPaginationError(offset: number, limit?: number): string | 
 }
 
 /** Compact reasons use the same lexical matcher without changing retrieval scores. */
-export function searchRelevance(m: Engram, query: string): string {
+export function searchRelevance(m: Note, query: string): string {
   const parsed = parseQuery(query);
   if (!parsed.alternatives.length) return "Recency order";
   const fields = [
@@ -72,7 +72,7 @@ export function searchReport(
     limit: limit ?? null,
     nextOffset:
       page.length > 0 && offset + page.length < ranked.length ? offset + page.length : null,
-    results: page.map(({ engram: m, score, explanation }) => ({
+    results: page.map(({ note: m, score, explanation }) => ({
       id: m.id,
       scope: m.scope,
       title: m.title,

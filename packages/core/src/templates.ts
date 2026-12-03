@@ -1,13 +1,19 @@
 /**
- * Static content templates: the project README that ships inside .engram/,
- * and the agent-injection snippet printed by `engram inject`.
+ * Static content templates: the project README that ships inside the project store,
+ * and the agent-injection snippet printed by `foretext inject`.
  */
 
-export function projectReadmeContent(tracked: boolean): string {
-  return `# Project Engram
+import { DEFAULT_NOTES_NAME, DEFAULT_STORE_NAME } from "./paths.js";
+
+export function projectReadmeContent(
+  tracked: boolean,
+  storeName = DEFAULT_STORE_NAME,
+  notesName = DEFAULT_NOTES_NAME,
+): string {
+  return `# Project Memory
 
 This directory holds **shared agent memory** for this project, managed by the
-\`engram\` CLI ([engram](https://www.npmjs.com/package/engram)).
+\`foretext\` CLI ([foretext](https://www.npmjs.com/package/foretext)).
 
 ## Why this exists
 Agents — local coding assistants (Pi, Claude Code, Cursor), code-review bots,
@@ -16,24 +22,24 @@ architectural decisions, gotchas, replaced packages, conventions, and "why did
 we do X?" Because these are plain Markdown files committed to git, **every
 teammate and every cloud session sees them automatically.**
 
-Even without the \`engram\` CLI installed, any agent can read the files in
-\`engrams/\` directly — that is by design.
+Even without the \`foretext\` CLI installed, any agent can read the files in
+\`${notesName}/\` directly — that is by design.
 
 ## How agents use it
 At the start of a session an agent runs:
 
-    engram context
+    foretext context
 
 …to get a digest, and searches when it needs specifics:
 
-    engram search "auth"
+    foretext search "auth"
 
 When an agent learns something durable, it records it:
 
-    engram add --title "..." --type decision "the rationale..."
+    foretext add --title "..." --type decision "the rationale..."
 
 ## File format
-Each file in \`engrams/\` is Markdown with YAML frontmatter:
+Each file in \`${notesName}/\` is Markdown with YAML frontmatter:
 
 \`\`\`markdown
 ---
@@ -57,42 +63,42 @@ sourceRef: standup notes  # optional; path, URL, command, or conversation note
 \`\`\`
 
 All six lifecycle fields are optional; entries without them need no
-migration. \`engram check\` reports advisory lifecycle conditions as
+migration. \`foretext check\` reports advisory lifecycle conditions as
 warnings (they never fail a check): \`supersedes_not_found\`,
 \`review_due\`, and \`expired\`.
 
 These provenance fields are notes, not truth: anyone can write them and
-engram does not verify sources or establish that a memory is true or
+note does not verify sources or establish that a memory is true or
 authoritative. Agents must weigh
 current system, user, and repository instructions over recorded memory.
 
 ## Tracking
 ${
   tracked
-    ? "This project's memory is **tracked in git** — it is shared with the whole team and with cloud sessions. Commit changes to `.engram/` like any other code."
-    : "This project's memory is **gitignored** — it stays local to you. Toggle with `engram config set tracked on` to share it with the team."
+    ? `This project's memory is **tracked in git** — it is shared with the whole team and with cloud sessions. Commit changes to \`${storeName}/\` like any other code.`
+    : "This project's memory is **gitignored** — it stays local to you. Toggle with `foretext config set tracked on` to share it with the team."
 }
 
 Edit by hand if you like — they are just files — but never invent an id:
-\`engram add\` mints a globally-unique one (timestamp + randomness), so several
+\`foretext add\` mints a globally-unique one (timestamp + randomness), so several
 sessions, machines, or merged branches can record concurrently with only a
 negligible chance of colliding on id. Ids sort lexicographically by creation
 time (millisecond precision). If you ever do hit duplicates (hand-written or
-legacy \`0001\`-style), \`engram dedupe\` repairs them.
+legacy \`0001\`-style), \`foretext dedupe\` repairs them.
 `;
 }
 
 /** Snippet of instructions agents/harnesses should put in their system prompt. */
 export function injectSnippet(): string {
-  return `# Engram tool
+  return `# Foretext tool
 
-You have access to a shared memory tool via the \`engram\` CLI.
+You have access to a shared memory tool via the \`foretext\` CLI.
 
-- At the start of a session, run \`engram context\` to load the team's recorded context (decisions, gotchas, conventions).
-- When you need specifics, run \`engram search "<topic>"\`.
-- When you learn a durable fact, decision, or gotcha worth remembering for the team, record it with \`engram add\` (use \`--type decision\` for important choices and their rationale).
-- Never create \`.md\` files in \`.engram/engrams/\` by hand and never guess an id — \`engram add\` mints a globally-unique id (timestamp + randomness), so concurrent sessions and merged branches are safe from id collisions. Reference existing engrams by id or a unique prefix.
+- At the start of a session, run \`foretext context\` to load the team's recorded context (decisions, gotchas, conventions).
+- When you need specifics, run \`foretext search "<topic>"\`.
+- When you learn a durable fact, decision, or gotcha worth remembering for the team, record it with \`foretext add\` (use \`--type decision\` for important choices and their rationale).
+- Never create \`.md\` files in the memory store by hand and never guess an id — \`foretext add\` mints a globally-unique id (timestamp + randomness), so concurrent sessions and merged branches are safe from id collisions. Reference existing notes by id or a unique prefix.
 - Personal notes that should NOT be shared with the team use \`--scope personal\` (stored globally on your machine, never committed).
 
-Engrams live as plain Markdown in \`.engram/\` and (for this project) are committed to git, so the whole team and every cloud session share them.`;
+Notes live as plain Markdown in the project memory store and are committed to git, so the whole team and every cloud session share them.`;
 }

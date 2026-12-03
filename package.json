@@ -12,8 +12,8 @@
     "typecheck": "vp run -r typecheck",
     "build": "vp run -r build",
     "dev": "vp -C packages/cli run dev",
-    "site:dev": "pnpm --filter @engram/site dev",
-    "site:build": "pnpm --filter @engram/site build"
+    "site:dev": "pnpm --filter @foretext/site dev",
+    "site:build": "pnpm --filter @foretext/site build"
   },
   "devDependencies": {
     "@types/node": "catalog:",

@@ -1,20 +1,20 @@
-/** `engram where` — show resolved paths and current default scope. */
+/** `foretext where` — show resolved paths and current default scope. */
 import { Effect, Option } from "effect";
 import chalk from "chalk";
-import { EngramStore } from "@engram/core";
-import { resolveScope } from "@engram/core";
+import { NoteStore } from "@foretext/core";
+import { resolveScope } from "@foretext/core";
 import {
   globalRoot,
-  globalEngramsDir,
+  globalNotesDir,
   globalConfigPath,
-  projectEngramsDir,
+  projectNotesDir,
   projectConfigPath,
-} from "@engram/core";
+} from "@foretext/core";
 import { out } from "../io.js";
 
 export const whereCommand = () =>
   Effect.gen(function* () {
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const projectRoot = yield* store.projectRoot();
     const scope = resolveScope(undefined, projectRoot);
 
@@ -24,15 +24,15 @@ export const whereCommand = () =>
     yield* out(chalk.bold("Personal (global)"));
     yield* out(`  root:     ${globalRoot()}`);
     yield* out(`  config:   ${globalConfigPath()}`);
-    yield* out(`  engrams: ${globalEngramsDir()}`);
+    yield* out(`  notes:    ${globalNotesDir()}`);
     yield* out("");
     yield* out(chalk.bold("Project"));
     if (Option.isSome(projectRoot)) {
       const root = projectRoot.value;
       yield* out(`  root:     ${chalk.cyan(root)}`);
       yield* out(`  config:   ${projectConfigPath(root)}`);
-      yield* out(`  engrams: ${projectEngramsDir(root)}`);
+      yield* out(`  notes:    ${projectNotesDir(root)}`);
     } else {
-      yield* out(chalk.gray("  (no .engram/ project initialized here)"));
+      yield* out(chalk.gray("  (no project memory store initialized here)"));
     }
   });

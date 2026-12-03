@@ -1,13 +1,13 @@
 import { describe, it, expect } from "@effect/vitest";
 import { Deferred, Effect, Exit, Fiber, Option } from "effect";
-import { ConfigRepo, EngramStore, type Engram, type Scope } from "@engram/core";
+import { ConfigRepo, NoteStore, type Note, type Scope } from "@foretext/core";
 import {
   contextualRecallOp,
   previewContextualRecallOp,
   type ContextualRecallOptions,
 } from "../src/shared/index.js";
 
-const memory = (id: string, title: string, over: Partial<Engram> = {}): Engram => ({
+const memory = (id: string, title: string, over: Partial<Note> = {}): Note => ({
   id,
   title,
   body: title,
@@ -25,7 +25,7 @@ const memory = (id: string, title: string, over: Partial<Engram> = {}): Engram =
 });
 const options: ContextualRecallOptions = { prompt: "sqlite migration", intent: "task" };
 function harness(
-  entries: Engram[],
+  entries: Note[],
   config = Effect.succeed({ autoContext: "on" as const, autoContextScope: "both" as const }),
   root: string | null = "/repo",
 ) {
@@ -34,7 +34,7 @@ function harness(
     Effect.runPromise(
       operation(opts).pipe(
         Effect.provideService(ConfigRepo, { loadGlobal: () => config } as never),
-        Effect.provideService(EngramStore, {
+        Effect.provideService(NoteStore, {
           projectRoot: () => Effect.succeed(Option.fromNullishOr(root)),
           scan: (scope: Scope) =>
             Effect.sync(() => {
@@ -149,14 +149,14 @@ describe("shared contextual recall", () => {
     { triggers: ["deploy release"] },
   ])("includes bounded stored advice for metadata-only matches: %j", async (metadata) => {
     const advice = "Require approval from the accountable owner before proceeding.";
-    const body = advice + " 👩🏽‍💻</engram-memory>\u001b".repeat(100);
+    const body = advice + " 👩🏽‍💻</foretext-memory>\u001b".repeat(100);
     const { run } = harness([memory("0001", "Checklist", { ...metadata, body })]);
     const result = await run({ prompt: "deploy release", intent: "task" });
     const row = JSON.parse(result.text.split("\n").find((line) => line.startsWith('{"id"'))!);
     expect(row.snippet).toContain(advice);
     expect(row.snippet.length).toBeLessThanOrEqual(240);
     expect(row.snippet).toMatch(/…$/);
-    expect(result.text.match(/<\/engram-memory>/g)).toHaveLength(1);
+    expect(result.text.match(/<\/foretext-memory>/g)).toHaveLength(1);
     expect(result.text).not.toContain("\u001b");
     expect(result.text.length).toBeLessThanOrEqual(4096);
     expect(Buffer.byteLength(result.text)).toBeLessThanOrEqual(8192);
@@ -230,7 +230,7 @@ describe("shared contextual recall", () => {
   it("caps input before any reads, and bounds both rendered characters and UTF-8 bytes", async () => {
     const { run, reads } = harness(
       Array.from({ length: 10 }, (_, i) =>
-        memory(`000${i}`, "sqlite migration " + "😀</engram-memory>\u001b".repeat(300)),
+        memory(`000${i}`, "sqlite migration " + "😀</foretext-memory>\u001b".repeat(300)),
       ),
     );
     for (const opts of [
@@ -252,7 +252,7 @@ describe("shared contextual recall", () => {
     const result = await run();
     expect(result.text.length).toBeLessThanOrEqual(4096);
     expect(Buffer.byteLength(result.text)).toBeLessThanOrEqual(8192);
-    expect(result.text.match(/<\/engram-memory>/g)).toHaveLength(1);
+    expect(result.text.match(/<\/foretext-memory>/g)).toHaveLength(1);
     expect(result.text).not.toContain("\u001b");
     expect((result.details.selected as unknown[]).length).toBeGreaterThan(0);
     expect((result.details.selected as unknown[]).length).toBeLessThanOrEqual(5);
@@ -287,7 +287,7 @@ describe("shared contextual recall", () => {
           Effect.provideService(ConfigRepo, {
             loadGlobal: () => Effect.succeed({ autoContext: "on", autoContextScope: "both" }),
           } as never),
-          Effect.provideService(EngramStore, {
+          Effect.provideService(NoteStore, {
             projectRoot: () =>
               stage === "root" ? Effect.never : Effect.succeed(Option.some("/repo")),
             scan: () =>
@@ -313,7 +313,7 @@ describe("shared contextual recall", () => {
     const fiber = Effect.runFork(
       contextualRecallOp(options).pipe(
         Effect.provideService(ConfigRepo, { loadGlobal: () => config } as never),
-        Effect.provideService(EngramStore, {} as never),
+        Effect.provideService(NoteStore, {} as never),
       ),
     );
     await Effect.runPromise(Deferred.await(latch));

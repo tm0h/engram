@@ -3,9 +3,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
-import { projectConfigPath, projectEngramsDir } from "@engram/core";
-import engramPlugin from "../src/opencode/index.js";
-import { engramAddTool, engramEditTool } from "../src/pi/tools.js";
+import { projectConfigPath, projectNotesDir } from "@foretext/core";
+import notePlugin from "../src/opencode/index.js";
+import { noteAddTool, noteEditTool } from "../src/pi/tools.js";
 import { Value } from "typebox/value";
 
 /* ------------------------------- fixtures ------------------------------- */
@@ -28,14 +28,14 @@ const seedEntry = (
     "updated: 2026-08-16T10:00:00.000Z",
   ].join("\n");
   fs.writeFileSync(
-    path.join(projectEngramsDir(root), `${id}-entry.md`),
+    path.join(projectNotesDir(root), `${id}-entry.md`),
     `---\n${fm}\n---\nBody of ${title}\n`,
   );
 };
 
 const mkProject = (): string => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-oc-"));
-  fs.mkdirSync(projectEngramsDir(tmp), { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-oc-"));
+  fs.mkdirSync(projectNotesDir(tmp), { recursive: true });
   fs.writeFileSync(
     projectConfigPath(tmp),
     JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
@@ -57,7 +57,7 @@ interface AnyTool {
 }
 
 const loadTools = async (): Promise<Record<string, AnyTool>> => {
-  const hooks = (await engramPlugin({} as Parameters<typeof engramPlugin>[0])) as {
+  const hooks = (await notePlugin({} as Parameters<typeof notePlugin>[0])) as {
     tool: Record<string, AnyTool>;
   };
   return hooks.tool;
@@ -78,7 +78,7 @@ const enterProject = (): ToolEnv => {
     origCwd: process.cwd(),
     origHome: process.env.HOME,
     tmp: mkProject(),
-    home: fs.mkdtempSync(path.join(os.tmpdir(), "engram-ochome-")),
+    home: fs.mkdtempSync(path.join(os.tmpdir(), "foretext-ochome-")),
   };
   process.chdir(env.tmp);
   process.env.HOME = env.home;
@@ -98,15 +98,15 @@ const leaveProject = (env: ToolEnv): void => {
 
 /* ------------------------------- tests ------------------------------- */
 
-describe("engram opencode plugin / registration", () => {
-  it("registers the five engram tools", async () => {
+describe("note opencode plugin / registration", () => {
+  it("registers the five note tools", async () => {
     const tools = await loadTools();
     expect(Object.keys(tools)).toEqual([
-      "engram_context",
-      "engram_search",
-      "engram_show",
-      "engram_add",
-      "engram_edit",
+      "foretext_context",
+      "foretext_search",
+      "foretext_show",
+      "foretext_add",
+      "foretext_edit",
     ]);
     for (const tool of Object.values(tools)) {
       expect(tool.description.length).toBeGreaterThan(40);
@@ -116,20 +116,25 @@ describe("engram opencode plugin / registration", () => {
 
   it("schemas expose the expected params", async () => {
     const tools = await loadTools();
-    expect(Object.keys(tools.engram_context.args)).toEqual(["scope", "limit", "offset", "tokens"]);
+    expect(Object.keys(tools.foretext_context.args)).toEqual([
+      "scope",
+      "limit",
+      "offset",
+      "tokens",
+    ]);
     expect(
       z
-        .object(tools.engram_search.args as Record<string, z.ZodType>)
+        .object(tools.foretext_search.args as Record<string, z.ZodType>)
         .safeParse({ query: "auth", explain: true }).success,
     ).toBe(true);
     expect(
       z
-        .object(tools.engram_search.args as Record<string, z.ZodType>)
+        .object(tools.foretext_search.args as Record<string, z.ZodType>)
         .safeParse({ query: "auth", explain: "true" }).success,
     ).toBe(false);
-    expect(Object.keys(tools.engram_search.args)).toContain("query");
-    expect(Object.keys(tools.engram_show.args)).toContain("id");
-    expect(Object.keys(tools.engram_add.args)).toEqual([
+    expect(Object.keys(tools.foretext_search.args)).toContain("query");
+    expect(Object.keys(tools.foretext_show.args)).toContain("id");
+    expect(Object.keys(tools.foretext_add.args)).toEqual([
       "title",
       "body",
       "type",
@@ -147,7 +152,7 @@ describe("engram opencode plugin / registration", () => {
       "confirmWrite",
       "allowSecrets",
     ]);
-    expect(Object.keys(tools.engram_edit.args)).toEqual([
+    expect(Object.keys(tools.foretext_edit.args)).toEqual([
       "id",
       "scope",
       "title",
@@ -170,7 +175,7 @@ describe("engram opencode plugin / registration", () => {
   });
 });
 
-describe("engram opencode plugin / tool execution", () => {
+describe("note opencode plugin / tool execution", () => {
   let env: ToolEnv;
   beforeEach(() => {
     env = enterProject();
@@ -179,15 +184,15 @@ describe("engram opencode plugin / tool execution", () => {
     leaveProject(env);
   });
 
-  it("engram_context returns the digest with metadata", async () => {
+  it("foretext_context returns the digest with metadata", async () => {
     seedEntry(env.tmp, "0001", "Use pnpm catalogs", "decision");
     const tools = await loadTools();
 
-    const res = await execute(tools.engram_context, {});
+    const res = await execute(tools.foretext_context, {});
     expect(res.output).toContain("Use pnpm catalogs");
     expect(res.metadata).toMatchObject({ total: 1, isError: false });
 
-    const bounded = await execute(tools.engram_context, { tokens: 512 });
+    const bounded = await execute(tools.foretext_context, { tokens: 512 });
     expect(bounded.output).toContain("Use pnpm catalogs");
     expect(bounded.metadata).toMatchObject({
       total: 1,
@@ -198,11 +203,11 @@ describe("engram opencode plugin / tool execution", () => {
 
   it("resolves project scope from the tool context directory, not process.cwd()", async () => {
     seedEntry(env.tmp, "0001", "Context workspace entry", "decision");
-    const other = fs.mkdtempSync(path.join(os.tmpdir(), "engram-oc-other-"));
+    const other = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-oc-other-"));
     process.chdir(other);
     try {
       const tools = await loadTools();
-      const res = await execute(tools.engram_context, { scope: "project" }, env.tmp);
+      const res = await execute(tools.foretext_context, { scope: "project" }, env.tmp);
       expect(res.output).toContain("Context workspace entry");
       expect(res.metadata).toMatchObject({ total: 1, isError: false });
     } finally {
@@ -211,19 +216,19 @@ describe("engram opencode plugin / tool execution", () => {
     }
   });
 
-  it("engram_search finds entries by keyword", async () => {
+  it("foretext_search finds entries by keyword", async () => {
     seedEntry(env.tmp, "0001", "Auth uses JWT");
     const tools = await loadTools();
 
-    const res = await execute(tools.engram_search, { query: "auth" });
+    const res = await execute(tools.foretext_search, { query: "auth" });
     expect(res.output).toContain("Auth uses JWT");
     expect(res.metadata).toMatchObject({ total: 1, isError: false });
   });
 
-  it("engram_add writes, then engram_context lists the new entry", async () => {
+  it("foretext_add writes, then foretext_context lists the new entry", async () => {
     const tools = await loadTools();
 
-    const res = await execute(tools.engram_add, {
+    const res = await execute(tools.foretext_add, {
       title: "Chose Vitest over Jest",
       body: "native ESM support",
       type: "decision",
@@ -232,14 +237,14 @@ describe("engram opencode plugin / tool execution", () => {
     expect(res.metadata?.isError).toBe(false);
     expect(fs.existsSync(res.metadata?.path as string)).toBe(true);
 
-    const digest = await execute(tools.engram_context, {});
+    const digest = await execute(tools.foretext_context, {});
     expect(digest.output).toContain("Chose Vitest over Jest");
   });
 
-  it("engram_add passes lifecycle params through to the store", async () => {
+  it("foretext_add passes lifecycle params through to the store", async () => {
     const tools = await loadTools();
 
-    const res = await execute(tools.engram_add, {
+    const res = await execute(tools.foretext_add, {
       title: "Recorded with lifecycle",
       body: "b",
       status: "superseded",
@@ -254,11 +259,11 @@ describe("engram opencode plugin / tool execution", () => {
     expect(content).toContain("sourceType: file");
   });
 
-  it("engram_edit replaces ordinary fields including pinned and author", async () => {
+  it("foretext_edit replaces ordinary fields including pinned and author", async () => {
     seedEntry(env.tmp, "0001", "Original title");
     const tools = await loadTools();
 
-    const res = await execute(tools.engram_edit, {
+    const res = await execute(tools.foretext_edit, {
       id: "0001",
       title: "Edited title",
       type: "decision",
@@ -275,10 +280,10 @@ describe("engram opencode plugin / tool execution", () => {
     expect(content).toMatch(/^type: decision$/m);
     expect(content).toMatch(/^pinned: true$/m);
     expect(content).toMatch(/^author: New Author$/m);
-    expect(fs.existsSync(path.join(projectEngramsDir(env.tmp), "0001-entry.md"))).toBe(false);
+    expect(fs.existsSync(path.join(projectNotesDir(env.tmp), "0001-entry.md"))).toBe(false);
   });
 
-  it("engram_edit sets, changes, and clears all six lifecycle fields", async () => {
+  it("foretext_edit sets, changes, and clears all six lifecycle fields", async () => {
     seedEntry(env.tmp, "0001", "Lifecycle target");
     // ENG-17 R5: supersedes targets must exist; R1: re-pointing is rejected,
     // so the change step clears the link before setting the new target.
@@ -287,7 +292,7 @@ describe("engram opencode plugin / tool execution", () => {
     const tools = await loadTools();
     const keys = ["status", "supersedes", "reviewAfter", "expires", "sourceType", "sourceRef"];
     const fileOf = async (params: Record<string, unknown>): Promise<string> => {
-      const res = await execute(tools.engram_edit, params);
+      const res = await execute(tools.foretext_edit, params);
       expect(res.metadata?.isError).toBe(false);
       return res.metadata?.path as string;
     };
@@ -343,52 +348,52 @@ describe("engram opencode plugin / tool execution", () => {
     }
   });
 
-  it("engram_edit unpinning with pinned: false works", async () => {
+  it("foretext_edit unpinning with pinned: false works", async () => {
     seedEntry(env.tmp, "0001", "Pinned once");
     const tools = await loadTools();
 
-    const pin = await execute(tools.engram_edit, { id: "0001", pinned: true });
+    const pin = await execute(tools.foretext_edit, { id: "0001", pinned: true });
     expect(pin.metadata?.isError).toBe(false);
     expect(fs.readFileSync(pin.metadata?.path as string, "utf8")).toMatch(/^pinned: true$/m);
 
-    const unpin = await execute(tools.engram_edit, { id: "0001", pinned: false });
+    const unpin = await execute(tools.foretext_edit, { id: "0001", pinned: false });
     expect(unpin.metadata?.isError).toBe(false);
     expect(fs.readFileSync(unpin.metadata?.path as string, "utf8")).not.toMatch(/^pinned:/m);
   });
 
-  it("engram_edit on an unknown id sets metadata.isError", async () => {
+  it("foretext_edit on an unknown id sets metadata.isError", async () => {
     const tools = await loadTools();
-    const res = await execute(tools.engram_edit, { id: "9999", title: "X" });
+    const res = await execute(tools.foretext_edit, { id: "9999", title: "X" });
     expect(res.metadata?.isError).toBe(true);
     expect(res.output).toContain("9999");
   });
 
-  it("engram_show slices long bodies and names the next call", async () => {
+  it("foretext_show slices long bodies and names the next call", async () => {
     const tools = await loadTools();
 
-    const added = await execute(tools.engram_add, { title: "Long", body: "x".repeat(5000) });
+    const added = await execute(tools.foretext_add, { title: "Long", body: "x".repeat(5000) });
     const id = added.metadata?.id as string;
 
-    const page = await execute(tools.engram_show, { id, limit: 100 });
+    const page = await execute(tools.foretext_show, { id, limit: 100 });
     expect(page.metadata?.isError).toBe(false);
-    expect(page.output).toContain("engram_show(");
+    expect(page.output).toContain("foretext_show(");
     expect(page.metadata?.nextOffset).toBeGreaterThan(0);
   });
 
-  it("engram_show on an unknown id sets metadata.isError", async () => {
+  it("foretext_show on an unknown id sets metadata.isError", async () => {
     const tools = await loadTools();
 
-    const res = await execute(tools.engram_show, { id: "9999" });
+    const res = await execute(tools.foretext_show, { id: "9999" });
     expect(res.metadata?.isError).toBe(true);
     expect(res.output).toContain("9999");
   });
 
   it("outside a project, reads fall back to personal scope with a note", async () => {
-    const empty = fs.mkdtempSync(path.join(os.tmpdir(), "engram-ocempty-"));
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-ocempty-"));
     process.chdir(empty);
     try {
       const tools = await loadTools();
-      const res = await execute(tools.engram_context, {});
+      const res = await execute(tools.foretext_context, {});
       expect(res.output).toContain("personal scope only");
       expect(res.metadata?.personalOnly).toBe(true);
     } finally {
@@ -397,10 +402,10 @@ describe("engram opencode plugin / tool execution", () => {
   });
 });
 
-describe("engram opencode plugin / lifecycle schema contract", () => {
-  it("engram_add args enforce the lifecycle enums (zod safeParse)", async () => {
+describe("note opencode plugin / lifecycle schema contract", () => {
+  it("foretext_add args enforce the lifecycle enums (zod safeParse)", async () => {
     const tools = await loadTools();
-    const args = tools.engram_add.args as Record<string, z.ZodType>;
+    const args = tools.foretext_add.args as Record<string, z.ZodType>;
 
     for (const status of ["active", "superseded", "archived"]) {
       expect(args.status.safeParse(status).success, status).toBe(true);
@@ -423,7 +428,7 @@ describe("engram opencode plugin / lifecycle schema contract", () => {
 
   it("lifecycle param descriptions state the real contract without overclaims", async () => {
     const tools = await loadTools();
-    const args = tools.engram_add.args as Record<string, z.ZodType & { description?: string }>;
+    const args = tools.foretext_add.args as Record<string, z.ZodType & { description?: string }>;
 
     expect(args.status.description).toContain("active | superseded | archived");
     expect(args.sourceType.description).toContain("conversation | file | url | command | other");
@@ -433,9 +438,9 @@ describe("engram opencode plugin / lifecycle schema contract", () => {
     }
   });
 
-  it("engram_edit args accept the three-state lifecycle and reject bad shapes (zod safeParse)", async () => {
+  it("foretext_edit args accept the three-state lifecycle and reject bad shapes (zod safeParse)", async () => {
     const tools = await loadTools();
-    const schema = z.object(tools.engram_edit.args as z.ZodRawShape);
+    const schema = z.object(tools.foretext_edit.args as z.ZodRawShape);
     const base = { id: "0001" };
     expect(schema.safeParse(base).success).toBe(true);
     expect(schema.safeParse({}).success).toBe(false);
@@ -477,9 +482,9 @@ describe("engram opencode plugin / lifecycle schema contract", () => {
     expect(schema.safeParse({ ...base, id: 5 }).success).toBe(false);
   });
 
-  it("engram_edit param descriptions state the real contract without overclaims", async () => {
+  it("foretext_edit param descriptions state the real contract without overclaims", async () => {
     const tools = await loadTools();
-    const args = tools.engram_edit.args as Record<string, z.ZodType & { description?: string }>;
+    const args = tools.foretext_edit.args as Record<string, z.ZodType & { description?: string }>;
 
     for (const field of [
       "status",
@@ -503,16 +508,16 @@ describe("engram opencode plugin / lifecycle schema contract", () => {
   });
 });
 
-describe("engram opencode plugin / related schema contract (ENG-42)", () => {
+describe("note opencode plugin / related schema contract (ENG-42)", () => {
   let env: ToolEnv;
   beforeEach(() => {
     env = enterProject();
   });
   afterEach(() => leaveProject(env));
 
-  it("engram_add args accept exact string arrays only", async () => {
+  it("foretext_add args accept exact string arrays only", async () => {
     const tools = await loadTools();
-    const shape = z.object(tools.engram_add.args as Record<string, z.ZodType>);
+    const shape = z.object(tools.foretext_add.args as Record<string, z.ZodType>);
     const base = { title: "T", body: "b" };
     expect(shape.safeParse({ ...base, related: ["0002", "0003"] }).success).toBe(true);
     expect(shape.safeParse({ ...base, related: [] }).success).toBe(true);
@@ -521,9 +526,9 @@ describe("engram opencode plugin / related schema contract (ENG-42)", () => {
     expect(shape.safeParse({ ...base, related: null }).success).toBe(false);
   });
 
-  it("engram_edit args accept array, null, or omission and reject bad members", async () => {
+  it("foretext_edit args accept array, null, or omission and reject bad members", async () => {
     const tools = await loadTools();
-    const shape = z.object(tools.engram_edit.args as Record<string, z.ZodType>);
+    const shape = z.object(tools.foretext_edit.args as Record<string, z.ZodType>);
     const base = { id: "0001" };
     expect(shape.safeParse(base).success).toBe(true);
     expect(shape.safeParse({ ...base, related: ["0002"] }).success).toBe(true);
@@ -534,13 +539,13 @@ describe("engram opencode plugin / related schema contract (ENG-42)", () => {
 
   it("related descriptions state the real contract on both tools", async () => {
     const tools = await loadTools();
-    const addArgs = tools.engram_add.args as Record<string, { description?: string }>;
+    const addArgs = tools.foretext_add.args as Record<string, { description?: string }>;
     expect(addArgs.related?.description).toMatch(/exact/i);
     expect(addArgs.related?.description).toMatch(/same scope/i);
     expect(addArgs.related?.description).toMatch(/whole list|replaces/i);
     expect(addArgs.related?.description).toMatch(/warning|advisory/i);
 
-    const editArgs = tools.engram_edit.args as Record<string, { description?: string }>;
+    const editArgs = tools.foretext_edit.args as Record<string, { description?: string }>;
     expect(editArgs.related?.description).toMatch(/null clears/i);
     expect(editArgs.related?.description).toMatch(/same[- ]scope/i);
   });
@@ -549,30 +554,30 @@ describe("engram opencode plugin / related schema contract (ENG-42)", () => {
     const tools = await loadTools();
     seedEntry(env.tmp, "0001", "OC related target");
     const added = await execute(
-      tools.engram_add,
+      tools.foretext_add,
       { title: "OC related add", body: "b", related: ["0001"] },
       env.tmp,
     );
     expect(added.metadata?.isError).toBe(false);
     const addedRaw = fs
-      .readdirSync(projectEngramsDir(env.tmp))
-      .map((f) => fs.readFileSync(path.join(projectEngramsDir(env.tmp), f), "utf8"))
+      .readdirSync(projectNotesDir(env.tmp))
+      .map((f) => fs.readFileSync(path.join(projectNotesDir(env.tmp), f), "utf8"))
       .find((c) => c.includes("OC related add"));
     expect(addedRaw).toMatch(/^related:\n  - "0001"$/m);
 
-    const replaced = await execute(tools.engram_edit, { id: "0001", related: ["0002"] }, env.tmp);
+    const replaced = await execute(tools.foretext_edit, { id: "0001", related: ["0002"] }, env.tmp);
     expect(replaced.metadata?.isError).toBe(false);
     // update rewrites at <id>-<slug-of-title>; read through the returned path
     const replacedPath = replaced.metadata?.path as string;
     expect(fs.readFileSync(replacedPath, "utf8")).toMatch(/^related:\n  - "0002"$/m);
 
-    const cleared = await execute(tools.engram_edit, { id: "0001", related: null }, env.tmp);
+    const cleared = await execute(tools.foretext_edit, { id: "0001", related: null }, env.tmp);
     expect(cleared.metadata?.isError).toBe(false);
     expect(fs.readFileSync(replacedPath, "utf8")).not.toMatch(/^related:/m);
   });
 });
 
-describe("engram opencode plugin / aliases (ENG-46)", () => {
+describe("note opencode plugin / aliases (ENG-46)", () => {
   let env: ToolEnv;
   beforeEach(() => {
     env = enterProject();
@@ -582,8 +587,8 @@ describe("engram opencode plugin / aliases (ENG-46)", () => {
   const shapeOf = async (tool: string): Promise<z.ZodType> =>
     z.object((await loadTools())[tool]!.args as Record<string, z.ZodType>);
 
-  it("engram_add args cap the array at 20 items of at most 80 characters", async () => {
-    const shape = await shapeOf("engram_add");
+  it("foretext_add args cap the array at 20 items of at most 80 characters", async () => {
+    const shape = await shapeOf("foretext_add");
     const base = { title: "T", body: "b" };
     expect(shape.safeParse({ ...base, aliases: ["pg"] }).success).toBe(true);
     expect(shape.safeParse({ ...base, aliases: [] }).success).toBe(true);
@@ -597,8 +602,8 @@ describe("engram opencode plugin / aliases (ENG-46)", () => {
     expect(shape.safeParse({ ...base, aliases: null }).success).toBe(false);
   });
 
-  it("engram_edit args accept array, null, or omission with the same caps", async () => {
-    const shape = await shapeOf("engram_edit");
+  it("foretext_edit args accept array, null, or omission with the same caps", async () => {
+    const shape = await shapeOf("foretext_edit");
     const base = { id: "0001" };
     expect(shape.safeParse(base).success).toBe(true);
     expect(shape.safeParse({ ...base, aliases: ["pg"] }).success).toBe(true);
@@ -610,13 +615,13 @@ describe("engram opencode plugin / aliases (ENG-46)", () => {
 
   it("descriptions state normalization, replacement, clear, and omission", async () => {
     const tools = await loadTools();
-    const addArgs = tools.engram_add.args as Record<string, { description?: string }>;
+    const addArgs = tools.foretext_add.args as Record<string, { description?: string }>;
     expect(addArgs.aliases?.description).toMatch(/alternate names/i);
     expect(addArgs.aliases?.description).toMatch(/trim|lowercas/i);
     expect(addArgs.aliases?.description).toMatch(/deduplicat/i);
     expect(addArgs.aliases?.description).toMatch(/replac/i);
 
-    const editArgs = tools.engram_edit.args as Record<string, { description?: string }>;
+    const editArgs = tools.foretext_edit.args as Record<string, { description?: string }>;
     expect(editArgs.aliases?.description).toMatch(/replac/i);
     expect(editArgs.aliases?.description).toMatch(/null clears/i);
     expect(editArgs.aliases?.description).toMatch(/omit/i);
@@ -626,7 +631,7 @@ describe("engram opencode plugin / aliases (ENG-46)", () => {
     seedEntry(env.tmp, "0001", "OC alias target");
     const tools = await loadTools();
 
-    const added = await execute(tools.engram_add!, {
+    const added = await execute(tools.foretext_add!, {
       title: "OC aliased",
       body: "b",
       aliases: [" Postgres ", "PG"],
@@ -637,7 +642,7 @@ describe("engram opencode plugin / aliases (ENG-46)", () => {
       /^aliases:\n  - postgres\n  - pg$/m,
     );
 
-    const editTool = tools.engram_edit!;
+    const editTool = tools.foretext_edit!;
     const id = added.metadata?.id as string;
     const replaced = await execute(editTool, { id, aliases: ["fresh"] });
     expect(replaced.output).toBeDefined();
@@ -651,25 +656,25 @@ describe("engram opencode plugin / aliases (ENG-46)", () => {
 
   it("execution surfaces rule violations as errors without writing", async () => {
     const tools = await loadTools();
-    const res = await execute(tools.engram_add!, {
+    const res = await execute(tools.foretext_add!, {
       title: "OC bad",
       body: "b",
       aliases: ["ok", ""],
     });
     expect(res.output).toContain("aliases (position 2) is empty after trimming");
-    expect(
-      fs.readdirSync(projectEngramsDir(env.tmp)).filter((f) => f.endsWith(".md")),
-    ).toHaveLength(0);
+    expect(fs.readdirSync(projectNotesDir(env.tmp)).filter((f) => f.endsWith(".md"))).toHaveLength(
+      0,
+    );
   });
 
   /** AC10 parity matrix: Pi (TypeBox Value.Check) and OpenCode (Zod
    * safeParse) accept and reject exactly the same alias shapes for add and
    * edit. */
   it("Pi and OpenCode alias schemas agree on every cross-layer case", async () => {
-    const ocAdd = await shapeOf("engram_add");
-    const ocEdit = await shapeOf("engram_edit");
-    const piAdd = engramAddTool.parameters;
-    const piEdit = engramEditTool.parameters;
+    const ocAdd = await shapeOf("foretext_add");
+    const ocEdit = await shapeOf("foretext_edit");
+    const piAdd = noteAddTool.parameters;
+    const piEdit = noteEditTool.parameters;
 
     const eighty = "x".repeat(80);
     const addCases: ReadonlyArray<Record<string, unknown>> = [
@@ -714,21 +719,21 @@ describe("engram opencode plugin / aliases (ENG-46)", () => {
   });
 });
 
-describe("engram opencode plugin / search aliases (ENG-47)", () => {
+describe("note opencode plugin / search aliases (ENG-47)", () => {
   let env: ToolEnv;
   beforeEach(() => {
     env = enterProject();
   });
   afterEach(() => leaveProject(env));
 
-  it("engram_search description mentions alias scoring without alias: syntax (ENG-47)", async () => {
+  it("foretext_search description mentions alias scoring without alias: syntax (ENG-47)", async () => {
     const tools = await loadTools();
-    const desc = tools.engram_search.description;
+    const desc = tools.foretext_search.description;
     expect(desc).toMatch(/aliases/i);
     expect(desc).toMatch(/tags score highest, then aliases/i);
     // D1: no alias: filter syntax is documented anywhere on the surface
     expect(desc).not.toMatch(/alias:/);
-    const args = tools.engram_search.args as Record<string, { description?: string }>;
+    const args = tools.foretext_search.args as Record<string, { description?: string }>;
     expect(args.query?.description).toMatch(/matched against tags, aliases/i);
     expect(args.query?.description).not.toMatch(/alias:/);
   });
@@ -736,7 +741,7 @@ describe("engram opencode plugin / search aliases (ENG-47)", () => {
   it("retrieves an alias-only match end to end (ENG-47)", async () => {
     seedEntry(env.tmp, "0001", "Connection pool", "note", ["pgbouncer"]);
     const tools = await loadTools();
-    const res = await execute(tools.engram_search, { query: "pgbouncer" });
+    const res = await execute(tools.foretext_search, { query: "pgbouncer" });
     expect(res.output).toContain("Connection pool");
     expect(res.metadata).toMatchObject({ total: 1, isError: false });
   });
@@ -744,14 +749,14 @@ describe("engram opencode plugin / search aliases (ENG-47)", () => {
 
 describe("OpenCode capture command", () => {
   it("registers an explicit command without overriding a user command", async () => {
-    const hooks = await engramPlugin({} as Parameters<typeof engramPlugin>[0]);
+    const hooks = await notePlugin({} as Parameters<typeof notePlugin>[0]);
     const config: Parameters<NonNullable<typeof hooks.config>>[0] = {};
     await hooks.config?.(config);
-    expect(config.command?.["engram-capture"]?.description).toMatch(/review/);
+    expect(config.command?.["foretext-capture"]?.description).toMatch(/review/);
     expect(hooks["command.execute.before"]).toBeTypeOf("function");
     const custom = { template: "A user-defined command" };
-    const existing = { command: { "engram-capture": custom } };
+    const existing = { command: { "foretext-capture": custom } };
     await hooks.config?.(existing);
-    expect(existing.command["engram-capture"]).toBe(custom);
+    expect(existing.command["foretext-capture"]).toBe(custom);
   });
 });

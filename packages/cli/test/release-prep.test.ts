@@ -25,9 +25,9 @@ const cliPkg = (version: string): string =>
 
 const baseInput = (version: string) => ({
   cliPkg: cliPkg(version),
-  indexTs: `program\n  .name("engram")\n  .version("${version}");\n`,
-  harnessesPkg: cliPkg(version).replace("foretext", "@engram/harnesses"),
-  pluginJson: `{ "name": "engram", "version": "${version}" }\n`,
+  indexTs: `program\n  .name("note")\n  .version("${version}");\n`,
+  harnessesPkg: cliPkg(version).replace("foretext", "@foretext/harnesses"),
+  pluginJson: `{ "name": "note", "version": "${version}" }\n`,
   binSh: `exec npx -y foretext@${version} "$@"\n`,
   piReadme:
     `{ "packages": ["npm:foretext@${version}"] }\n` +
@@ -177,7 +177,7 @@ describe("release workflow", () => {
   it("rejects mixed text pins and invalid changelog dates", () => {
     const workflow = readFileSync(resolve(repoRoot, ".github/workflows/release.yml"), "utf8");
     expect(workflow).toContain("check_all_pins packages/cli/src/index.ts");
-    expect(workflow).toContain("check_all_pins packages/harnesses/claude/bin/engram");
+    expect(workflow).toContain("check_all_pins packages/harnesses/claude/bin/foretext");
     expect(workflow).toContain("check_all_pins packages/harnesses/src/pi/README.md");
     expect(workflow).toContain('date -u -d "$release_date" +%F');
     expect(workflow).toContain(

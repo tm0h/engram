@@ -4,13 +4,13 @@
  * Runs the real retrieval benchmark over the in-repo `corpus/` directory
  * (path derived from this module's URL: works from any normal checkout,
  * never cwd-dependent, never /tmp or sibling-worktree paths) with the
- * production evaluation seam (`evaluateCase` from the `@engram/core/corpus`
+ * production evaluation seam (`evaluateCase` from the `@foretext/core/corpus`
  * subpath, i.e. the wired search).
  *
  * Usage (documented command site):
  *
- *   pnpm --filter @engram/core benchmark
- *   pnpm --filter @engram/core benchmark -- --out /path/to/result.json
+ *   pnpm --filter @foretext/core benchmark
+ *   pnpm --filter @foretext/core benchmark -- --out /path/to/result.json
  *
  * Output: aggregate + per-case machine-readable JSON on stdout, or written
  * to the explicit `--out` path. A normal run writes NOTHING into the repo
@@ -26,7 +26,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
-import { evaluateCase } from "@engram/core/corpus";
+import { evaluateCase } from "@foretext/core/corpus";
 import { ContractCorpusAdapter, DEFAULT_CORPUS_DIR } from "./adapter.js";
 import { round6 } from "./metrics.js";
 import { runBenchmark } from "./runner.js";
@@ -46,12 +46,12 @@ type BaselineMetrics = Omit<
 };
 
 export interface RepoBenchmarkJson {
-  benchmark: "engram-retrieval-benchmark";
+  benchmark: "foretext-retrieval-benchmark";
   corpusVersion: string;
   schemaVersion: number;
   /** Snapshot hash over the corpus files, per the contract README recipe
    * (sha256 over <relpath>\n<byte length>\n<bytes> in lexicographic path
-   * order over manifest.json + cases/*.json + engrams/*.md). */
+   * order over manifest.json + cases/*.json + notes/*.md). */
   contractHash: string;
   /** Generation-time provenance block (ENG-76): carried through unchanged
    * from an existing `--out` target exactly when that target parses as JSON
@@ -114,13 +114,13 @@ function stripLatency(metrics: MetricReport): BaselineMetrics {
 }
 
 /** Snapshot hash over the corpus files, per the contract README recipe:
- * sha256 over manifest.json, cases/*.json, engrams/*.md in lexicographic
+ * sha256 over manifest.json, cases/*.json, notes/*.md in lexicographic
  * path order, fed as <relpath>\n<byte length>\n<bytes>. */
 export function corpusSnapshotHash(dir: string = DEFAULT_CORPUS_DIR): string {
   const entries: Array<{ rel: string; bytes: Buffer }> = [
     { rel: "manifest.json", bytes: readFileSync(path.join(dir, "manifest.json")) },
   ];
-  for (const sub of ["cases", "engrams"] as const) {
+  for (const sub of ["cases", "notes"] as const) {
     for (const name of readdirSync(path.join(dir, sub)).sort()) {
       const abs = path.join(dir, sub, name);
       if (statSync(abs).isFile()) {
@@ -199,7 +199,7 @@ export function buildBenchmarkJson(
     };
   }
   return {
-    benchmark: "engram-retrieval-benchmark",
+    benchmark: "foretext-retrieval-benchmark",
     corpusVersion: result.corpus.corpusVersion,
     schemaVersion: result.corpus.schemaVersion,
     contractHash: identity.contractHash,

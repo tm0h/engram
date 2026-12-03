@@ -6,23 +6,18 @@ import { NodeServices } from "@effect/platform-node";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import {
-  EngramStore,
-  EngramStoreLive,
-  lifecycleDiagnostics,
-  type ScanOptions,
-} from "../src/store.js";
+import { NoteStore, NoteStoreLive, lifecycleDiagnostics, type ScanOptions } from "../src/store.js";
 import { linkDiagnostics } from "../src/store.js";
 import { computeLinkAdjacency } from "../src/links.js";
-import { projectConfigPath, projectEngramsDir, globalEngramsDir } from "../src/paths.js";
+import { projectConfigPath, projectNotesDir, globalNotesDir } from "../src/paths.js";
 import { parseFrontmatter, stringifyFrontmatter } from "../src/frontmatter.js";
 import { slugify } from "../src/util.js";
-import type { Engram, EngramInput, EngramPatch } from "../src/domain.js";
+import type { Note, NoteInput, NotePatch } from "../src/domain.js";
 
 /** ENG-15: these tests exercise legacy CRUD behavior with scanning disabled; the scan gate has its own coverage. */
 const NOSCAN = { policy: "off" as const, allowSecrets: false };
 
-const StoreLive = EngramStoreLive.pipe(Layer.provide(NodeServices.layer));
+const StoreLive = NoteStoreLive.pipe(Layer.provide(NodeServices.layer));
 
 /** A store whose first `n` exclusive (`wx`) writes fail with EEXIST —
  * simulates another process winning the exact-filename race. Records every
@@ -60,18 +55,18 @@ const flakyWxStoreLive = (failures: number) => {
       return wrapped;
     }),
   ).pipe(Layer.provide(NodeServices.layer));
-  const layer = EngramStoreLive.pipe(Layer.provide(FlakyFs), Layer.provide(NodeServices.layer));
+  const layer = NoteStoreLive.pipe(Layer.provide(FlakyFs), Layer.provide(NodeServices.layer));
   return { layer, wxPaths };
 };
 
 /** New-format ids: 26 lowercase Crockford-base32 chars (timestamp + randomness). */
 const ULID = /^[0-9a-hjkmnp-tv-z]{26}$/;
 
-const input = (over: Partial<EngramInput> = {}): EngramInput => ({
+const input = (over: Partial<NoteInput> = {}): NoteInput => ({
   title: "Replaced libfoo with libbar",
   type: "decision",
   tags: ["deps", "auth"],
-  body: "libfoo had an engram leak under load",
+  body: "libfoo had a note leak under load",
   pinned: false,
   author: undefined,
   aliases: [],
@@ -80,7 +75,7 @@ const input = (over: Partial<EngramInput> = {}): EngramInput => ({
 
 const mkProject = (): string => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "amem-"));
-  fs.mkdirSync(projectEngramsDir(tmp), { recursive: true });
+  fs.mkdirSync(projectNotesDir(tmp), { recursive: true });
   fs.writeFileSync(
     projectConfigPath(tmp),
     JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
@@ -88,7 +83,7 @@ const mkProject = (): string => {
   return tmp;
 };
 
-describe("EngramStore / project scope", () => {
+describe("NoteStore / project scope", () => {
   let orig = "";
   let tmp = "";
   beforeEach(() => {
@@ -103,7 +98,7 @@ describe("EngramStore / project scope", () => {
 
   it.live("rejects exact duplicates across concurrent adds and never rewrites the winner", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const writes = yield* Effect.all(
         [1, 2].map(() => Effect.result(store.add("project", input(), NOSCAN))),
         { concurrency: "unbounded" },
@@ -118,7 +113,7 @@ describe("EngramStore / project scope", () => {
 
   it.live("add -> list -> get -> remove", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("project", input(), NOSCAN);
       expect(m.id).toMatch(ULID);
       expect(m.path).toContain(`${m.id}-replaced-libfoo-with-libbar.md`);
@@ -140,7 +135,7 @@ describe("EngramStore / project scope", () => {
 
   it.live("assigns unique, time-sortable ids (no shared counter)", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const a = yield* store.add("project", input({ title: "A" }), NOSCAN);
       const b = yield* store.add("project", input({ title: "B" }), NOSCAN);
       const c = yield* store.add("project", input({ title: "C" }), NOSCAN);
@@ -156,7 +151,7 @@ describe("EngramStore / project scope", () => {
 
   it.live("normalizes pinned to false when unspecified", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       yield* store.add("project", input(), NOSCAN);
       const [m] = yield* store.list("project");
       expect(m.pinned).toBe(false);
@@ -166,18 +161,18 @@ describe("EngramStore / project scope", () => {
 
   it.live("fails on unknown id", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       return yield* store.get("project", "9999");
     }).pipe(
       Effect.provide(StoreLive),
       Effect.flip,
-      Effect.map((e) => expect((e as { _tag: string })._tag).toBe("EngramNotFoundError")),
+      Effect.map((e) => expect((e as { _tag: string })._tag).toBe("NoteNotFoundError")),
     ),
   );
 
   it.live("update: patches given fields, preserves the rest, bumps updated", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("project", input(), NOSCAN);
       yield* Effect.sleep("5 millis");
 
@@ -206,7 +201,7 @@ describe("EngramStore / project scope", () => {
 
   it.live("update: retitle renames the file to the new slug", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("project", input({ title: "Old title" }), NOSCAN);
       expect(fs.existsSync(m.path)).toBe(true);
 
@@ -225,13 +220,13 @@ describe("EngramStore / project scope", () => {
 
       const got = yield* store.get("project", m.id);
       expect(got.title).toBe("A brand new title");
-      expect(got.body).toBe("libfoo had an engram leak under load");
+      expect(got.body).toBe("libfoo had a note leak under load");
     }).pipe(Effect.provide(StoreLive)),
   );
 
   it.live("update: toggles pinned and persists it", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("project", input(), NOSCAN);
 
       yield* store.update("project", m.id, { pinned: true }, NOSCAN);
@@ -246,7 +241,7 @@ describe("EngramStore / project scope", () => {
 
   it.live("update: resolves id prefixes like get", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("project", input(), NOSCAN);
       const patched = yield* store.update(
         "project",
@@ -258,22 +253,22 @@ describe("EngramStore / project scope", () => {
     }).pipe(Effect.provide(StoreLive)),
   );
 
-  it.live("update: unknown id fails with EngramNotFoundError", () =>
+  it.live("update: unknown id fails with NoteNotFoundError", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       return yield* store.update("project", "9999", { title: "nope" }, NOSCAN);
     }).pipe(
       Effect.provide(StoreLive),
       Effect.flip,
-      Effect.map((e) => expect((e as { _tag: string })._tag).toBe("EngramNotFoundError")),
+      Effect.map((e) => expect((e as { _tag: string })._tag).toBe("NoteNotFoundError")),
     ),
   );
 });
 
-describe("EngramStore / file parsing", () => {
+describe("NoteStore / file parsing", () => {
   let orig = "";
   let tmp = "";
-  const engramsDir = (): string => projectEngramsDir(tmp);
+  const notesDir = (): string => projectNotesDir(tmp);
   beforeEach(() => {
     orig = process.cwd();
     tmp = mkProject();
@@ -286,12 +281,12 @@ describe("EngramStore / file parsing", () => {
 
   it.live("reads a hand-written file with a BOM", () =>
     Effect.gen(function* () {
-      const file = path.join(engramsDir(), "0001-bom.md");
+      const file = path.join(notesDir(), "0001-bom.md");
       fs.writeFileSync(
         file,
         `\uFEFF---\nid: "0001"\ntitle: BOM file\ntype: note\ntags: []\nscope: project\ncreated: 2025-08-15T10:00:00.000Z\nupdated: 2025-08-15T10:00:00.000Z\n---\nBOM body\n`,
       );
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const [m] = yield* store.list("project");
       expect(m.title).toBe("BOM file");
       expect(m.body).toBe("BOM body");
@@ -300,12 +295,12 @@ describe("EngramStore / file parsing", () => {
 
   it.live("reads a hand-written CRLF file", () =>
     Effect.gen(function* () {
-      const file = path.join(engramsDir(), "0001-crlf.md");
+      const file = path.join(notesDir(), "0001-crlf.md");
       fs.writeFileSync(
         file,
         '---\r\nid: "0001"\r\ntitle: CRLF file\r\ntype: note\r\ntags: []\r\nscope: project\r\ncreated: 2025-08-15T10:00:00.000Z\r\nupdated: 2025-08-15T10:00:00.000Z\r\n---\r\nWindows body\r\n',
       );
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const [m] = yield* store.list("project");
       expect(m.title).toBe("CRLF file");
       expect(m.body).toBe("Windows body");
@@ -314,7 +309,7 @@ describe("EngramStore / file parsing", () => {
 
   it.live("preserves --- separators inside the body across update", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("project", input({ body: "Intro\n\n---\n\nSection two" }), NOSCAN);
       const got = yield* store.get("project", m.id);
       expect(got.body).toBe("Intro\n\n---\n\nSection two");
@@ -323,9 +318,9 @@ describe("EngramStore / file parsing", () => {
 
   it.live("scan reports invalid YAML instead of dropping it; get() names the failure", () =>
     Effect.gen(function* () {
-      const file = path.join(engramsDir(), "0001-broken.md");
+      const file = path.join(notesDir(), "0001-broken.md");
       fs.writeFileSync(file, "---\ntitle: [unclosed\n---\nBody\n");
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
       // list keeps its compatibility shape: only valid entries, none here…
       expect(yield* store.list("project")).toEqual([]);
@@ -345,7 +340,7 @@ describe("EngramStore / file parsing", () => {
       Effect.map((e) => {
         expect((e as { _tag: string })._tag).toBe("FrontmatterParseError");
         expect((e as unknown as { file: string }).file).toBe(
-          path.join(engramsDir(), "0001-broken.md"),
+          path.join(notesDir(), "0001-broken.md"),
         );
         expect((e as unknown as { message: string }).message).toContain("invalid YAML");
       }),
@@ -353,18 +348,18 @@ describe("EngramStore / file parsing", () => {
   );
 });
 
-describe("EngramStore / id allocation & duplicates", () => {
+describe("NoteStore / id allocation & duplicates", () => {
   let orig = "";
   let tmp = "";
-  const engramsDir = (): string => projectEngramsDir(tmp);
-  /** Simulate a harness/agent hand-writing an engram file with a guessed id. */
+  const notesDir = (): string => projectNotesDir(tmp);
+  /** Simulate a harness/agent hand-writing a note file with a guessed id. */
   const handWrite = (
     filename: string,
     id: string,
     title: string,
     created = "2025-08-15T10:00:00.000Z",
   ): string => {
-    const file = path.join(engramsDir(), filename);
+    const file = path.join(notesDir(), filename);
     fs.writeFileSync(
       file,
       `---\nid: "${id}"\ntitle: ${title}\ntype: note\ntags: []\nscope: project\ncreated: ${created}\nupdated: ${created}\n---\nhand-written body\n`,
@@ -384,20 +379,20 @@ describe("EngramStore / id allocation & duplicates", () => {
   it.live("add never reuses a legacy numeric id, even with the same slug", () => {
     const original = handWrite("0001-replaced-libfoo-with-libbar.md", "0001", "Hand-written");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("project", input(), NOSCAN);
       // random id, not 0002 or any reuse of the legacy sequence
       expect(m.id).toMatch(ULID);
       expect(m.path).not.toContain("0001-");
       expect(fs.readFileSync(original, "utf8")).toContain("hand-written body");
-      expect(fs.readdirSync(engramsDir())).toHaveLength(2);
+      expect(fs.readdirSync(notesDir())).toHaveLength(2);
     }).pipe(Effect.provide(StoreLive));
   });
 
   it.live("legacy numeric ids remain addressable (get/update by prefix)", () => {
     handWrite("0001-legacy.md", "0001", "Legacy note");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const got = yield* store.get("project", "0");
       expect(got.title).toBe("Legacy note");
       const patched = yield* store.update("project", "0001", { title: "Renamed" }, NOSCAN);
@@ -408,7 +403,7 @@ describe("EngramStore / id allocation & duplicates", () => {
 
   it.live("concurrent adds allocate unique ids", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const added = yield* Effect.forEach(
         Array.from({ length: 6 }, (_, i) => input({ title: `Concurrent ${i}` })),
         (inp) => store.add("project", inp, NOSCAN),
@@ -425,7 +420,7 @@ describe("EngramStore / id allocation & duplicates", () => {
   it.live("add retries past an EEXIST race on the exact filename", () => {
     const { layer, wxPaths } = flakyWxStoreLive(2);
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       // two exclusive-write race losses — add must retry, each time with a
       // fresh filename (retrying the same path could never succeed)
       const m = yield* store.add("project", input(), NOSCAN);
@@ -441,7 +436,7 @@ describe("EngramStore / id allocation & duplicates", () => {
     const a = handWrite("0001-a.md", "0001", "A");
     const b = handWrite("0001-b.md", "0001", "B");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       return yield* store.get("project", "0001");
     }).pipe(
       Effect.provide(StoreLive),
@@ -457,7 +452,7 @@ describe("EngramStore / id allocation & duplicates", () => {
     handWrite("0001-b.md", "0001", "B", "2025-08-16T09:00:00.000Z");
     handWrite("0001-a.md", "0001", "A", "2025-08-15T09:00:00.000Z");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const { renumbered } = yield* store.dedupe("project");
       expect(renumbered).toEqual([{ from: "0001", to: expect.stringMatching(ULID), title: "B" }]);
 
@@ -480,7 +475,7 @@ describe("EngramStore / id allocation & duplicates", () => {
 
   it.live("dedupe leaves a clean store untouched", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       yield* store.add("project", input(), NOSCAN);
       const { renumbered } = yield* store.dedupe("project");
       expect(renumbered).toEqual([]);
@@ -489,7 +484,7 @@ describe("EngramStore / id allocation & duplicates", () => {
   );
 });
 
-describe("EngramStore / project not initialized", () => {
+describe("NoteStore / project not initialized", () => {
   let orig = "";
   let tmp = "";
   beforeEach(() => {
@@ -504,7 +499,7 @@ describe("EngramStore / project not initialized", () => {
 
   it.live("list fails with ProjectNotInitializedError", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       return yield* store.list("project");
     }).pipe(
       Effect.provide(StoreLive),
@@ -514,7 +509,7 @@ describe("EngramStore / project not initialized", () => {
   );
 });
 
-describe("EngramStore / personal scope", () => {
+describe("NoteStore / personal scope", () => {
   let origHome: string | undefined;
   let tmp = "";
   beforeEach(() => {
@@ -527,12 +522,12 @@ describe("EngramStore / personal scope", () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  it.live("persists to ~/.engram (overridden HOME)", () =>
+  it.live("persists to ~/.foretext (overridden HOME)", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("personal", input(), NOSCAN);
       expect(m.id).toMatch(ULID);
-      expect(m.path).toContain(".engram");
+      expect(m.path).toContain(".foretext");
       const all = yield* store.list("personal");
       expect(all).toHaveLength(1);
     }).pipe(Effect.provide(StoreLive)),
@@ -560,13 +555,13 @@ const scanFm = (over: Record<string, unknown> = {}): string => {
   return stringifyFrontmatter("Scan body\n", fm);
 };
 
-describe("EngramStore / scan", () => {
+describe("NoteStore / scan", () => {
   let orig = "";
   let tmp = "";
-  const engramsDir = (): string => projectEngramsDir(tmp);
+  const notesDir = (): string => projectNotesDir(tmp);
 
   const write = (name: string, content: string): string => {
-    const file = path.join(engramsDir(), name);
+    const file = path.join(notesDir(), name);
     fs.writeFileSync(file, content);
     return file;
   };
@@ -588,14 +583,14 @@ describe("EngramStore / scan", () => {
 
   it.live("a generated v0.4 project store passes unchanged", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       yield* store.add("project", input({ title: "First decision" }), NOSCAN);
       yield* store.add("project", input({ title: "Second note", type: "note" }), NOSCAN);
       writeConsistent("0001", "Legacy note");
 
       const scanned = yield* store.scan("project");
       expect(scanned.scope).toBe("project");
-      expect(scanned.directory).toBe(engramsDir());
+      expect(scanned.directory).toBe(notesDir());
       expect(scanned.filesChecked).toBe(3);
       expect(scanned.omittedFiles).toBe(0);
       expect(scanned.diagnostics).toEqual([]);
@@ -607,7 +602,7 @@ describe("EngramStore / scan", () => {
     writeConsistent("0001", "Legacy note");
     writeConsistent("0042", "Another legacy note");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(scanned.diagnostics).toEqual([]);
       expect(scanned.entries.map((m) => m.id).sort()).toEqual(["0001", "0042"]);
@@ -618,7 +613,7 @@ describe("EngramStore / scan", () => {
     const good = writeConsistent("0001", "Good note");
     const bad = write("0002-broken.md", "---\ntitle: [unclosed\n---\nBody\n");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(scanned.filesChecked).toBe(2);
       expect(scanned.omittedFiles).toBe(1);
@@ -633,7 +628,7 @@ describe("EngramStore / scan", () => {
   it.live("missing frontmatter is diagnosed", () => {
     write("0001-plain.md", "Just markdown, no frontmatter.\n");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(tuples(scanned)).toEqual([["0001-plain.md", "frontmatter_missing"]]);
       expect(scanned.entries).toEqual([]);
@@ -644,7 +639,7 @@ describe("EngramStore / scan", () => {
   it.live("an invalid filename shape is diagnosed but the entry is kept", () => {
     write("notanid.md", scanFm({ id: "0001", title: "Badly named" }));
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(tuples(scanned)).toEqual([["notanid.md", "filename_invalid"]]);
       expect(scanned.entries).toHaveLength(1);
@@ -655,7 +650,7 @@ describe("EngramStore / scan", () => {
   it.live("a filename id mismatch is diagnosed", () => {
     write("0002-scan-note.md", scanFm());
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(tuples(scanned)).toEqual([["0002-scan-note.md", "filename_id_mismatch"]]);
       expect(scanned.diagnostics[0].message).toContain('"0002"');
@@ -667,7 +662,7 @@ describe("EngramStore / scan", () => {
   it.live("a filename slug mismatch is diagnosed", () => {
     write(`${SCAN_ID}-old-slug.md`, scanFm());
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(tuples(scanned)).toEqual([[`${SCAN_ID}-old-slug.md`, "filename_slug_mismatch"]]);
       expect(scanned.entries).toHaveLength(1);
@@ -678,7 +673,7 @@ describe("EngramStore / scan", () => {
   it.live("a scope mismatch is diagnosed in the project direction", () => {
     writeConsistent("0001", "Misplaced note", { scope: "personal" });
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(tuples(scanned)).toEqual([["0001-misplaced-note.md", "scope_mismatch"]]);
       expect(scanned.entries).toHaveLength(1);
@@ -689,7 +684,7 @@ describe("EngramStore / scan", () => {
     const a = writeConsistent("0001", "Duplicate a");
     const b = writeConsistent("0001", "Duplicate b");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       const dupes = scanned.diagnostics.filter((d) => d.code === "duplicate_id");
       expect(dupes.map((d) => path.basename(d.file)).sort()).toEqual([
@@ -711,7 +706,7 @@ describe("EngramStore / scan", () => {
     writeConsistent("0001", "Duplicate a");
     write("0001-duplicate-b.md", scanFm({ id: "0001", title: "Duplicate b", type: "blogpost" }));
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       const codesByName = scanned.diagnostics.reduce<Record<string, string[]>>((acc, d) => {
         const name = path.basename(d.file);
@@ -730,8 +725,8 @@ describe("EngramStore / scan", () => {
         {
           id: "0001",
           files: [
-            path.join(engramsDir(), "0001-duplicate-a.md"),
-            path.join(engramsDir(), "0001-duplicate-b.md"),
+            path.join(notesDir(), "0001-duplicate-a.md"),
+            path.join(notesDir(), "0001-duplicate-b.md"),
           ],
         },
       ]);
@@ -747,7 +742,7 @@ describe("EngramStore / scan", () => {
     const validBefore = fs.readFileSync(valid, "utf8");
     const invalidBefore = fs.readFileSync(invalid, "utf8");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const e = yield* Effect.flip(store.get("project", "0001"));
       expect((e as { _tag: string })._tag).toBe("DuplicateIdError");
       // both claimants are named, valid and invalid alike
@@ -767,7 +762,7 @@ describe("EngramStore / scan", () => {
     const validBefore = fs.readFileSync(valid, "utf8");
     const invalidBefore = fs.readFileSync(invalid, "utf8");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       return yield* store.update("project", "0001", { title: "Rewritten" }, NOSCAN);
     }).pipe(
       Effect.provide(StoreLive),
@@ -787,7 +782,7 @@ describe("EngramStore / scan", () => {
       scanFm({ id: "0001", title: "Invalid claimant", type: "blogpost" }),
     );
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       return yield* store.remove("project", "0001");
     }).pipe(
       Effect.provide(StoreLive),
@@ -805,7 +800,7 @@ describe("EngramStore / scan", () => {
     writeConsistent("0001", "Duplicate a");
     write("0001-duplicate-b.md", scanFm({ id: "0001", title: "Duplicate b", type: "blogpost" }));
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       return yield* store.get("project", "000");
     }).pipe(
       Effect.provide(StoreLive),
@@ -818,7 +813,7 @@ describe("EngramStore / scan", () => {
     writeConsistent("0001", "Bad created", { created: "yesterday" });
     writeConsistent("0002", "Reversed dates", { updated: "2025-08-14T10:00:00.000Z" });
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(tuples(scanned)).toEqual([
         ["0001-bad-created.md", "created_invalid"],
@@ -836,7 +831,7 @@ describe("EngramStore / scan", () => {
     writeConsistent("0000", "A", { id: "0001" });
     write(`${SCAN_ID}-broken-type.md`, scanFm({ title: "Broken type", type: "blogpost" }));
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       // sorted by absolute path, then code within a file
       expect(tuples(scanned)).toEqual([
@@ -852,9 +847,9 @@ describe("EngramStore / scan", () => {
     writeConsistent("0001", "Duplicate a");
     writeConsistent("0001", "Duplicate b");
     writeConsistent("0009", "Stray note", { scope: "personal" }); // scope_mismatch
-    const before = fs.readdirSync(engramsDir()).sort();
+    const before = fs.readdirSync(notesDir()).sort();
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       return yield* store.dedupe("project");
     }).pipe(
       Effect.provide(StoreLive),
@@ -862,7 +857,7 @@ describe("EngramStore / scan", () => {
       Effect.map((e) => {
         expect((e as { _tag: string })._tag).toBe("IntegrityCheckFailedError");
         expect((e as unknown as { message: string }).message).toContain("duplicate ids");
-        expect(fs.readdirSync(engramsDir()).sort()).toEqual(before);
+        expect(fs.readdirSync(notesDir()).sort()).toEqual(before);
       }),
     );
   });
@@ -871,7 +866,7 @@ describe("EngramStore / scan", () => {
     writeConsistent("0001", "Duplicate a");
     writeConsistent("0001", "Duplicate b");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const { renumbered } = yield* store.dedupe("project");
       expect(renumbered).toHaveLength(1);
       const scanned = yield* store.scan("project");
@@ -884,9 +879,9 @@ describe("EngramStore / scan", () => {
     writeConsistent("0001", "Duplicate a");
     writeConsistent("0001", "Duplicate b");
     write("0002-broken.md", "---\ntitle: [unclosed\n---\nBody\n");
-    const before = fs.readdirSync(engramsDir()).sort();
+    const before = fs.readdirSync(notesDir()).sort();
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       return yield* store.dedupe("project");
     }).pipe(
       Effect.provide(StoreLive),
@@ -895,7 +890,7 @@ describe("EngramStore / scan", () => {
         expect((e as { _tag: string })._tag).toBe("IntegrityCheckFailedError");
         expect((e as unknown as { message: string }).message).toContain("0002-broken.md");
         // nothing was rewritten
-        expect(fs.readdirSync(engramsDir()).sort()).toEqual(before);
+        expect(fs.readdirSync(notesDir()).sort()).toEqual(before);
       }),
     );
   });
@@ -906,7 +901,7 @@ describe("EngramStore / scan", () => {
     writeConsistent("0001", "Duplicate a", { expires: "2020-01-01T00:00:00.000Z" });
     writeConsistent("0001", "Duplicate b");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const { renumbered } = yield* store.dedupe("project");
       expect(renumbered).toHaveLength(1);
       const scanned = yield* store.scan("project");
@@ -922,7 +917,7 @@ describe("EngramStore / scan", () => {
     writeConsistent("0001", "Duplicate a");
     writeConsistent("0001", "Duplicate b", { reviewAfter: "2020-01-01T00:00:00.000Z" });
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const { renumbered } = yield* store.dedupe("project");
       expect(renumbered).toHaveLength(1);
       const scanned = yield* store.scan("project");
@@ -938,7 +933,7 @@ describe("EngramStore / scan", () => {
     writeConsistent("0001", "Duplicate a");
     writeConsistent("0001", "Duplicate b", { supersedes: "0099" });
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const { renumbered } = yield* store.dedupe("project");
       expect(renumbered).toHaveLength(1);
       const scanned = yield* store.scan("project");
@@ -958,7 +953,7 @@ describe("EngramStore / scan", () => {
     writeConsistent("0001", "Duplicate b");
     const before = fs.readFileSync(kept, "utf8");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const { renumbered } = yield* store.dedupe("project");
       expect(renumbered).toHaveLength(1);
       // the winner is untouched: byte-identical file, lifecycle fields intact
@@ -977,9 +972,9 @@ describe("EngramStore / scan", () => {
     writeConsistent("0001", "Duplicate a");
     writeConsistent("0001", "Duplicate b");
     writeConsistent("0009", "Broken expiry", { expires: "soon" }); // expires_invalid
-    const before = fs.readdirSync(engramsDir()).sort();
+    const before = fs.readdirSync(notesDir()).sort();
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       return yield* store.dedupe("project");
     }).pipe(
       Effect.provide(StoreLive),
@@ -987,7 +982,7 @@ describe("EngramStore / scan", () => {
       Effect.map((e) => {
         expect((e as { _tag: string })._tag).toBe("IntegrityCheckFailedError");
         expect((e as unknown as { message: string }).message).toContain("0009-broken-expiry.md");
-        expect(fs.readdirSync(engramsDir()).sort()).toEqual(before);
+        expect(fs.readdirSync(notesDir()).sort()).toEqual(before);
       }),
     );
   });
@@ -997,7 +992,7 @@ describe("EngramStore / scan", () => {
   it.live("a dangling supersedes is a warning and the entry is retained", () => {
     const file = writeConsistent("0001", "Dangling ref", { supersedes: "0099" });
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(scanned.diagnostics.map((d) => [d.code, d.severity])).toEqual([
         ["supersedes_not_found", "warning"],
@@ -1012,7 +1007,7 @@ describe("EngramStore / scan", () => {
 
   it.live("no supersedes warning when the claimant exists", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const pred = yield* store.add("project", input({ title: "Predecessor" }), NOSCAN);
       // the referrer has its own id and points back at the predecessor
       write("0002-referrer.md", scanFm({ id: "0002", title: "Referrer", supersedes: pred.id }));
@@ -1026,7 +1021,7 @@ describe("EngramStore / scan", () => {
     writeConsistent("0001", "Legacy predecessor");
     write("0002-referrer.md", scanFm({ id: "0002", title: "Referrer", supersedes: "0001" }));
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(scanned.diagnostics).toEqual([]);
       expect(scanned.entries).toHaveLength(2);
@@ -1042,7 +1037,7 @@ describe("EngramStore / scan", () => {
     );
     write("0002-referrer.md", scanFm({ id: "0002", title: "Referrer", supersedes: "0001" }));
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(scanned.diagnostics.map((d) => d.code)).toEqual(["type_invalid"]);
       expect(scanned.diagnostics.every((d) => d.severity === "error")).toBe(true);
@@ -1056,7 +1051,7 @@ describe("EngramStore / scan", () => {
     writeConsistent("0002", "Expired note", { expires: past });
     writeConsistent("0003", "Still fresh", { reviewAfter: future, expires: future });
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(tuples(scanned)).toEqual([
         ["0001-due-for-review.md", "review_due"],
@@ -1075,7 +1070,7 @@ describe("EngramStore / scan", () => {
     writeConsistent("0004", "Bad source", { sourceType: "chatlog" });
     writeConsistent("0005", "Empty ref", { sourceRef: "   " });
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(tuples(scanned)).toEqual([
         ["0001-bad-status.md", "status_invalid"],
@@ -1102,11 +1097,11 @@ const LIFECYCLE_INPUT = {
   sourceRef: "docs/spec.md",
 } as const;
 
-describe("EngramStore / lifecycle metadata", () => {
+describe("NoteStore / lifecycle metadata", () => {
   let orig = "";
   let tmp = "";
-  const engramsDir = (): string => projectEngramsDir(tmp);
-  const filesNow = (): string[] => fs.readdirSync(engramsDir()).sort();
+  const notesDir = (): string => projectNotesDir(tmp);
+  const filesNow = (): string[] => fs.readdirSync(notesDir()).sort();
 
   beforeEach(() => {
     orig = process.cwd();
@@ -1120,7 +1115,7 @@ describe("EngramStore / lifecycle metadata", () => {
 
   it.live("add with all six fields survives serialization, read-back, and get", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const pred = yield* store.add("project", input({ title: "Old guidance" }), NOSCAN);
       const m = yield* store.add(
         "project",
@@ -1153,7 +1148,7 @@ describe("EngramStore / lifecycle metadata", () => {
 
   it.live("update: a concrete lifecycle value replaces the old one", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add(
         "project",
         input({
@@ -1188,7 +1183,7 @@ describe("EngramStore / lifecycle metadata", () => {
 
   it.live("update: null clears a lifecycle field and omits the YAML key", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add(
         "project",
         input({
@@ -1213,7 +1208,7 @@ describe("EngramStore / lifecycle metadata", () => {
 
   it.live("update: all six lifecycle fields clear in one update", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       // a real predecessor: R5 lineage validation rejects missing targets
       const pred = yield* store.add("project", input({ title: "Clear predecessor" }), NOSCAN);
       const m = yield* store.add(
@@ -1265,7 +1260,7 @@ describe("EngramStore / lifecycle metadata", () => {
 
   it.live("update: clearing lifecycle fields leaves author, pinned, body, and stamps alone", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add(
         "project",
         input({
@@ -1299,7 +1294,7 @@ describe("EngramStore / lifecycle metadata", () => {
 
   it.live("an unrelated update preserves all six lifecycle fields", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const pred = yield* store.add("project", input({ title: "Old guidance" }), NOSCAN);
       const m = yield* store.add(
         "project",
@@ -1335,8 +1330,8 @@ describe("EngramStore / lifecycle metadata", () => {
 
   it.live("updating an old v0.4 file inserts no lifecycle defaults", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
-      const seeded = path.join(engramsDir(), "0001-legacy-note.md");
+      const store = yield* NoteStore;
+      const seeded = path.join(notesDir(), "0001-legacy-note.md");
       fs.writeFileSync(
         seeded,
         stringifyFrontmatter("Old body\n", {
@@ -1378,10 +1373,10 @@ describe("EngramStore / lifecycle metadata", () => {
 
   it.live("add rejects an invalid status before creating any file", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const before = filesNow();
       const err = yield* Effect.flip(
-        store.add("project", input({ status: "draft" } as unknown as Partial<EngramInput>), NOSCAN),
+        store.add("project", input({ status: "draft" } as unknown as Partial<NoteInput>), NOSCAN),
       );
       expect((err as { _tag: string })._tag).toBe("FrontmatterParseError");
       expect((err as { message: string }).message).toContain("status");
@@ -1391,12 +1386,12 @@ describe("EngramStore / lifecycle metadata", () => {
 
   it.live("add rejects a date-only reviewAfter before creating any file", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const before = filesNow();
       const err = yield* Effect.flip(
         store.add(
           "project",
-          input({ reviewAfter: "2026-01-01" } as unknown as Partial<EngramInput>),
+          input({ reviewAfter: "2026-01-01" } as unknown as Partial<NoteInput>),
           NOSCAN,
         ),
       );
@@ -1408,12 +1403,12 @@ describe("EngramStore / lifecycle metadata", () => {
 
   it.live("update rejects supersedes pointing at the entry itself without mutation", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("project", input({ title: "Self ref target" }), NOSCAN);
       const before = fs.readFileSync(m.path, "utf8");
 
       const err = yield* Effect.flip(
-        store.update("project", m.id, { supersedes: m.id } as EngramPatch, NOSCAN),
+        store.update("project", m.id, { supersedes: m.id } as NotePatch, NOSCAN),
       );
       expect((err as { _tag: string })._tag).toBe("FrontmatterParseError");
       expect((err as { message: string }).message).toContain("supersedes");
@@ -1423,12 +1418,12 @@ describe("EngramStore / lifecycle metadata", () => {
 
   it.live("update rejects an invalid expires without mutation", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("project", input({ title: "Expiry target" }), NOSCAN);
       const before = fs.readFileSync(m.path, "utf8");
 
       const err = yield* Effect.flip(
-        store.update("project", m.id, { expires: "2026-01-01" } as EngramPatch, NOSCAN),
+        store.update("project", m.id, { expires: "2026-01-01" } as NotePatch, NOSCAN),
       );
       expect((err as { _tag: string })._tag).toBe("FrontmatterParseError");
       expect(fs.readFileSync(m.path, "utf8")).toBe(before);
@@ -1441,7 +1436,7 @@ describe("EngramStore / lifecycle metadata", () => {
 /* ------------------------------------------------------------------ */
 
 describe("lifecycleDiagnostics", () => {
-  const entry = (over: Partial<Engram> = {}): Engram => ({
+  const entry = (over: Partial<Note> = {}): Note => ({
     id: "0001",
     title: "Lifecycled",
     type: "note",
@@ -1463,7 +1458,7 @@ describe("lifecycleDiagnostics", () => {
     nowMs,
     knownIds: new Set(knownIds),
   });
-  const codesOf = (nowMs: number, over: Partial<Engram>, knownIds: string[] = []) =>
+  const codesOf = (nowMs: number, over: Partial<Note>, knownIds: string[] = []) =>
     lifecycleDiagnostics(entry(over), context(nowMs, knownIds)).map((d) => d.code);
 
   it("treats a reviewAfter at the check time as due (equality boundary)", () => {
@@ -1521,7 +1516,7 @@ describe("lifecycleDiagnostics", () => {
 /* ENG-13 lifecycle metadata: supersedes scope resolution              */
 /* ------------------------------------------------------------------ */
 
-describe("EngramStore / supersedes scope resolution", () => {
+describe("NoteStore / supersedes scope resolution", () => {
   let origCwd = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -1534,7 +1529,7 @@ describe("EngramStore / supersedes scope resolution", () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), "amem-sups-home-"));
     process.chdir(tmp);
     process.env.HOME = home;
-    fs.mkdirSync(globalEngramsDir(), { recursive: true });
+    fs.mkdirSync(globalNotesDir(), { recursive: true });
   });
   afterEach(() => {
     process.chdir(origCwd);
@@ -1548,7 +1543,7 @@ describe("EngramStore / supersedes scope resolution", () => {
     "a personal claimant does not satisfy a project supersedes (hard reject, ENG-17 R5)",
     () => {
       fs.writeFileSync(
-        path.join(globalEngramsDir(), "0001-personal-note.md"),
+        path.join(globalNotesDir(), "0001-personal-note.md"),
         stringifyFrontmatter("Personal body\n", {
           id: "0001",
           title: "Personal note",
@@ -1560,7 +1555,7 @@ describe("EngramStore / supersedes scope resolution", () => {
         }),
       );
       return Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         const e = yield* Effect.flip(
           store.add("project", input({ title: "Project referrer", supersedes: "0001" }), NOSCAN),
         );
@@ -1580,7 +1575,7 @@ describe("EngramStore / supersedes scope resolution", () => {
 /** A store layer whose `readFileString` fails for selected paths; simulates
  * an unreadable .md candidate (e.g. EACCES) without relying on chmod. */
 const unreadableFileStoreLive = (isBroken: (file: string) => boolean) =>
-  EngramStoreLive.pipe(
+  NoteStoreLive.pipe(
     Layer.provide(
       Layer.effect(
         FileSystem,
@@ -1610,7 +1605,7 @@ const unreadableFileStoreLive = (isBroken: (file: string) => boolean) =>
 /** A store layer whose `readDirectory` always fails; the store directory
  * itself cannot be listed, so validity cannot be established. */
 const unreadableDirStoreLive = () =>
-  EngramStoreLive.pipe(
+  NoteStoreLive.pipe(
     Layer.provide(
       Layer.effect(
         FileSystem,
@@ -1635,10 +1630,10 @@ const unreadableDirStoreLive = () =>
     Layer.provide(NodeServices.layer),
   );
 
-describe("EngramStore / unreadable candidates", () => {
+describe("NoteStore / unreadable candidates", () => {
   let orig = "";
   let tmp = "";
-  const engramsDir = (): string => projectEngramsDir(tmp);
+  const notesDir = (): string => projectNotesDir(tmp);
   beforeEach(() => {
     orig = process.cwd();
     tmp = mkProject();
@@ -1650,7 +1645,7 @@ describe("EngramStore / unreadable candidates", () => {
   });
 
   it.live("a read failure becomes file_unreadable without hiding siblings", () => {
-    const good = path.join(engramsDir(), "0001-good-note.md");
+    const good = path.join(notesDir(), "0001-good-note.md");
     fs.writeFileSync(
       good,
       stringifyFrontmatter("Body\n", {
@@ -1663,7 +1658,7 @@ describe("EngramStore / unreadable candidates", () => {
         updated: "2025-08-15T11:00:00.000Z",
       }),
     );
-    const bad = path.join(engramsDir(), "0002-bad-note.md");
+    const bad = path.join(notesDir(), "0002-bad-note.md");
     fs.writeFileSync(
       bad,
       stringifyFrontmatter("Body\n", {
@@ -1677,7 +1672,7 @@ describe("EngramStore / unreadable candidates", () => {
       }),
     );
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       expect(scanned.entries.map((m) => m.path)).toEqual([good]);
       expect(scanned.omittedFiles).toBe(1);
@@ -1689,9 +1684,9 @@ describe("EngramStore / unreadable candidates", () => {
   });
 
   it.live("a directory read failure fails the scan", () => {
-    const dir = engramsDir();
+    const dir = notesDir();
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       return yield* store.scan("project");
     }).pipe(
       Effect.provide(unreadableDirStoreLive()),
@@ -1704,14 +1699,14 @@ describe("EngramStore / unreadable candidates", () => {
   });
 });
 
-describe("EngramStore / personal scan", () => {
+describe("NoteStore / personal scan", () => {
   let origHome: string | undefined;
   let tmp = "";
   beforeEach(() => {
     origHome = process.env.HOME;
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), "amem-home-scan-"));
     process.env.HOME = tmp;
-    fs.mkdirSync(globalEngramsDir(), { recursive: true });
+    fs.mkdirSync(globalNotesDir(), { recursive: true });
   });
   afterEach(() => {
     process.env.HOME = origHome;
@@ -1720,10 +1715,10 @@ describe("EngramStore / personal scan", () => {
 
   it.live("a missing directory returns a clean empty scan", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
-      fs.rmSync(globalEngramsDir(), { recursive: true, force: true });
+      const store = yield* NoteStore;
+      fs.rmSync(globalNotesDir(), { recursive: true, force: true });
       const scanned = yield* store.scan("personal");
-      expect(scanned.directory).toBe(globalEngramsDir());
+      expect(scanned.directory).toBe(globalNotesDir());
       expect(scanned.filesChecked).toBe(0);
       expect(scanned.entries).toEqual([]);
       expect(scanned.diagnostics).toEqual([]);
@@ -1732,12 +1727,12 @@ describe("EngramStore / personal scan", () => {
   );
   it.live("a generated v0.4 personal store passes unchanged", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       yield* store.add("personal", input({ title: "Personal decision" }), NOSCAN);
       yield* store.add("personal", input({ title: "Another personal note" }), NOSCAN);
       const scanned = yield* store.scan("personal");
       expect(scanned.scope).toBe("personal");
-      expect(scanned.directory).toBe(globalEngramsDir());
+      expect(scanned.directory).toBe(globalNotesDir());
       expect(scanned.filesChecked).toBe(2);
       expect(scanned.diagnostics).toEqual([]);
       expect(scanned.entries).toHaveLength(2);
@@ -1746,11 +1741,11 @@ describe("EngramStore / personal scan", () => {
 
   it.live("a scope mismatch is diagnosed in the personal direction", () => {
     fs.writeFileSync(
-      path.join(globalEngramsDir(), "0001-stray-project-note.md"),
+      path.join(globalNotesDir(), "0001-stray-project-note.md"),
       scanFm({ id: "0001", title: "Stray project note", scope: "project" }),
     );
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("personal");
       expect(scanned.diagnostics.map((d) => d.code)).toEqual(["scope_mismatch"]);
       expect(scanned.entries).toHaveLength(1);
@@ -1766,7 +1761,7 @@ describe("EngramStore / personal scan", () => {
  * R2 failure injection): simulates an IO failure at any single write step
  * without relying on permissions or full disks. */
 const failWriteStoreLive = (isBroken: (file: string) => boolean) =>
-  EngramStoreLive.pipe(
+  NoteStoreLive.pipe(
     Layer.provide(
       Layer.effect(
         FileSystem,
@@ -1803,7 +1798,7 @@ const failWriteStoreLive = (isBroken: (file: string) => boolean) =>
  * write fails, and the compensating restore fails too. */
 const failWriteCallsStoreLive = (isBroken: (file: string, call: number) => boolean) => {
   const calls = new Map<string, number>();
-  return EngramStoreLive.pipe(
+  return NoteStoreLive.pipe(
     Layer.provide(
       Layer.effect(
         FileSystem,
@@ -1848,7 +1843,7 @@ const failIoStoreLive = (opts: {
   createThenFailWriteFile?: (file: string) => boolean;
   remove?: (file: string) => boolean;
 }) =>
-  EngramStoreLive.pipe(
+  NoteStoreLive.pipe(
     Layer.provide(
       Layer.effect(
         FileSystem,
@@ -1921,7 +1916,7 @@ const expectFrontmatterParseError = (e: unknown): void => {
   expect((e as { _tag: string })._tag).toBe("FrontmatterParseError");
 };
 
-describe("EngramStore / supersession side effect (ENG-17 R1)", () => {
+describe("NoteStore / supersession side effect (ENG-17 R1)", () => {
   let orig = "";
   let tmp = "";
   beforeEach(() => {
@@ -1936,7 +1931,7 @@ describe("EngramStore / supersession side effect (ENG-17 R1)", () => {
 
   it.live("add with supersedes marks the predecessor superseded in the same operation", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const a = yield* store.add("project", input({ title: "Old decision" }), NOSCAN);
       yield* Effect.sleep("10 millis");
       const b = yield* store.add(
@@ -1956,7 +1951,7 @@ describe("EngramStore / supersession side effect (ENG-17 R1)", () => {
 
   it.live("the predecessor's updated bumps to the operation time (documented convention)", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const a = yield* store.add("project", input({ title: "Old decision" }), NOSCAN);
       yield* Effect.sleep("10 millis");
       yield* store.add("project", input({ title: "New decision", supersedes: a.id }), NOSCAN);
@@ -1967,7 +1962,7 @@ describe("EngramStore / supersession side effect (ENG-17 R1)", () => {
 
   it.live("add without supersedes leaves every other entry untouched", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const a = yield* store.add("project", input({ title: "Old decision" }), NOSCAN);
       yield* store.add("project", input({ title: "Unrelated note" }), NOSCAN);
       const aAfter = yield* store.get("project", a.id);
@@ -1978,7 +1973,7 @@ describe("EngramStore / supersession side effect (ENG-17 R1)", () => {
 
   it.live("clearing supersedes does not reactivate the predecessor", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const a = yield* store.add("project", input({ title: "Old decision" }), NOSCAN);
       const b = yield* store.add(
         "project",
@@ -1995,20 +1990,20 @@ describe("EngramStore / supersession side effect (ENG-17 R1)", () => {
 
   it.live("get by id stays status-blind after supersession", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const a = yield* store.add("project", input({ title: "Old decision" }), NOSCAN);
       yield* store.add("project", input({ title: "New decision", supersedes: a.id }), NOSCAN);
       const got = yield* store.get("project", a.id);
       expect(got.id).toBe(a.id);
-      expect(got.body).toBe("libfoo had an engram leak under load");
+      expect(got.body).toBe("libfoo had a note leak under load");
     }).pipe(Effect.provide(StoreLive)),
   );
 });
 
-describe("EngramStore / supersedes update transitions (ENG-17 R1)", () => {
+describe("NoteStore / supersedes update transitions (ENG-17 R1)", () => {
   let orig = "";
   let tmp = "";
-  const engramsDir = (): string => projectEngramsDir(tmp);
+  const notesDir = (): string => projectNotesDir(tmp);
   beforeEach(() => {
     orig = process.cwd();
     tmp = mkProject();
@@ -2021,7 +2016,7 @@ describe("EngramStore / supersedes update transitions (ENG-17 R1)", () => {
 
   it.live("unset -> X establishes the link and marks the target", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const a = yield* store.add("project", input({ title: "Target" }), NOSCAN);
       const b = yield* store.add("project", input({ title: "Editor" }), NOSCAN);
       const bAfter = yield* store.update("project", b.id, { supersedes: a.id }, NOSCAN);
@@ -2033,7 +2028,7 @@ describe("EngramStore / supersedes update transitions (ENG-17 R1)", () => {
 
   it.live("X -> X is an idempotent no-op (no self-rejection, other patches apply)", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const a = yield* store.add("project", input({ title: "Target" }), NOSCAN);
       const b = yield* store.add("project", input({ title: "Editor", supersedes: a.id }), NOSCAN);
       const bAfter = yield* store.update(
@@ -2054,7 +2049,7 @@ describe("EngramStore / supersedes update transitions (ENG-17 R1)", () => {
 
   it.live("unset -> null is a no-op", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const b = yield* store.add("project", input({ title: "Plain" }), NOSCAN);
       const bAfter = yield* store.update("project", b.id, { supersedes: null }, NOSCAN);
       expect(bAfter.supersedes).toBeUndefined();
@@ -2063,27 +2058,27 @@ describe("EngramStore / supersedes update transitions (ENG-17 R1)", () => {
 
   it.live("X -> Y (repoint) is rejected with byte-identical files", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const a = yield* store.add("project", input({ title: "First target" }), NOSCAN);
       const b = yield* store.add("project", input({ title: "Editor", supersedes: a.id }), NOSCAN);
       const c = yield* store.add("project", input({ title: "Second target" }), NOSCAN);
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       const e = yield* Effect.flip(store.update("project", b.id, { supersedes: c.id }, NOSCAN));
       expectFrontmatterParseError(e);
       expect((e as { message: string }).message).toContain("clear");
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
       expect((yield* store.get("project", b.id)).supersedes).toBe(a.id);
       expect((yield* store.get("project", c.id)).status).toBeUndefined();
     }).pipe(Effect.provide(StoreLive)),
   );
 });
 
-describe("EngramStore / lineage validation (ENG-17 R5)", () => {
+describe("NoteStore / lineage validation (ENG-17 R5)", () => {
   let orig = "";
   let origHome: string | undefined;
   let tmp = "";
   let home = "";
-  const engramsDir = (): string => projectEngramsDir(tmp);
+  const notesDir = (): string => projectNotesDir(tmp);
   beforeEach(() => {
     orig = process.cwd();
     origHome = process.env.HOME;
@@ -2091,7 +2086,7 @@ describe("EngramStore / lineage validation (ENG-17 R5)", () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), "amem-eng17-home-"));
     process.chdir(tmp);
     process.env.HOME = home;
-    fs.mkdirSync(globalEngramsDir(), { recursive: true });
+    fs.mkdirSync(globalNotesDir(), { recursive: true });
   });
   afterEach(() => {
     process.chdir(orig);
@@ -2105,8 +2100,8 @@ describe("EngramStore / lineage validation (ENG-17 R5)", () => {
 
   it.live("add: missing target rejects before any file is written", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
-      const before = snapshot(engramsDir());
+      const store = yield* NoteStore;
+      const before = snapshot(notesDir());
       const e = yield* Effect.flip(
         store.add(
           "project",
@@ -2116,136 +2111,136 @@ describe("EngramStore / lineage validation (ENG-17 R5)", () => {
       );
       expectFrontmatterParseError(e);
       expect(failMessage(e)).toContain("zzzzzzzzzzzzzzzzzzzzzzzzzz");
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(StoreLive)),
   );
 
   it.live("update: missing target rejects with byte-identical files", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const b = yield* store.add("project", input({ title: "Editor" }), NOSCAN);
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       const e = yield* Effect.flip(
         store.update("project", b.id, { supersedes: "zzzzzzzzzzzzzzzzzzzzzzzzzz" }, NOSCAN),
       );
       expectFrontmatterParseError(e);
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(StoreLive)),
   );
 
   it.live("update: self-reference rejects", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const b = yield* store.add("project", input({ title: "Self ref" }), NOSCAN);
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       const e = yield* Effect.flip(store.update("project", b.id, { supersedes: b.id }, NOSCAN));
       expectFrontmatterParseError(e);
       expect(failMessage(e)).toContain("itself");
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(StoreLive)),
   );
 
   it.live("add: an already-superseded target rejects", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const a = yield* store.add("project", input({ title: "Target" }), NOSCAN);
       yield* store.add("project", input({ title: "First successor", supersedes: a.id }), NOSCAN);
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       const e = yield* Effect.flip(
         store.add("project", input({ title: "Second successor", supersedes: a.id }), NOSCAN),
       );
       expectFrontmatterParseError(e);
       expect(failMessage(e)).toContain("already superseded");
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(StoreLive)),
   );
 
   it.live("add: an archived target rejects", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const a = yield* store.add("project", input({ title: "Target" }), NOSCAN);
       yield* store.update("project", a.id, { status: "archived" }, NOSCAN);
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       const e = yield* Effect.flip(
         store.add("project", input({ title: "Successor", supersedes: a.id }), NOSCAN),
       );
       expectFrontmatterParseError(e);
       expect(failMessage(e)).toContain("archived");
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(StoreLive)),
   );
 
   it.live("add: a duplicate-claimed target rejects", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       fs.writeFileSync(
-        path.join(engramsDir(), "0001-first.md"),
+        path.join(notesDir(), "0001-first.md"),
         scanFm({ id: "0001", title: "First claim" }),
       );
       fs.writeFileSync(
-        path.join(engramsDir(), "0001-second.md"),
+        path.join(notesDir(), "0001-second.md"),
         scanFm({ id: "0001", title: "Second claim" }),
       );
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       const e = yield* Effect.flip(
         store.add("project", input({ title: "Successor", supersedes: "0001" }), NOSCAN),
       );
       expectFrontmatterParseError(e);
       expect(failMessage(e)).toContain("multiple files");
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(StoreLive)),
   );
 
   it.live("add: an unreadable/invalid target rejects with the target's diagnosis", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       fs.writeFileSync(
-        path.join(engramsDir(), "0001-broken.md"),
+        path.join(notesDir(), "0001-broken.md"),
         "---\ntitle: [unclosed\n---\nBody\n",
       );
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       const e = yield* Effect.flip(
         store.add("project", input({ title: "Successor", supersedes: "0001" }), NOSCAN),
       );
       expectFrontmatterParseError(e);
       expect(failMessage(e)).toContain("not a valid readable entry");
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(StoreLive)),
   );
 
   it.live("add: a cross-scope target rejects", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       fs.writeFileSync(
-        path.join(globalEngramsDir(), "0001-personal-note.md"),
+        path.join(globalNotesDir(), "0001-personal-note.md"),
         scanFm({ id: "0001", title: "Personal note", scope: "personal" }),
       );
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       const e = yield* Effect.flip(
         store.add("project", input({ title: "Successor", supersedes: "0001" }), NOSCAN),
       );
       expectFrontmatterParseError(e);
       expect(failMessage(e)).toContain("personal");
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(StoreLive)),
   );
 
   it.live("add: a prefix id is not an exact target and rejects", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const a = yield* store.add("project", input({ title: "Target" }), NOSCAN);
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       const e = yield* Effect.flip(
         store.add("project", input({ title: "Successor", supersedes: a.id.slice(0, 8) }), NOSCAN),
       );
       expectFrontmatterParseError(e);
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(StoreLive)),
   );
 
   it.live("update: closing a transitive cycle rejects with byte-identical files", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const a = yield* store.add("project", input({ title: "A" }), NOSCAN);
       const b = yield* store.add("project", input({ title: "B" }), NOSCAN);
       const c = yield* store.add("project", input({ title: "C" }), NOSCAN);
@@ -2253,29 +2248,29 @@ describe("EngramStore / lineage validation (ENG-17 R5)", () => {
       yield* store.update("project", a.id, { supersedes: c.id }, NOSCAN); // A -> C (C superseded)
       // Editing B (superseded entries stay editable) to supersede A would
       // close the cycle B -> A -> C -> B.
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       const e = yield* Effect.flip(store.update("project", b.id, { supersedes: a.id }, NOSCAN));
       expectFrontmatterParseError(e);
       expect(failMessage(e)).toContain("cycle");
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(StoreLive)),
   );
 
   it.live("update: a pre-existing hand-edited cycle rejects naming its closer, not the entry", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       // Hand-edited pre-existing cycle: 0001 -> 0002 -> 0001, both active.
       // The entry being edited is not part of the loop at all.
       fs.writeFileSync(
-        path.join(engramsDir(), "0001-first.md"),
+        path.join(notesDir(), "0001-first.md"),
         scanFm({ id: "0001", title: "First", supersedes: "0002" }),
       );
       fs.writeFileSync(
-        path.join(engramsDir(), "0002-second.md"),
+        path.join(notesDir(), "0002-second.md"),
         scanFm({ id: "0002", title: "Second", supersedes: "0001" }),
       );
       const e = yield* store.add("project", input({ title: "Editor" }), NOSCAN);
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       const err = yield* Effect.flip(store.update("project", e.id, { supersedes: "0001" }, NOSCAN));
       expectFrontmatterParseError(err);
       // The true cycle is 0001 -> 0002 -> 0001, closed by 0002's link; the
@@ -2284,19 +2279,19 @@ describe("EngramStore / lineage validation (ENG-17 R5)", () => {
       expect(failMessage(err)).toContain("0001 -> 0002 -> 0001");
       expect(failMessage(err)).toContain('closed by "0002"');
       expect(failMessage(err)).not.toContain(e.id);
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(StoreLive)),
   );
 
   it.live("add: a tail leading into a pre-existing cycle rejects naming the cycle's closer", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       // Rho shape: the walk from target 0001 runs 0001 -> 0002 -> 0003 ->
       // 0004 -> 0002. The cycle itself is 0002 -> 0003 -> 0004 -> 0002,
       // closed by 0004; the tail and the new probe id are in no cycle.
       const seed = (id: string, title: string, supersedes: string): void => {
         fs.writeFileSync(
-          path.join(engramsDir(), `${id}-${slugify(title)}.md`),
+          path.join(notesDir(), `${id}-${slugify(title)}.md`),
           scanFm({ id, title, supersedes }),
         );
       };
@@ -2304,7 +2299,7 @@ describe("EngramStore / lineage validation (ENG-17 R5)", () => {
       seed("0002", "Loop b", "0003");
       seed("0003", "Loop c", "0004");
       seed("0004", "Loop d", "0002");
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       const err = yield* Effect.flip(
         store.add("project", input({ title: "Successor", supersedes: "0001" }), NOSCAN),
       );
@@ -2314,17 +2309,17 @@ describe("EngramStore / lineage validation (ENG-17 R5)", () => {
       expect(failMessage(err)).toContain("0002 -> 0003 -> 0004 -> 0002");
       expect(failMessage(err)).toContain('closed by "0004"');
       expect(failMessage(err)).not.toContain("0001 -> 0002");
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(StoreLive)),
   );
 });
 
-describe("EngramStore / supersession atomicity (ENG-17 R2)", () => {
+describe("NoteStore / supersession atomicity (ENG-17 R2)", () => {
   let orig = "";
   let tmp = "";
-  const engramsDir = (): string => projectEngramsDir(tmp);
+  const notesDir = (): string => projectNotesDir(tmp);
   const seedEntry = (id: string, title: string): string => {
-    const file = path.join(engramsDir(), `${id}-${slugify(title)}.md`);
+    const file = path.join(notesDir(), `${id}-${slugify(title)}.md`);
     fs.writeFileSync(file, scanFm({ id, title }));
     return file;
   };
@@ -2340,59 +2335,59 @@ describe("EngramStore / supersession atomicity (ENG-17 R2)", () => {
 
   it.live("add: total entry-write failure writes nothing and leaves the target untouched", () => {
     seedEntry("0001", "Target");
-    const before = snapshot(engramsDir());
+    const before = snapshot(notesDir());
     // flakyWxStoreLive(6): all 6 attempts of the exclusive entry write fail.
     // The layer must wrap the whole test body: an inner Effect.provide does
     // not override the outer service in Effect v4.
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const e = yield* Effect.flip(
         store.add("project", input({ title: "Successor", supersedes: "0001" }), NOSCAN),
       );
       expect((e as { _tag: string })._tag).toBe("PlatformError");
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(flakyWxStoreLive(6).layer));
   });
 
   it.live("add: predecessor-mark failure rolls the new entry back (compensating remove)", () => {
     seedEntry("0001", "Target");
-    const before = snapshot(engramsDir());
+    const before = snapshot(notesDir());
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const e = yield* Effect.flip(
         store.add("project", input({ title: "Successor", supersedes: "0001" }), NOSCAN),
       );
       expect((e as { _tag: string })._tag).toBe("PlatformError");
       // every involved file byte-identical: the new file is gone, the target unchanged
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(failWriteStoreLive((p) => p.includes("0001-"))));
   });
 
   it.live("update establish: predecessor-mark failure leaves both files untouched", () => {
     seedEntry("0001", "Target");
     seedEntry("0002", "Editor");
-    const before = snapshot(engramsDir());
+    const before = snapshot(notesDir());
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const e = yield* Effect.flip(store.update("project", "0002", { supersedes: "0001" }, NOSCAN));
       expect((e as { _tag: string })._tag).toBe("PlatformError");
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(failWriteStoreLive((p) => p.includes("0001-"))));
   });
 
   it.live("update establish: entry-write failure after marking restores the target bytes", () => {
     seedEntry("0001", "Target");
     seedEntry("0002", "Editor");
-    const before = snapshot(engramsDir());
+    const before = snapshot(notesDir());
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const e = yield* Effect.flip(
         store.update("project", "0002", { supersedes: "0001", body: "new body" }, NOSCAN),
       );
       expect((e as { _tag: string })._tag).toBe("PlatformError");
       // the compensation rewrites 0001's original bytes, so the whole
       // directory is byte-identical to the pre-operation state
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(
       // only the entry write itself fails; the later same-path restore of the
       // pre-operation bytes must go through (see rollbackStep in store.ts)
@@ -2405,16 +2400,16 @@ describe("EngramStore / supersession atomicity (ENG-17 R2)", () => {
     () => {
       seedEntry("0001", "Target");
       seedEntry("0002", "Editor");
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       return Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         const e = yield* Effect.flip(
           store.update("project", "0002", { supersedes: "0001", title: "Renamed editor" }, NOSCAN),
         );
         expect((e as { _tag: string })._tag).toBe("PlatformError");
         // no half-applied state: predecessor unmarked, renamed successor
         // gone, original successor still on disk — byte-identical directory
-        expect(snapshot(engramsDir())).toBe(before);
+        expect(snapshot(notesDir())).toBe(before);
       }).pipe(Effect.provide(failIoStoreLive({ remove: (p) => p.includes("0002-editor.md") })));
     },
   );
@@ -2424,16 +2419,16 @@ describe("EngramStore / supersession atomicity (ENG-17 R2)", () => {
     () => {
       seedEntry("0001", "Target");
       seedEntry("0002", "Editor");
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       return Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         const e = yield* Effect.flip(
           store.update("project", "0002", { supersedes: "0001", title: "Renamed editor" }, NOSCAN),
         );
         expect((e as { _tag: string })._tag).toBe("PlatformError");
         // the write created the destination before reporting failure; the
         // compensating remove must clean it up anyway
-        expect(snapshot(engramsDir())).toBe(before);
+        expect(snapshot(notesDir())).toBe(before);
       }).pipe(
         Effect.provide(
           failIoStoreLive({ createThenFailWriteFile: (p) => p.includes("0002-renamed-editor.md") }),
@@ -2445,7 +2440,7 @@ describe("EngramStore / supersession atomicity (ENG-17 R2)", () => {
   it.live("add: failed cleanup after a failed mark reports an incomplete rollback", () => {
     seedEntry("0001", "Target");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const e = yield* Effect.flip(
         store.add("project", input({ title: "Successor", supersedes: "0001" }), NOSCAN),
       );
@@ -2456,14 +2451,14 @@ describe("EngramStore / supersession atomicity (ENG-17 R2)", () => {
       expect(message).toContain("Rollback failure:");
       // exact resulting state: the predecessor is byte-identical, and the new
       // entry file could NOT be removed, so it is still on disk
-      expect(fs.readFileSync(path.join(engramsDir(), "0001-target.md"), "utf8")).toBe(
+      expect(fs.readFileSync(path.join(notesDir(), "0001-target.md"), "utf8")).toBe(
         scanFm({ id: "0001", title: "Target" }),
       );
-      const files = fs.readdirSync(engramsDir());
+      const files = fs.readdirSync(notesDir());
       expect(files).toHaveLength(2);
       const leftover = files.find((f) => f.endsWith("-successor.md"));
       expect(leftover).toBeDefined();
-      const leftoverRaw = fs.readFileSync(path.join(engramsDir(), leftover!), "utf8");
+      const leftoverRaw = fs.readFileSync(path.join(notesDir(), leftover!), "utf8");
       expect(leftoverRaw).toContain('supersedes: "0001"');
       expect(leftoverRaw).not.toContain("status:");
     }).pipe(
@@ -2480,7 +2475,7 @@ describe("EngramStore / supersession atomicity (ENG-17 R2)", () => {
     seedEntry("0001", "Target");
     seedEntry("0002", "Editor");
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const e = yield* Effect.flip(
         store.update("project", "0002", { supersedes: "0001", body: "new body" }, NOSCAN),
       );
@@ -2491,9 +2486,9 @@ describe("EngramStore / supersession atomicity (ENG-17 R2)", () => {
       expect(message).toContain("Rollback failure:");
       // exact resulting state: the predecessor stays marked (half-applied);
       // the editor file is byte-identical to before
-      const aRaw = fs.readFileSync(path.join(engramsDir(), "0001-target.md"), "utf8");
+      const aRaw = fs.readFileSync(path.join(notesDir(), "0001-target.md"), "utf8");
       expect(aRaw).toContain("status: superseded");
-      expect(fs.readFileSync(path.join(engramsDir(), "0002-editor.md"), "utf8")).toBe(
+      expect(fs.readFileSync(path.join(notesDir(), "0002-editor.md"), "utf8")).toBe(
         scanFm({ id: "0002", title: "Editor" }),
       );
     }).pipe(
@@ -2506,12 +2501,12 @@ describe("EngramStore / supersession atomicity (ENG-17 R2)", () => {
   });
 });
 
-describe("EngramStore / plain-path retitle rollback (ENG-62)", () => {
+describe("NoteStore / plain-path retitle rollback (ENG-62)", () => {
   let orig = "";
   let tmp = "";
-  const engramsDir = (): string => projectEngramsDir(tmp);
+  const notesDir = (): string => projectNotesDir(tmp);
   const seedEntry = (id: string, title: string): string => {
-    const file = path.join(engramsDir(), `${id}-${slugify(title)}.md`);
+    const file = path.join(notesDir(), `${id}-${slugify(title)}.md`);
     fs.writeFileSync(file, scanFm({ id, title }));
     return file;
   };
@@ -2527,16 +2522,16 @@ describe("EngramStore / plain-path retitle rollback (ENG-62)", () => {
 
   it.live("update retitle: failure removing the original file rolls the rename back", () => {
     seedEntry("0002", "Editor");
-    const before = snapshot(engramsDir());
+    const before = snapshot(notesDir());
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const e = yield* Effect.flip(
         store.update("project", "0002", { title: "Renamed editor" }, NOSCAN),
       );
       expect((e as { _tag: string })._tag).toBe("PlatformError");
       // no two-files-one-id: the renamed successor is removed again, the
       // original file is untouched. The directory is byte-identical
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
     }).pipe(Effect.provide(failIoStoreLive({ remove: (p) => p.includes("0002-editor.md") })));
   });
 
@@ -2545,7 +2540,7 @@ describe("EngramStore / plain-path retitle rollback (ENG-62)", () => {
     () => {
       seedEntry("0002", "Editor");
       return Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         const e = yield* Effect.flip(
           store.update("project", "0002", { title: "Renamed editor" }, NOSCAN),
         );
@@ -2556,10 +2551,10 @@ describe("EngramStore / plain-path retitle rollback (ENG-62)", () => {
         expect(message).toContain("Rollback failure:");
         // exact resulting state: the original file is byte-identical, and the
         // renamed successor could NOT be removed, so it is still on disk
-        expect(fs.readFileSync(path.join(engramsDir(), "0002-editor.md"), "utf8")).toBe(
+        expect(fs.readFileSync(path.join(notesDir(), "0002-editor.md"), "utf8")).toBe(
           scanFm({ id: "0002", title: "Editor" }),
         );
-        const files = fs.readdirSync(engramsDir());
+        const files = fs.readdirSync(notesDir());
         expect(files).toHaveLength(2);
         expect(files).toContain("0002-renamed-editor.md");
       }).pipe(
@@ -2577,13 +2572,13 @@ describe("EngramStore / plain-path retitle rollback (ENG-62)", () => {
 /* dedupe successor-write recovery                                    */
 /* ------------------------------------------------------------------ */
 
-describe("EngramStore / dedupe write-failure recovery", () => {
+describe("NoteStore / dedupe write-failure recovery", () => {
   let orig = "";
   let tmp = "";
-  const engramsDir = (): string => projectEngramsDir(tmp);
+  const notesDir = (): string => projectNotesDir(tmp);
   /** Seed one fully valid entry file directly, with frontmatter overrides. */
   const seedFile = (name: string, over: Record<string, unknown> = {}): string => {
-    const file = path.join(engramsDir(), name);
+    const file = path.join(notesDir(), name);
     fs.writeFileSync(file, scanFm(over));
     return file;
   };
@@ -2610,15 +2605,15 @@ describe("EngramStore / dedupe write-failure recovery", () => {
     () => {
       seedDuplicate("0001-a.md", "0001", "A", "2025-08-15T09:00:00.000Z");
       seedDuplicate("0001-b.md", "0001", "B", "2025-08-16T09:00:00.000Z");
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       return Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         const e = yield* Effect.flip(store.dedupe("project"));
         expect((e as { _tag: string })._tag).toBe("PlatformError");
         // the write failed before creating anything: the pre-repair duplicate
         // is preserved byte-identically, with no successor and no orphan
-        expect(snapshot(engramsDir())).toBe(before);
-        expect(fs.readdirSync(engramsDir()).sort()).toEqual(["0001-a.md", "0001-b.md"]);
+        expect(snapshot(notesDir())).toBe(before);
+        expect(fs.readdirSync(notesDir()).sort()).toEqual(["0001-a.md", "0001-b.md"]);
       }).pipe(
         Effect.provide(
           failIoStoreLive({
@@ -2632,16 +2627,16 @@ describe("EngramStore / dedupe write-failure recovery", () => {
   it.live("dedupe: a partially created successor is cleaned up when the write fails", () => {
     seedDuplicate("0001-a.md", "0001", "A", "2025-08-15T09:00:00.000Z");
     seedDuplicate("0001-b.md", "0001", "B", "2025-08-16T09:00:00.000Z");
-    const before = snapshot(engramsDir());
+    const before = snapshot(notesDir());
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const e = yield* Effect.flip(store.dedupe("project"));
       expect((e as { _tag: string })._tag).toBe("PlatformError");
       // the write created its destination before failing; the compensating
       // removal drops the half-written successor, so the directory is
       // byte-identical and a retry is not blocked by an unreadable file
-      expect(snapshot(engramsDir())).toBe(before);
-      expect(fs.readdirSync(engramsDir()).sort()).toEqual(["0001-a.md", "0001-b.md"]);
+      expect(snapshot(notesDir())).toBe(before);
+      expect(fs.readdirSync(notesDir()).sort()).toEqual(["0001-a.md", "0001-b.md"]);
     }).pipe(
       Effect.provide(
         failIoStoreLive({
@@ -2657,7 +2652,7 @@ describe("EngramStore / dedupe write-failure recovery", () => {
       seedDuplicate("0001-a.md", "0001", "A", "2025-08-15T09:00:00.000Z");
       seedDuplicate("0001-b.md", "0001", "B", "2025-08-16T09:00:00.000Z");
       return Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         const e = yield* Effect.flip(store.dedupe("project"));
         expect((e as { _tag: string })._tag).toBe("FrontmatterParseError");
         const message = (e as { message: string }).message;
@@ -2666,15 +2661,15 @@ describe("EngramStore / dedupe write-failure recovery", () => {
         expect(message).toContain("Rollback failure:");
         // the leftover names the partially created successor path and the
         // still duplicated id
-        const files = fs.readdirSync(engramsDir()).sort();
+        const files = fs.readdirSync(notesDir()).sort();
         const successor = files.find((f) => freshSuccessorName("b").test(f));
         expect(successor).toBeDefined();
-        expect(message).toContain(path.join(engramsDir(), successor!));
+        expect(message).toContain(path.join(notesDir(), successor!));
         expect(message).toContain('"0001"');
         // both sources still claim the id on disk, and the half-written
         // successor (which could not be removed) remains, visibly reported
         expect(files.filter((f) => f.startsWith("0001-"))).toEqual(["0001-a.md", "0001-b.md"]);
-        expect(fs.readFileSync(path.join(engramsDir(), successor!), "utf8")).toBe(
+        expect(fs.readFileSync(path.join(notesDir(), successor!), "utf8")).toBe(
           "<partial write>\n",
         );
       }).pipe(
@@ -2697,7 +2692,7 @@ describe("EngramStore / dedupe write-failure recovery", () => {
       const first = seedDuplicate("0001-b.md", "0001", "B", "2025-08-16T09:00:00.000Z");
       const second = seedDuplicate("0001-c.md", "0001", "C", "2025-08-17T09:00:00.000Z");
       return Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         const e = yield* Effect.flip(store.dedupe("project"));
         expect((e as { _tag: string })._tag).toBe("FrontmatterParseError");
         const message = (e as { message: string }).message;
@@ -2711,7 +2706,7 @@ describe("EngramStore / dedupe write-failure recovery", () => {
         expect(message).not.toContain("0001-b.md");
         // the first loser is fully renumbered: source gone, fresh-id file present
         expect(fs.existsSync(first)).toBe(false);
-        const files = fs.readdirSync(engramsDir()).sort();
+        const files = fs.readdirSync(notesDir()).sort();
         expect(files.some((f) => freshSuccessorName("b").test(f))).toBe(true);
         // the second loser and the winner still claim the id; no orphans:
         // the file count equals the pre-operation count
@@ -2733,16 +2728,16 @@ describe("EngramStore / dedupe write-failure recovery", () => {
   it.live("dedupe: a retry after a compensated write failure converges with no orphans", () => {
     seedDuplicate("0001-a.md", "0001", "A", "2025-08-15T09:00:00.000Z");
     seedDuplicate("0001-b.md", "0001", "B", "2025-08-16T09:00:00.000Z");
-    const before = snapshot(engramsDir());
+    const before = snapshot(notesDir());
     // fail only the FIRST successor write, so the first run fails
     // (compensated) and the retry runs without the fault
     let writes = 0;
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const e = yield* Effect.flip(store.dedupe("project"));
       expect((e as { _tag: string })._tag).toBe("PlatformError");
       // the compensated failure left the store byte-identical
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
       // the retry completes the repair
       const { renumbered } = yield* store.dedupe("project");
       expect(renumbered).toEqual([{ from: "0001", to: expect.stringMatching(ULID), title: "B" }]);
@@ -2765,13 +2760,13 @@ describe("EngramStore / dedupe write-failure recovery", () => {
 /* plain retitle and dedupe mutation atomicity (failure recovery)     */
 /* ------------------------------------------------------------------ */
 
-describe("EngramStore / retitle & dedupe atomicity", () => {
+describe("NoteStore / retitle & dedupe atomicity", () => {
   let orig = "";
   let tmp = "";
-  const engramsDir = (): string => projectEngramsDir(tmp);
+  const notesDir = (): string => projectNotesDir(tmp);
   /** Seed one fully valid entry file directly, with frontmatter overrides. */
   const seedFile = (name: string, over: Record<string, unknown> = {}): string => {
-    const file = path.join(engramsDir(), name);
+    const file = path.join(notesDir(), name);
     fs.writeFileSync(file, scanFm(over));
     return file;
   };
@@ -2795,9 +2790,9 @@ describe("EngramStore / retitle & dedupe atomicity", () => {
 
   it.live("plain retitle: failed old-file removal rolls the rename back byte-identically", () => {
     const file = seedFile("0002-editor.md", { id: "0002", title: "Editor" });
-    const before = snapshot(engramsDir());
+    const before = snapshot(notesDir());
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const e = yield* Effect.flip(
         store.update("project", "0002", { title: "Renamed editor" }, NOSCAN),
       );
@@ -2805,9 +2800,9 @@ describe("EngramStore / retitle & dedupe atomicity", () => {
       // the old file is untouched and the compensating removal dropped the
       // renamed successor: the store is byte-identical to the pre-operation
       // snapshot
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
       // exactly one file claims the id
-      expect(fs.readdirSync(engramsDir())).toEqual(["0002-editor.md"]);
+      expect(fs.readdirSync(notesDir())).toEqual(["0002-editor.md"]);
       expect(fs.readFileSync(file, "utf8")).toContain('id: "0002"');
     }).pipe(
       Effect.provide(failIoStoreLive({ remove: (p) => path.basename(p) === "0002-editor.md" })),
@@ -2819,7 +2814,7 @@ describe("EngramStore / retitle & dedupe atomicity", () => {
     () => {
       seedFile("0002-editor.md", { id: "0002", title: "Editor" });
       return Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         const e = yield* Effect.flip(
           store.update("project", "0002", { title: "Renamed editor" }, NOSCAN),
         );
@@ -2829,13 +2824,13 @@ describe("EngramStore / retitle & dedupe atomicity", () => {
         expect(message).toContain("Primary failure:");
         expect(message).toContain("Rollback failure:");
         // the deterministic successor path is named as the leftover
-        expect(message).toContain(path.join(engramsDir(), "0002-renamed-editor.md"));
+        expect(message).toContain(path.join(notesDir(), "0002-renamed-editor.md"));
         // the old file remains byte-identical; the successor could not be
         // removed either, so both files claim the id
-        expect(fs.readFileSync(path.join(engramsDir(), "0002-editor.md"), "utf8")).toBe(
+        expect(fs.readFileSync(path.join(notesDir(), "0002-editor.md"), "utf8")).toBe(
           scanFm({ id: "0002", title: "Editor" }),
         );
-        expect(fs.readdirSync(engramsDir()).sort()).toEqual([
+        expect(fs.readdirSync(notesDir()).sort()).toEqual([
           "0002-editor.md",
           "0002-renamed-editor.md",
         ]);
@@ -2856,16 +2851,16 @@ describe("EngramStore / retitle & dedupe atomicity", () => {
     () => {
       seedDuplicate("0001-a.md", "0001", "A", "2025-08-15T09:00:00.000Z");
       seedDuplicate("0001-b.md", "0001", "B", "2025-08-16T09:00:00.000Z");
-      const before = snapshot(engramsDir());
+      const before = snapshot(notesDir());
       return Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         const e = yield* Effect.flip(store.dedupe("project"));
         expect((e as { _tag: string })._tag).toBe("PlatformError");
         // byte-identical: the deliberately duplicated pre-operation state is
         // preserved (a clean rollback keeps the duplicate, it does not repair
         // it), the fresh-id successor is gone, and no orphan remains
-        expect(snapshot(engramsDir())).toBe(before);
-        expect(fs.readdirSync(engramsDir()).sort()).toEqual(["0001-a.md", "0001-b.md"]);
+        expect(snapshot(notesDir())).toBe(before);
+        expect(fs.readdirSync(notesDir()).sort()).toEqual(["0001-a.md", "0001-b.md"]);
       }).pipe(Effect.provide(failIoStoreLive({ remove: (p) => path.basename(p) === "0001-b.md" })));
     },
   );
@@ -2876,7 +2871,7 @@ describe("EngramStore / retitle & dedupe atomicity", () => {
       seedDuplicate("0001-a.md", "0001", "A", "2025-08-15T09:00:00.000Z");
       seedDuplicate("0001-b.md", "0001", "B", "2025-08-16T09:00:00.000Z");
       return Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         const e = yield* Effect.flip(store.dedupe("project"));
         expect((e as { _tag: string })._tag).toBe("FrontmatterParseError");
         const message = (e as { message: string }).message;
@@ -2884,19 +2879,15 @@ describe("EngramStore / retitle & dedupe atomicity", () => {
         expect(message).toContain("Primary failure:");
         expect(message).toContain("Rollback failure:");
         // the leftover names the fresh-id successor path and the duplicated id
-        const files = fs.readdirSync(engramsDir()).sort();
+        const files = fs.readdirSync(notesDir()).sort();
         const successor = files.find((f) => freshSuccessorName("b").test(f));
         expect(successor).toBeDefined();
-        expect(message).toContain(path.join(engramsDir(), successor!));
+        expect(message).toContain(path.join(notesDir(), successor!));
         expect(message).toContain('"0001"');
         // the winner and the un-removed source still claim the id on disk
         expect(files.filter((f) => f.startsWith("0001-"))).toEqual(["0001-a.md", "0001-b.md"]);
-        expect(fs.readFileSync(path.join(engramsDir(), "0001-a.md"), "utf8")).toContain(
-          'id: "0001"',
-        );
-        expect(fs.readFileSync(path.join(engramsDir(), "0001-b.md"), "utf8")).toContain(
-          'id: "0001"',
-        );
+        expect(fs.readFileSync(path.join(notesDir(), "0001-a.md"), "utf8")).toContain('id: "0001"');
+        expect(fs.readFileSync(path.join(notesDir(), "0001-b.md"), "utf8")).toContain('id: "0001"');
       }).pipe(
         Effect.provide(
           failIoStoreLive({
@@ -2917,7 +2908,7 @@ describe("EngramStore / retitle & dedupe atomicity", () => {
       const first = seedDuplicate("0001-b.md", "0001", "B", "2025-08-16T09:00:00.000Z");
       const second = seedDuplicate("0001-c.md", "0001", "C", "2025-08-17T09:00:00.000Z");
       return Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         const e = yield* Effect.flip(store.dedupe("project"));
         expect((e as { _tag: string })._tag).toBe("FrontmatterParseError");
         const message = (e as { message: string }).message;
@@ -2929,7 +2920,7 @@ describe("EngramStore / retitle & dedupe atomicity", () => {
         expect(message).not.toContain("0001-b.md");
         // the first loser is fully renumbered: source gone, fresh-id file present
         expect(fs.existsSync(first)).toBe(false);
-        const files = fs.readdirSync(engramsDir()).sort();
+        const files = fs.readdirSync(notesDir()).sort();
         expect(files.some((f) => freshSuccessorName("b").test(f))).toBe(true);
         // the second loser and the winner still claim the id; no orphans:
         // the file count equals the pre-operation count
@@ -2945,16 +2936,16 @@ describe("EngramStore / retitle & dedupe atomicity", () => {
   it.live("dedupe: a retry after a compensated failure converges with no orphans", () => {
     seedDuplicate("0001-a.md", "0001", "A", "2025-08-15T09:00:00.000Z");
     seedDuplicate("0001-b.md", "0001", "B", "2025-08-16T09:00:00.000Z");
-    const before = snapshot(engramsDir());
+    const before = snapshot(notesDir());
     // fail only the FIRST removal of the loser's source, so the first run
     // fails (compensated) and the retry runs without the fault
     let removals = 0;
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const e = yield* Effect.flip(store.dedupe("project"));
       expect((e as { _tag: string })._tag).toBe("PlatformError");
       // the compensated failure left the store byte-identical
-      expect(snapshot(engramsDir())).toBe(before);
+      expect(snapshot(notesDir())).toBe(before);
       // the retry completes the repair
       const { renumbered } = yield* store.dedupe("project");
       expect(renumbered).toEqual([{ from: "0001", to: expect.stringMatching(ULID), title: "B" }]);
@@ -2973,7 +2964,7 @@ describe("EngramStore / retitle & dedupe atomicity", () => {
   });
 });
 
-describe("EngramStore / secret-scan gate (ENG-15)", () => {
+describe("NoteStore / secret-scan gate (ENG-15)", () => {
   let orig = "";
   let tmp = "";
   beforeEach(() => {
@@ -2987,18 +2978,18 @@ describe("EngramStore / secret-scan gate (ENG-15)", () => {
   });
 
   const SECRET = "S3cr3t-V4lue!";
-  const secretInput = (over: Partial<EngramInput> = {}): EngramInput =>
+  const secretInput = (over: Partial<NoteInput> = {}): NoteInput =>
     input({ body: `rotated the db password: "${SECRET}" after the incident`, ...over });
   const BLOCK: ScanOptions = { policy: "block", allowSecrets: false };
   const OVERRIDE: ScanOptions = { policy: "block", allowSecrets: true };
   const WARN: ScanOptions = { policy: "warn", allowSecrets: false };
   const OFF: ScanOptions = { policy: "off", allowSecrets: false };
 
-  /** Like mkProject but without the engrams directory, so a blocked write
+  /** Like mkProject but without the notes directory, so a blocked write
    * can prove it creates nothing at all (N1). */
   const mkBare = (): string => {
     const t = fs.mkdtempSync(path.join(os.tmpdir(), "amem-bare-"));
-    fs.mkdirSync(path.join(t, ".engram"), { recursive: true });
+    fs.mkdirSync(path.join(t, ".foretext"), { recursive: true });
     fs.writeFileSync(
       projectConfigPath(t),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
@@ -3006,11 +2997,11 @@ describe("EngramStore / secret-scan gate (ENG-15)", () => {
     return t;
   };
 
-  /** Every file under `.engram/` as path -> exact bytes. Blocked writes
+  /** Every file under `.foretext/` as path -> exact bytes. Blocked writes
    * must leave this map unchanged (file existence AND bytes, R3: not the
    * directory tree). */
   const snapshot = (): string => {
-    const root = path.join(tmp, ".engram");
+    const root = path.join(tmp, ".foretext");
     if (!fs.existsSync(root)) return "[]";
     const rel = fs.readdirSync(root, { recursive: true }).map(String).sort();
     const entries: string[] = [];
@@ -3025,23 +3016,23 @@ describe("EngramStore / secret-scan gate (ENG-15)", () => {
 
   it.live("blocked add fails before any filesystem side effect", () =>
     Effect.gen(function* () {
-      // a store whose engrams directory has never been created
+      // a store whose notes directory has never been created
       tmp = mkBare();
       process.chdir(tmp);
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const before = snapshot();
       const failure = yield* Effect.flip(store.add("project", secretInput(), BLOCK));
       expect((failure as { _tag: string })._tag).toBe("SecretScanBlockedError");
       // byte-identical storage AND, because the gate precedes directory
-      // creation, no `.engram/engrams` directory was created either (N1)
+      // creation, no `.foretext/notes` directory was created either (N1)
       expect(snapshot()).toBe(before);
-      expect(fs.existsSync(projectEngramsDir(tmp))).toBe(false);
+      expect(fs.existsSync(projectNotesDir(tmp))).toBe(false);
     }).pipe(Effect.provide(StoreLive)),
   );
 
   it.live("blocked personal add fails under block policy", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const failure = yield* Effect.flip(store.add("personal", secretInput(), BLOCK));
       expect((failure as { _tag: string })._tag).toBe("SecretScanBlockedError");
     }).pipe(Effect.provide(StoreLive)),
@@ -3049,7 +3040,7 @@ describe("EngramStore / secret-scan gate (ENG-15)", () => {
 
   it.live("warn writes and surfaces redacted findings", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const written = yield* store.add("project", secretInput(), WARN);
       expect(written.scan.policy).toBe("warn");
       expect(written.scan.blocked).toBe(false);
@@ -3066,7 +3057,7 @@ describe("EngramStore / secret-scan gate (ENG-15)", () => {
 
   it.live("block with allowSecrets writes and reports the override", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const written = yield* store.add("project", secretInput(), OVERRIDE);
       expect(written.scan.blocked).toBe(false);
       expect(written.scan.overrideUsed).toBe(true);
@@ -3076,7 +3067,7 @@ describe("EngramStore / secret-scan gate (ENG-15)", () => {
 
   it.live("off surfaces no findings", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const written = yield* store.add("project", secretInput(), OFF);
       expect(written.scan.policy).toBe("off");
       expect(written.scan.findings).toHaveLength(0);
@@ -3086,7 +3077,7 @@ describe("EngramStore / secret-scan gate (ENG-15)", () => {
 
   it.live("blocked update leaves storage byte-identical", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const added = yield* store.add("project", input(), OFF);
       const before = snapshot();
       const failure = yield* Effect.flip(
@@ -3099,7 +3090,7 @@ describe("EngramStore / secret-scan gate (ENG-15)", () => {
 
   it.live("title-only edits scan the complete resulting entry (legacy content)", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       // legacy entry stored with scanning off: its body holds a secret
       const legacy = yield* store.add("project", secretInput(), OFF);
       const failure = yield* Effect.flip(
@@ -3111,7 +3102,7 @@ describe("EngramStore / secret-scan gate (ENG-15)", () => {
 
   it.live("edits that remove the secret succeed", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const legacy = yield* store.add("project", secretInput(), OFF);
       const fixed = yield* store.update(
         "project",
@@ -3126,7 +3117,7 @@ describe("EngramStore / secret-scan gate (ENG-15)", () => {
 
   it.live("establishing supersedes scans the new entry but still marks the predecessor", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const pred = yield* store.add("project", input({ title: "Old way" }), BLOCK);
       const written = yield* store.add(
         "project",
@@ -3141,7 +3132,7 @@ describe("EngramStore / secret-scan gate (ENG-15)", () => {
 
   it.live("a blocked supersedes add marks nothing", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const pred = yield* store.add("project", input({ title: "Old way" }), BLOCK);
       const before = snapshot();
       yield* Effect.flip(
@@ -3159,7 +3150,7 @@ describe("EngramStore / secret-scan gate (ENG-15)", () => {
 /* ENG-40: unknown frontmatter survives every mediated rewrite         */
 /* ------------------------------------------------------------------ */
 
-describe("EngramStore / unknown frontmatter preservation (ENG-40)", () => {
+describe("NoteStore / unknown frontmatter preservation (ENG-40)", () => {
   let orig = "";
   let tmp = "";
   beforeEach(() => {
@@ -3172,7 +3163,7 @@ describe("EngramStore / unknown frontmatter preservation (ENG-40)", () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  const dir = () => projectEngramsDir(tmp);
+  const dir = () => projectNotesDir(tmp);
 
   const BASE = {
     id: "0001",
@@ -3207,7 +3198,7 @@ describe("EngramStore / unknown frontmatter preservation (ENG-40)", () => {
 
   it.live("a normal edit preserves arbitrary unknown values losslessly", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-keeps-metadata.md", { ...BASE, ...METADATA });
 
       const patched = yield* store.update("project", "0001", { body: "Edited\n" }, NOSCAN);
@@ -3220,7 +3211,7 @@ describe("EngramStore / unknown frontmatter preservation (ENG-40)", () => {
 
   it.live("a title-changing edit preserves unknown values", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-keeps-metadata.md", { ...BASE, ...METADATA });
 
       const patched = yield* store.update("project", "0001", { title: "Renamed" }, NOSCAN);
@@ -3232,7 +3223,7 @@ describe("EngramStore / unknown frontmatter preservation (ENG-40)", () => {
 
   it.live("marking a predecessor superseded preserves its unknown values", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const predFile = seed("0001-keeps-metadata.md", { ...BASE, ...METADATA });
 
       yield* store.add("project", input({ title: "Newer", supersedes: "0001" }), NOSCAN);
@@ -3243,7 +3234,7 @@ describe("EngramStore / unknown frontmatter preservation (ENG-40)", () => {
 
   it.live("dedupe renumbering preserves unknown values on both files", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const winner = seed("0001-older-copy.md", {
         ...BASE,
         title: "Older copy",
@@ -3264,7 +3255,7 @@ describe("EngramStore / unknown frontmatter preservation (ENG-40)", () => {
 
   it.live("a normal edit preserves a top-level __proto__ key as an own property", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       // Computed key: the value must land as an own property, mirroring how
       // js-yaml resolves a `__proto__` mapping key.
       seed("0001-keeps-metadata.md", { ...BASE, ["__proto__"]: "kept-value" });
@@ -3286,7 +3277,7 @@ describe("EngramStore / unknown frontmatter preservation (ENG-40)", () => {
 /* ENG-41: entry schemaVersion compatibility                           */
 /* ------------------------------------------------------------------ */
 
-describe("EngramStore / entry schemaVersion (ENG-41)", () => {
+describe("NoteStore / entry schemaVersion (ENG-41)", () => {
   let orig = "";
   let tmp = "";
   beforeEach(() => {
@@ -3299,7 +3290,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  const dir = (): string => projectEngramsDir(tmp);
+  const dir = (): string => projectNotesDir(tmp);
 
   const BASE = {
     id: "0001",
@@ -3336,7 +3327,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
   it.live("scan, list, and get normalize an unversioned entry to version 1", () =>
     Effect.gen(function* () {
       const file = seed("0001-versioned-note.md", { ...BASE });
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
       const scanned = yield* store.scan("project");
       expect(scanned.diagnostics).toEqual([]);
@@ -3356,7 +3347,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
   it.live("an unsupported integer stays in entries with a warning and no omission", () =>
     Effect.gen(function* () {
       const file = seed("0001-versioned-note.md", { ...BASE, schemaVersion: 2, ...METADATA });
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
       const scanned = yield* store.scan("project");
       expect(scanned.omittedFiles).toBe(0);
@@ -3383,7 +3374,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
   it.live("an invalid version shape is omitted with an error", () =>
     Effect.gen(function* () {
       const file = seed("0001-versioned-note.md", { ...BASE, schemaVersion: "2" });
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
       const scanned = yield* store.scan("project");
       expect(scanned.entries).toEqual([]);
@@ -3407,7 +3398,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
 
   it.live("add emits no schemaVersion key and reads back as version 1", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("project", input(), NOSCAN);
       expect(readData(m.path)).not.toHaveProperty("schemaVersion");
       const got = yield* store.get("project", m.id);
@@ -3417,9 +3408,9 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
 
   it.live("add returns the normalized schemaVersion on every return path", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
-      // plain add: the returned Engram itself carries the effective version
+      // plain add: the returned Note itself carries the effective version
       const m = yield* store.add("project", input(), NOSCAN);
       expect(m.schemaVersion).toBe(1);
 
@@ -3438,7 +3429,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
   it.live("rewriting an unversioned entry stays unversioned", () =>
     Effect.gen(function* () {
       const file = seed("0001-versioned-note.md", { ...BASE, ...METADATA });
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
       const patched = yield* store.update("project", "0001", { body: "Edited\n" }, NOSCAN);
 
@@ -3453,7 +3444,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
   it.live("rewriting an explicit version 1 removes the redundant key", () =>
     Effect.gen(function* () {
       seed("0001-versioned-note.md", { ...BASE, schemaVersion: 1 });
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
       const patched = yield* store.update("project", "0001", { body: "Edited\n" }, NOSCAN);
 
@@ -3465,7 +3456,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
   it.live("update preserves and re-emits an unsupported integer next to unknown fields", () =>
     Effect.gen(function* () {
       seed("0001-versioned-note.md", { ...BASE, schemaVersion: 2, ...METADATA });
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
       const patched = yield* store.update("project", "0001", { body: "Edited\n" }, NOSCAN);
 
@@ -3481,7 +3472,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
   it.live("retitle preserves an unsupported integer", () =>
     Effect.gen(function* () {
       seed("0001-versioned-note.md", { ...BASE, schemaVersion: 3 });
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
       const patched = yield* store.update("project", "0001", { title: "Renamed" }, NOSCAN);
 
@@ -3493,7 +3484,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
   it.live("supersedes predecessor marking preserves an unsupported integer", () =>
     Effect.gen(function* () {
       const predFile = seed("0001-versioned-note.md", { ...BASE, schemaVersion: 2, ...METADATA });
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
       yield* store.add("project", input({ title: "Newer", supersedes: "0001" }), NOSCAN);
 
@@ -3514,7 +3505,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
         schemaVersion: 2,
       });
       seed("0001-versioned-note.md", { ...BASE, schemaVersion: 2, ...METADATA });
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
       const result = yield* store.dedupe("project");
 
@@ -3535,7 +3526,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
       seed("0002-editor-note.md", { ...BASE, id: "0002", title: "Editor note" });
       const before = snapshot(dir());
       return Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         const e = yield* Effect.flip(
           store.update("project", "0002", { supersedes: "0001" }, NOSCAN),
         );
@@ -3552,7 +3543,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
       const targetBefore = rawText(target);
       seed("0002-editor-note.md", { ...BASE, id: "0002", title: "Editor note" });
       return Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         const e = yield* Effect.flip(
           store.update("project", "0002", { supersedes: "0001", body: "new body" }, NOSCAN),
         );
@@ -3574,7 +3565,7 @@ describe("EngramStore / entry schemaVersion (ENG-41)", () => {
 /* ENG-42: same-scope related links                                    */
 /* ------------------------------------------------------------------ */
 
-describe("EngramStore / ENG-42 related", () => {
+describe("NoteStore / ENG-42 related", () => {
   let orig = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -3587,7 +3578,7 @@ describe("EngramStore / ENG-42 related", () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), "amem-related-home-"));
     process.chdir(tmp);
     process.env.HOME = home;
-    fs.mkdirSync(globalEngramsDir(), { recursive: true });
+    fs.mkdirSync(globalNotesDir(), { recursive: true });
   });
   afterEach(() => {
     process.chdir(orig);
@@ -3597,7 +3588,7 @@ describe("EngramStore / ENG-42 related", () => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
-  const dir = (): string => projectEngramsDir(tmp);
+  const dir = (): string => projectNotesDir(tmp);
 
   const BASE = {
     id: "0001",
@@ -3625,7 +3616,7 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("add round-trips an ordered list through get and the file", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add(
         "project",
         input({ title: "Source entry", related: ["0002", "0003"] }),
@@ -3639,7 +3630,7 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("add omits the key entirely when related is undefined", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("project", input({ title: "Unlinked" }), NOSCAN);
       expect(readData(m.path)).not.toHaveProperty("related");
       expect(bytes(m.path)).not.toMatch(/^related:/m);
@@ -3648,7 +3639,7 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("add serializes an explicitly empty list", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("project", input({ title: "Empty list", related: [] }), NOSCAN);
       expect(readData(m.path).related).toEqual([]);
       expect((yield* store.get("project", m.id)).related).toEqual([]);
@@ -3657,7 +3648,7 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("update is three-state: omission preserves, value replaces, null clears", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-linked-note.md", { ...BASE, related: ["0002", "0003"] });
 
       // undefined preserves
@@ -3683,7 +3674,7 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("update preserves an explicitly empty list as a concrete value", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-linked-note.md", { ...BASE, related: ["0002"] });
 
       const emptied = yield* store.update("project", "0001", { related: [] }, NOSCAN);
@@ -3694,7 +3685,7 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("caller-owned arrays are copied at both write boundaries", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const caller = ["0002", "0003"];
       const added = yield* store.add(
         "project",
@@ -3725,14 +3716,14 @@ describe("EngramStore / ENG-42 related", () => {
       ["0002", "0003", "0002"], // non-adjacent duplicate
     ];
     return Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-linked-note.md", { ...BASE });
       const before = snapshot(dir());
       for (const related of bads) {
         const addE = yield* Effect.flip(
           store.add(
             "project",
-            { ...input({ title: "Bad add" }), related } as unknown as EngramInput,
+            { ...input({ title: "Bad add" }), related } as unknown as NoteInput,
             NOSCAN,
           ),
         );
@@ -3742,7 +3733,7 @@ describe("EngramStore / ENG-42 related", () => {
         expect(snapshot(dir()), `add ${JSON.stringify(related)}`).toBe(before);
 
         const updE = yield* Effect.flip(
-          store.update("project", "0001", { related } as unknown as EngramPatch, NOSCAN),
+          store.update("project", "0001", { related } as unknown as NotePatch, NOSCAN),
         );
         expect((updE as { _tag: string })._tag, `update ${JSON.stringify(related)}`).toBe(
           "FrontmatterParseError",
@@ -3754,7 +3745,7 @@ describe("EngramStore / ENG-42 related", () => {
         store.update(
           "project",
           "0001",
-          { title: "Renamed", related: ["nope"] } as unknown as EngramPatch,
+          { title: "Renamed", related: ["nope"] } as unknown as NotePatch,
           NOSCAN,
         ),
       );
@@ -3765,16 +3756,16 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("self-link and duplicate rejections name the defect at the boundary", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-linked-note.md", { ...BASE });
 
       const self = yield* Effect.flip(
-        store.update("project", "0001", { related: ["0001"] } as EngramPatch, NOSCAN),
+        store.update("project", "0001", { related: ["0001"] } as NotePatch, NOSCAN),
       );
       expect((self as { message: string }).message).toContain("itself");
 
       const dup = yield* Effect.flip(
-        store.update("project", "0001", { related: ["0002", "0002"] } as EngramPatch, NOSCAN),
+        store.update("project", "0001", { related: ["0002", "0002"] } as NotePatch, NOSCAN),
       );
       expect((dup as { message: string }).message).toContain("more than once");
     }).pipe(Effect.provide(StoreLive)),
@@ -3784,7 +3775,7 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("an existing same-scope target produces no warning", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0002-target-entry.md", { ...BASE, id: "0002", title: "Target entry" });
       seed("0001-linked-note.md", { ...BASE, related: ["0002"] });
       const scanned = yield* store.scan("project");
@@ -3796,7 +3787,7 @@ describe("EngramStore / ENG-42 related", () => {
   it.live("a forward reference warns until the target exists, then stops", () =>
     Effect.gen(function* () {
       const source = seed("0001-linked-note.md", { ...BASE, related: ["0002"] });
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
       const before = yield* store.scan("project");
       expect(before.omittedFiles).toBe(0);
@@ -3819,7 +3810,7 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("a post-deletion dangle warns and keeps the source entry", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const target = seed("0002-target-entry.md", { ...BASE, id: "0002", title: "Target entry" });
       seed("0001-linked-note.md", { ...BASE, related: ["0002"] });
       yield* store.remove("project", "0002");
@@ -3839,7 +3830,7 @@ describe("EngramStore / ENG-42 related", () => {
         ...BASE,
         related: ["0008", "0002", "0009"],
       });
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
       const scanned = yield* store.scan("project");
       const relatedWarnings = scanned.diagnostics.filter((d) => d.code === "related_not_found");
@@ -3871,7 +3862,7 @@ describe("EngramStore / ENG-42 related", () => {
         related: ["0009"],
       });
       seed("0001-linked-note.md", { ...BASE, related: ["0009", "0008"] });
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
 
       const scanned = yield* store.scan("project");
       expect(scanned.diagnostics.map((d) => [d.file, d.message])).toEqual([
@@ -3884,7 +3875,7 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("a target claimed by an otherwise-invalid file still counts as present", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       // the claimant's id is a valid partial claim, but its title is empty
       seed("0002-target-entry.md", { ...BASE, id: "0002", title: " " });
       seed("0001-linked-note.md", { ...BASE, related: ["0002"] });
@@ -3897,10 +3888,10 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("an id present only in the opposite scope warns in the scanning scope", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       // project-only target, personal source
       fs.writeFileSync(
-        path.join(globalEngramsDir(), "0001-personal-link.md"),
+        path.join(globalNotesDir(), "0001-personal-link.md"),
         stringifyFrontmatter("Body\n", {
           ...BASE,
           id: "0001",
@@ -3919,7 +3910,7 @@ describe("EngramStore / ENG-42 related", () => {
       // and the reverse: personal-only target, project source
       fs.rmSync(path.join(dir(), "0002-target-entry.md"));
       fs.writeFileSync(
-        path.join(globalEngramsDir(), "0002-personal-target.md"),
+        path.join(globalNotesDir(), "0002-personal-target.md"),
         stringifyFrontmatter("Body\n", {
           ...BASE,
           id: "0002",
@@ -3942,7 +3933,7 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("duplicate related ids stay hard validation errors, not repeated warnings", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0002-target-entry.md", { ...BASE, id: "0002", title: "Target entry" });
       seed("0001-linked-note.md", { ...BASE, related: ["0002", "0002"] });
 
@@ -3959,7 +3950,7 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("adding or updating a related list never writes a reciprocal key to a target", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const t1 = seed("0002-first-target.md", { ...BASE, id: "0002", title: "First target" });
       const t2 = seed("0003-second-target.md", { ...BASE, id: "0003", title: "Second target" });
       const t1Before = bytes(t1);
@@ -4003,7 +3994,7 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("a legacy related value written as an unknown field becomes modeled on rewrite", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0002-target-entry.md", { ...BASE, id: "0002", title: "Target entry" });
       const file = seed("0001-linked-note.md", {
         ...BASE,
@@ -4027,7 +4018,7 @@ describe("EngramStore / ENG-42 related", () => {
 
   it.live("related defects keep ENG-41 severity semantics on unsupported schema versions", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0002-target-entry.md", { ...BASE, id: "0002", title: "Target entry" });
       // valid related + unsupported version: warning only, entry retained
       seed("0001-linked-note.md", { ...BASE, schemaVersion: 99, related: ["0002"] });
@@ -4052,7 +4043,7 @@ describe("EngramStore / ENG-42 related", () => {
   );
 });
 
-describe("EngramStore / ENG-43 link adjacency is read-only", () => {
+describe("NoteStore / ENG-43 link adjacency is read-only", () => {
   let orig = "";
   let tmp = "";
   beforeEach(() => {
@@ -4065,7 +4056,7 @@ describe("EngramStore / ENG-43 link adjacency is read-only", () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  const dir = (): string => projectEngramsDir(tmp);
+  const dir = (): string => projectNotesDir(tmp);
 
   const seedLink = (name: string, id: string, related: string[] | undefined): void => {
     const fm: Record<string, unknown> = {
@@ -4092,7 +4083,7 @@ describe("EngramStore / ENG-43 link adjacency is read-only", () => {
       seedLink("0002-b-entry.md", "0002", ["0001"]);
       const before = snapshot(dir());
 
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
       const adjacency = computeLinkAdjacency(scanned, "0001");
 
@@ -4113,7 +4104,7 @@ describe("EngramStore / ENG-43 link adjacency is read-only", () => {
       seedLink("0002-b-entry.md", "0002", undefined);
       const before = snapshot(dir());
 
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const scanned = yield* store.scan("project");
 
       const fromSource = computeLinkAdjacency(scanned, "0001");
@@ -4130,7 +4121,7 @@ describe("EngramStore / ENG-43 link adjacency is read-only", () => {
   );
 });
 
-describe("EngramStore / ENG-44 relation errors at the scan boundary", () => {
+describe("NoteStore / ENG-44 relation errors at the scan boundary", () => {
   let orig = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -4143,7 +4134,7 @@ describe("EngramStore / ENG-44 relation errors at the scan boundary", () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), "amem-eng44-errors-"));
     process.chdir(tmp);
     process.env.HOME = home;
-    fs.mkdirSync(globalEngramsDir(), { recursive: true });
+    fs.mkdirSync(globalNotesDir(), { recursive: true });
   });
   afterEach(() => {
     process.chdir(orig);
@@ -4153,7 +4144,7 @@ describe("EngramStore / ENG-44 relation errors at the scan boundary", () => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
-  const dir = (): string => projectEngramsDir(tmp);
+  const dir = (): string => projectNotesDir(tmp);
 
   const BASE = {
     id: "0001",
@@ -4177,7 +4168,7 @@ describe("EngramStore / ENG-44 relation errors at the scan boundary", () => {
 
   it.live("each malformed-source class is an error that omits the entry", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0002-target-entry.md", { ...BASE, id: "0002", title: "Target entry" });
       const source = seed("0001-linked-note.md", { ...BASE });
 
@@ -4202,7 +4193,7 @@ describe("EngramStore / ENG-44 relation errors at the scan boundary", () => {
 
   it.live("several related defects in one file order deterministically", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-linked-note.md", { ...BASE, related: [7, "0001", "0001"] });
       const scanned = yield* store.scan("project");
       // compareDiagnostics tiebreaks same-file findings by code
@@ -4218,7 +4209,7 @@ describe("EngramStore / ENG-44 relation errors at the scan boundary", () => {
 
   it.live("invalid sources emit zero cross-file relation warnings even when targets exist", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0002-target-entry.md", { ...BASE, id: "0002", title: "Target entry" });
       // the list itself is fine and names a present target, but the entry is
       // invalid elsewhere: no link analysis runs for it
@@ -4244,7 +4235,7 @@ describe("EngramStore / ENG-44 relation errors at the scan boundary", () => {
   );
 });
 
-describe("EngramStore / ENG-44 link diagnostics", () => {
+describe("NoteStore / ENG-44 link diagnostics", () => {
   let orig = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -4257,7 +4248,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), "amem-eng44-links-"));
     process.chdir(tmp);
     process.env.HOME = home;
-    fs.mkdirSync(globalEngramsDir(), { recursive: true });
+    fs.mkdirSync(globalNotesDir(), { recursive: true });
   });
   afterEach(() => {
     process.chdir(orig);
@@ -4267,7 +4258,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
-  const dir = (): string => projectEngramsDir(tmp);
+  const dir = (): string => projectNotesDir(tmp);
 
   const BASE = {
     id: "0001",
@@ -4287,7 +4278,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
 
   /* ----------------------- pure linkDiagnostics ----------------------- */
 
-  const linked = (related: ReadonlyArray<string> | undefined): Engram => ({
+  const linked = (related: ReadonlyArray<string> | undefined): Note => ({
     id: "0001",
     title: "Linked",
     type: "note",
@@ -4410,7 +4401,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
 
   it.live("a duplicate-claimed target warns ambiguous, never present, never one claimant", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0002-first-copy.md", { ...BASE, id: "0002", title: "First copy" });
       seed("0002-second-copy.md", { ...BASE, id: "0002", title: "Second copy" });
       seed("0001-linked-note.md", { ...BASE, related: ["0002"] });
@@ -4438,7 +4429,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
 
   it.live("one valid plus one otherwise-invalid claimant is still ambiguous", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0002-first-copy.md", { ...BASE, id: "0002", title: "First copy" });
       seed("0002-second-copy.md", { ...BASE, id: "0002", title: " " }); // title_invalid
       seed("0001-linked-note.md", { ...BASE, related: ["0002"] });
@@ -4457,7 +4448,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
 
   it.live("two otherwise-invalid claimants are still ambiguous", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0002-first-copy.md", { ...BASE, id: "0002", title: " " });
       seed("0002-second-copy.md", { ...BASE, id: "0002", title: " " });
       seed("0001-linked-note.md", { ...BASE, related: ["0002"] });
@@ -4470,7 +4461,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
 
   it.live("prefix traps both directions at scan level", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const long = "0002arz3ndektsv4rrffq69g5f";
       // the related id is strictly shorter than the only claimed id
       seed(long + "-long-target.md", { ...BASE, id: long, title: "Long target" });
@@ -4501,7 +4492,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
 
   it.live("claims in the other scope never resolve and never turn ambiguous here", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-linked-note.md", { ...BASE, related: ["0002"] });
       const personalTargets: ReadonlyArray<[string, string]> = [
         ["0002-personal-a.md", "Personal a"],
@@ -4509,7 +4500,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
       ];
       for (const [name, title] of personalTargets) {
         fs.writeFileSync(
-          path.join(globalEngramsDir(), name),
+          path.join(globalNotesDir(), name),
           stringifyFrontmatter("Body\n", {
             ...BASE,
             id: "0002",
@@ -4548,7 +4539,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
 
   it.live("mixed errors and warnings merge once into compareDiagnostics order", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seedMixedStore();
       const scanned = yield* store.scan("project");
       expect(scanned.diagnostics.map((d) => [d.file.split("/").pop(), d.code, d.severity])).toEqual(
@@ -4570,7 +4561,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
 
   it.live("repeated scans produce identical diagnostics (R13b)", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seedMixedStore();
       const first = yield* store.scan("project");
       const second = yield* store.scan("project");
@@ -4584,7 +4575,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
 
   it.live("relation warnings never block duplicate-id repair and never rewrite related", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const keepA = seed("0002-keep-a.md", { ...BASE, id: "0002", title: "Keep a" });
       seed("0002-keep-b.md", { ...BASE, id: "0002", title: "Keep b" });
       const source = seed("0001-linked-note.md", {
@@ -4626,7 +4617,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
 
   it.live("relation errors still block dedupe with byte-identical contents", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-linked-note.md", { ...BASE, related: ["0001"] }); // self_relation error
       seed("0002-keep-a.md", { ...BASE, id: "0002", title: "Keep a" });
       seed("0002-keep-b.md", { ...BASE, id: "0002", title: "Keep b" });
@@ -4643,7 +4634,7 @@ describe("EngramStore / ENG-44 link diagnostics", () => {
 /* ENG-46 search aliases                                               */
 /* ------------------------------------------------------------------ */
 
-describe("EngramStore / ENG-46 aliases", () => {
+describe("NoteStore / ENG-46 aliases", () => {
   let orig = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -4656,7 +4647,7 @@ describe("EngramStore / ENG-46 aliases", () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), "amem-aliases-home-"));
     process.chdir(tmp);
     process.env.HOME = home;
-    fs.mkdirSync(globalEngramsDir(), { recursive: true });
+    fs.mkdirSync(globalNotesDir(), { recursive: true });
   });
   afterEach(() => {
     process.chdir(orig);
@@ -4666,7 +4657,7 @@ describe("EngramStore / ENG-46 aliases", () => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
-  const dir = (): string => projectEngramsDir(tmp);
+  const dir = (): string => projectNotesDir(tmp);
 
   const BASE = {
     id: "0001",
@@ -4694,7 +4685,7 @@ describe("EngramStore / ENG-46 aliases", () => {
 
   it.live("importance round-trips, clears and rejects invalid values without writes", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add("project", input({ importance: 5 }), NOSCAN);
       expect(readData(m.path).importance).toBe(5);
       expect((yield* store.get("project", m.id)).importance).toBe(5);
@@ -4719,7 +4710,7 @@ describe("EngramStore / ENG-46 aliases", () => {
 
   it.live("ENG-19 persists, preserves and clears retrieval metadata", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add(
         "project",
         input({ triggers: [" Fix Login ", "fix login"], appliesTo: ["packages/api/**"] }),
@@ -4746,7 +4737,7 @@ describe("EngramStore / ENG-46 aliases", () => {
 
   it.live("add normalizes aliases at the write boundary", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const m = yield* store.add(
         "project",
         input({ title: "Aliased", aliases: ["  Postgres ", "PG", "pg"] }),
@@ -4760,7 +4751,7 @@ describe("EngramStore / ENG-46 aliases", () => {
 
   it.live("add serializes aliases only when non-empty (S1)", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const empty = yield* store.add(
         "project",
         input({ title: "No aliases", aliases: [] }),
@@ -4777,7 +4768,7 @@ describe("EngramStore / ENG-46 aliases", () => {
 
   it.live("absent aliases decode as [] on read", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-aliased-note.md", { ...BASE });
       const m = yield* store.get("project", "0001");
       expect(m.aliases).toEqual([]);
@@ -4786,7 +4777,7 @@ describe("EngramStore / ENG-46 aliases", () => {
 
   it.live("noncanonical aliases read raw and canonicalize on the next mediated write", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-aliased-note.md", { ...BASE, aliases: ["Postgres", "PG"] });
       const read = yield* store.get("project", "0001");
       expect(read.aliases).toEqual(["Postgres", "PG"]);
@@ -4798,7 +4789,7 @@ describe("EngramStore / ENG-46 aliases", () => {
 
   it.live("update is three-state: omission preserves, array replaces, null clears", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-aliased-note.md", { ...BASE, aliases: ["postgres", "pg"] });
 
       // undefined preserves
@@ -4825,7 +4816,7 @@ describe("EngramStore / ENG-46 aliases", () => {
 
   it.live("an empty-array replacement stores like a clear (S1)", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-aliased-note.md", { ...BASE, aliases: ["postgres"] });
       const emptied = yield* store.update("project", "0001", { aliases: [] }, NOSCAN);
       expect(readData(emptied.path)).not.toHaveProperty("aliases");
@@ -4835,7 +4826,7 @@ describe("EngramStore / ENG-46 aliases", () => {
 
   it.live("every rule violation is rejected at the write boundary without mutation", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-aliased-note.md", { ...BASE, aliases: ["postgres"] });
       const twentyOne = Array.from({ length: 21 }, (_, i) => `a${i}`);
       const bads: ReadonlyArray<unknown> = [
@@ -4851,14 +4842,14 @@ describe("EngramStore / ENG-46 aliases", () => {
         const addError = yield* Effect.flip(
           store.add(
             "project",
-            { ...input({ title: "Bad add" }), aliases } as unknown as EngramInput,
+            { ...input({ title: "Bad add" }), aliases } as unknown as NoteInput,
             NOSCAN,
           ),
         );
         expect((addError as { _tag: string })._tag).toBe("FrontmatterParseError");
         expect((addError as { message: string }).message).toContain("aliases");
         const updateError = yield* Effect.flip(
-          store.update("project", "0001", { aliases } as unknown as EngramPatch, NOSCAN),
+          store.update("project", "0001", { aliases } as unknown as NotePatch, NOSCAN),
         );
         expect((updateError as { _tag: string })._tag).toBe("FrontmatterParseError");
         expect((updateError as { message: string }).message).toContain("aliases");
@@ -4869,7 +4860,7 @@ describe("EngramStore / ENG-46 aliases", () => {
 
   it.live("a YAML null aliases value is a present bad shape that omits the entry", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-aliased-note.md", { ...BASE, aliases: null });
       const scanned = yield* store.scan("project");
       expect(scanned.entries).toEqual([]);
@@ -4882,7 +4873,7 @@ describe("EngramStore / ENG-46 aliases", () => {
 
   it.live("aliases compose with ENG-40 unknown fields and ENG-41 schemaVersion", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-aliased-note.md", {
         ...BASE,
         aliases: ["Postgres"],
@@ -4900,7 +4891,7 @@ describe("EngramStore / ENG-46 aliases", () => {
 
   it.live("supersedes marking rewrites preserve aliases", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-old-note.md", { ...BASE, title: "Old note", aliases: ["legacy alias"] });
       const added = yield* store.add(
         "project",
@@ -4919,7 +4910,7 @@ describe("EngramStore / ENG-46 aliases", () => {
     "an alias that expands past the cap on lowercase blocks dedupe byte-identically (P1-3)",
     () =>
       Effect.gen(function* () {
-        const store = yield* EngramStore;
+        const store = yield* NoteStore;
         seed("0001-keep-a.md", { ...BASE, title: "Keep a", aliases: ["\u0130".repeat(80)] });
         seed("0001-keep-b.md", { ...BASE, id: "0001", title: "Keep b" });
         const before = snapshot(dir());
@@ -4932,7 +4923,7 @@ describe("EngramStore / ENG-46 aliases", () => {
 
   it.live("dedupe renumbering preserves and canonicalizes aliases", () =>
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       seed("0001-keep-a.md", { ...BASE, title: "Keep a", aliases: ["keep alias"] });
       seed("0001-keep-b.md", { ...BASE, id: "0001", title: "Keep b", aliases: ["Keep Alias"] });
       const deduped = yield* store.dedupe("project");

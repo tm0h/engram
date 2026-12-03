@@ -28,46 +28,46 @@ describe("gitignore helpers", () => {
   };
 
   it("appends a line to a new .gitignore", async () => {
-    await withFs((fs) => ensureGitignoreLine(fs, tmp, ".engram/")).pipe(
+    await withFs((fs) => ensureGitignoreLine(fs, tmp, ".foretext/")).pipe(
       Effect.provide(NodeServices.layer),
       Effect.runPromise,
     );
-    expect(readGi().split("\n")).toContain(".engram/");
+    expect(readGi().split("\n")).toContain(".foretext/");
   });
 
   it("is idempotent (does not duplicate)", async () => {
-    await withFs((fs) => ensureGitignoreLine(fs, tmp, ".engram/")).pipe(
+    await withFs((fs) => ensureGitignoreLine(fs, tmp, ".foretext/")).pipe(
       Effect.provide(NodeServices.layer),
       Effect.runPromise,
     );
-    await withFs((fs) => ensureGitignoreLine(fs, tmp, ".engram/")).pipe(
+    await withFs((fs) => ensureGitignoreLine(fs, tmp, ".foretext/")).pipe(
       Effect.provide(NodeServices.layer),
       Effect.runPromise,
     );
-    const occurrences = readGi().match(/\.engram\//g)?.length ?? 0;
+    const occurrences = readGi().match(/\.foretext\//g)?.length ?? 0;
     expect(occurrences).toBe(1);
   });
 
   it("removes a line", async () => {
-    await withFs((fs) => ensureGitignoreLine(fs, tmp, ".engram/")).pipe(
+    await withFs((fs) => ensureGitignoreLine(fs, tmp, ".foretext/")).pipe(
       Effect.provide(NodeServices.layer),
       Effect.runPromise,
     );
-    await withFs((fs) => removeGitignoreLine(fs, tmp, ".engram/")).pipe(
+    await withFs((fs) => removeGitignoreLine(fs, tmp, ".foretext/")).pipe(
       Effect.provide(NodeServices.layer),
       Effect.runPromise,
     );
-    expect(readGi().includes(".engram/")).toBe(false);
+    expect(readGi().includes(".foretext/")).toBe(false);
   });
 
   it("preserves existing content", async () => {
     fs.writeFileSync(path.join(tmp, ".gitignore"), "node_modules/\n");
-    await withFs((fs) => ensureGitignoreLine(fs, tmp, ".engram/")).pipe(
+    await withFs((fs) => ensureGitignoreLine(fs, tmp, ".foretext/")).pipe(
       Effect.provide(NodeServices.layer),
       Effect.runPromise,
     );
     const lines = readGi().split("\n");
     expect(lines).toContain("node_modules/");
-    expect(lines).toContain(".engram/");
+    expect(lines).toContain(".foretext/");
   });
 });

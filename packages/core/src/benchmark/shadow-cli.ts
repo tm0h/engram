@@ -3,8 +3,8 @@
  * (thin layer over benchmark/shadow.ts; all logic lives in tested
  * functions). Direct invocation only:
  *
- *   pnpm --filter @engram/core benchmark:shadow
- *   pnpm --filter @engram/core benchmark:shadow -- --out /path/report.json
+ *   pnpm --filter @foretext/core benchmark:shadow
+ *   pnpm --filter @foretext/core benchmark:shadow -- --out /path/report.json
  *
  * Flags:
  *   --out <path>       write the JSON report to <path> (default: stdout)
@@ -29,7 +29,7 @@ import {
   runShadowComparison,
   type LatencyMeasurement,
 } from "./shadow.js";
-import { evaluateCase } from "@engram/core/corpus";
+import { evaluateCase } from "@foretext/core/corpus";
 import { corpusSnapshotHash, K_VALUES } from "./run.js";
 
 interface CliArgs {
@@ -119,7 +119,7 @@ function runShadowCli(): void {
   }
 
   const report = {
-    benchmark: "engram-shadow-comparison",
+    benchmark: "foretext-shadow-comparison",
     corpus: {
       name: input.meta.name,
       corpusVersion: input.meta.corpusVersion,

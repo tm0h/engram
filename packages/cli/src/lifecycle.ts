@@ -1,13 +1,13 @@
 /**
- * Shared ENG-13 lifecycle flag validation for `engram add` / `engram edit`.
+ * Shared ENG-13 lifecycle flag validation for `foretext add` / `foretext edit`.
  * Enums are checked here (fail fast, before the store runs) reusing the
  * core vocabularies; timestamp, id, and sourceRef value correctness stays
  * with the store write boundary, which reports through the standard
  * FrontmatterParseError path without mutating files.
  */
 import { Effect } from "effect";
-import { ENGRAM_STATUSES, SOURCE_TYPES, ValidationError } from "@engram/core";
-import type { SourceType, Status } from "@engram/core";
+import { NOTE_STATUSES, SOURCE_TYPES, ValidationError } from "@foretext/core";
+import type { SourceType, Status } from "@foretext/core";
 
 /** Value flags, shared by add and edit (camelCase option properties). */
 export interface LifecycleValueFlags {
@@ -60,7 +60,7 @@ export const checkLifecycleValues = (
   opts: LifecycleValueFlags,
 ): Effect.Effect<CheckedLifecycleValues, ValidationError> =>
   Effect.gen(function* () {
-    const status = yield* checkEnumFlag("--status", opts.status, ENGRAM_STATUSES);
+    const status = yield* checkEnumFlag("--status", opts.status, NOTE_STATUSES);
     const sourceType = yield* checkEnumFlag("--source-type", opts.sourceType, SOURCE_TYPES);
     return {
       status: status as Status | undefined,

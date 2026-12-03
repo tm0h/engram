@@ -2,12 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 import { ContractCorpusAdapter } from "../../src/benchmark/adapter.js";
 import { runBenchmark } from "../../src/benchmark/runner.js";
 import type { EvaluateFn } from "../../src/benchmark/types.js";
-import type { Engram } from "../../src/domain.js";
+import type { Note } from "../../src/domain.js";
 import { evaluateCase, loadFixtureLoaded, steppingClock, TEST_CONFIG } from "./helpers.js";
 
 const fixtureInput = () => new ContractCorpusAdapter(loadFixtureLoaded()).toRunInput();
 
-/** Hand-computed rankings for the pinned procedure over searchEngrams
+/** Hand-computed rankings for the pinned procedure over searchNotes
  * (arithmetic in fixtures/README.md). Id shorthand:
  * aa=superseded webpack build, ab=esbuild build, ac/ad=cache pair,
  * ae=expired tls, af=renewed tls, ag=sitemap target, ah=sitemap
@@ -67,11 +67,11 @@ describe("runBenchmark over the benchmark-internal fixture", () => {
     expect(sup1?.staleReturned).toBe(0); // aa filtered before scoring
   });
 
-  it("feeds corpus engrams to the evaluate fn sorted id-ascending (mixed shapes)", () => {
+  it("feeds corpus notes to the evaluate fn sorted id-ascending (mixed shapes)", () => {
     const input = fixtureInput();
     let seen: ReadonlyArray<string> = [];
-    const spy: EvaluateFn = (engrams) => {
-      if (seen.length === 0) seen = engrams.map((e) => e.id);
+    const spy: EvaluateFn = (notes) => {
+      if (seen.length === 0) seen = notes.map((e) => e.id);
       return [];
     };
     runBenchmark(spy, input, TEST_CONFIG, { clock: steppingClock() });
@@ -168,7 +168,7 @@ describe("runBenchmark over the benchmark-internal fixture", () => {
 
   it("counts unknown returned ids as returned but never stale, forbidden-hit, or rendered", () => {
     const input = fixtureInput();
-    const ghostEngram: Engram = {
+    const ghostNote: Note = {
       id: "ghost",
       title: "Ghost",
       type: "note",
@@ -181,11 +181,11 @@ describe("runBenchmark over the benchmark-internal fixture", () => {
       aliases: [],
       schemaVersion: 1,
       body: "",
-      path: "engrams/ghost.md",
+      path: "notes/ghost.md",
     };
-    const ghost: EvaluateFn = (engrams, c, defaultNowMs) => {
-      const base = evaluateCase(engrams, c, defaultNowMs);
-      return c.id === "case-exact-facts-01" ? [{ engram: ghostEngram, score: 1 }, ...base] : base;
+    const ghost: EvaluateFn = (notes, c, defaultNowMs) => {
+      const base = evaluateCase(notes, c, defaultNowMs);
+      return c.id === "case-exact-facts-01" ? [{ note: ghostNote, score: 1 }, ...base] : base;
     };
     const result = runBenchmark(ghost, input, TEST_CONFIG, { clock: steppingClock() });
     const row = result.metrics.perQuery.find((q) => q.queryId === "case-exact-facts-01");

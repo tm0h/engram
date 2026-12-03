@@ -20,7 +20,7 @@ describe("local diagnostics and statistics", () => {
     env: {
       ...process.env,
       HOME: home,
-      ENGRAM_STATS: "on",
+      FORETEXT_STATS: "on",
       CODEX_HOME: join(home, ".codex"),
       CLAUDE_CONFIG_DIR: join(home, ".claude"),
     },
@@ -30,10 +30,10 @@ describe("local diagnostics and statistics", () => {
   const json = (...args: string[]) => JSON.parse(cli(...args, "--json"));
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "engram-diagnostics-"));
+    root = mkdtempSync(join(tmpdir(), "foretext-diagnostics-"));
     home = join(root, "home");
     project = join(root, "project");
-    events = join(home, ".engram", "stats", "events.json");
+    events = join(home, ".foretext", "stats", "events.json");
     mkdirSync(home);
     mkdirSync(project);
   });
@@ -49,12 +49,12 @@ describe("local diagnostics and statistics", () => {
       ],
       index: { state: "on-demand" },
     });
-    expect(existsSync(join(home, ".engram"))).toBe(false);
+    expect(existsSync(join(home, ".foretext"))).toBe(false);
     cli("init", "--untracked");
     cli("config", "set", "autoContext", "off");
     expect(json("doctor").configuration.automaticContext).toBe("disabled");
     cli("install", "claude-code", "--yes");
-    mkdirSync(join(home, ".engram", "engrams"), { recursive: true });
+    mkdirSync(join(home, ".foretext", "notes"), { recursive: true });
     cli(
       "add",
       "Lifecycle example",
@@ -67,8 +67,8 @@ describe("local diagnostics and statistics", () => {
       state: "healthy",
       diagnostics: [expect.objectContaining({ code: "review_due", severity: "warning" })],
     });
-    writeFileSync(join(project, ".engram", "engrams", "0001-broken.md"), "malformed");
-    writeFileSync(join(home, ".engram", "config.json"), "{");
+    writeFileSync(join(project, ".foretext", "notes", "0001-broken.md"), "malformed");
+    writeFileSync(join(home, ".foretext", "config.json"), "{");
     expect(json("doctor")).toMatchObject({
       configuration: { automaticContext: "unavailable", personal: "unhealthy" },
       integrations: expect.arrayContaining([
@@ -152,7 +152,7 @@ describe("local diagnostics and statistics", () => {
     expect(json("search", "inventedtoken")).toMatchObject({ total: 0 });
     expect(json("stats")).toMatchObject({ state: "invalid", events: 0 });
     cli("stats", "--clear");
-    mkdirSync(join(home, ".engram", "stats", ".lock"));
+    mkdirSync(join(home, ".foretext", "stats", ".lock"));
     expect(json("search", "inventedtoken")).toMatchObject({ total: 0 });
     expect(json("stats")).toMatchObject({ state: "empty", events: 0 });
   }, 25_000);
@@ -163,7 +163,7 @@ describe("local diagnostics and statistics", () => {
     const started = join(root, "started");
     const aborted = join(root, "aborted");
     const release = join(root, "release");
-    const lock = join(home, ".engram", "stats", ".lock");
+    const lock = join(home, ".foretext", "stats", ".lock");
     writeFileSync(
       preload,
       `

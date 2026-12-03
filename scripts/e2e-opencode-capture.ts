@@ -6,15 +6,15 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const [root, fixture] = process.argv.slice(2);
-const bin = process.env.ENGRAM_E2E_BIN!;
+const bin = process.env.FORETEXT_E2E_BIN!;
 const sessionID = "ses_violet";
-const name = "engram-capture";
+const name = "foretext-capture";
 const remember = "Remember that Violet signs fixture bundles.";
 const decision = "We decided to use whole snapshots so the mirror can recover offline.";
 const yesterday = "Yesterday the Violet fixture failed to load again.";
 const today = "The same issue happened today. We fixed both by warming the mirror.";
-const noNew = "Engram found no new eligible candidates.";
-const unavailable = "Engram capture could not complete for this session.";
+const noNew = "Note found no new eligible candidates.";
+const unavailable = "Note capture could not complete for this session.";
 const excluded = "Remember that Violet ignores unsigned fixtures.";
 const source = (...ids: string[]) => ({
   harness: "opencode",
@@ -93,7 +93,7 @@ if (fixture) {
     await append(message("today", today));
     await append(message("repeat", remember));
     await hooks.event({ event: { type: "session.idle", properties: { sessionID } } });
-    assert.equal(existsSync(join(root, ".engram/pending")), false);
+    assert.equal(existsSync(join(root, ".foretext/pending")), false);
     await capture();
     await capture();
     const rows = JSON.parse(cli(root, ["pending", "list", "--json"])).results;
@@ -104,7 +104,7 @@ if (fixture) {
     );
     assert.ok(row);
     const stored = JSON.parse(
-      readFileSync(join(root, ".engram/pending", row.id + ".json"), "utf8"),
+      readFileSync(join(root, ".foretext/pending", row.id + ".json"), "utf8"),
     );
     assert.deepEqual(
       JSON.parse(cli(root, ["pending", "show", row.id, "--json"])).results[0].candidate,
@@ -158,7 +158,7 @@ if (fixture) {
     const cwd = join(root, fixture);
     mkdirSync(cwd);
     cli(cwd, ["init", "--untracked"]);
-    const pending = join(cwd, ".engram/pending");
+    const pending = join(cwd, ".foretext/pending");
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), cwd, fixture], {
       cwd,
       encoding: "utf8",
@@ -173,7 +173,7 @@ if (fixture) {
       const [stage, repeat, afterReject, stagedIds] = output;
       assert.equal(
         stage,
-        "info Engram staged 3 candidates for review. Run engram pending list --scope all.",
+        "info Note staged 3 candidates for review. Run foretext pending list --scope all.",
       );
       assert.equal(repeat, "info " + noNew);
       assert.equal(afterReject, repeat);
@@ -212,13 +212,13 @@ if (fixture) {
       assert.deepEqual(
         output,
         fixture === "excluded"
-          ? ["warning Use /engram-capture without arguments.", "info " + noNew]
+          ? ["warning Use /foretext-capture without arguments.", "info " + noNew]
           : ["warning " + unavailable],
       );
       assert.deepEqual(rows, []);
       assert.equal(existsSync(pending), false);
     }
-    assert.deepEqual(readdirSync(join(cwd, ".engram/engrams")), []);
+    assert.deepEqual(readdirSync(join(cwd, ".foretext/notes")), []);
   }
   console.log(
     "OpenCode command fixtures: 5 sessions, 3 TP, 0 FP, 0 FN, 0 duplicates, 0 unsupported assertions",

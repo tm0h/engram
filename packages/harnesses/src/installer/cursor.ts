@@ -1,6 +1,6 @@
 /**
  * ENG-37 `cursor` install target (SPEC decision 3, amended 2026-10-23):
- * one wholly-owned `file` asset at `.cursor/rules/engram.mdc`. The
+ * one wholly-owned `file` asset at `.cursor/rules/foretext.mdc`. The
  * documented, guaranteed-parsed cursor frontmatter (`description` +
  * `alwaysApply: true`, https://cursor.com/docs/context/rules) is the
  * file's declared header; the ENG-34 core's optional `header` support
@@ -11,23 +11,23 @@
  *
  * Ownership shape: hand edits inside the block AND in the frontmatter are
  * drift; re-running install repairs both by rewriting header + block. A
- * pre-existing `engram.mdc` without our markers is foreign and refused,
+ * pre-existing `foretext.mdc` without our markers is foreign and refused,
  * never clobbered. Uninstall removes exactly header + block.
  */
 import type { AssetSpec, InstallSpec } from "../shared/installer.js";
-import { ENGRAM_GUIDANCE_TEMPLATE } from "./guidance-template.js";
+import { FORETEXT_GUIDANCE_TEMPLATE } from "./guidance-template.js";
 
 export const CURSOR_TARGET = "cursor" as const;
 
 /** Managed rules file, relative to the project root. */
-export const CURSOR_RULES_PATH = ".cursor/rules/engram.mdc";
+export const CURSOR_RULES_PATH = ".cursor/rules/foretext.mdc";
 
 /** Stable, unversioned asset id; also embedded in both markers. */
-export const CURSOR_ASSET_ID = "engram-cursor-rules";
+export const CURSOR_ASSET_ID = "foretext-cursor-rules";
 
 /** HTML-comment markers around the body; invisible when the rule renders. */
-export const CURSOR_BEGIN_MARKER = "<!-- BEGIN: engram-cursor-rules -->";
-export const CURSOR_END_MARKER = "<!-- END: engram-cursor-rules -->";
+export const CURSOR_BEGIN_MARKER = "<!-- BEGIN: foretext-cursor-rules -->";
+export const CURSOR_END_MARKER = "<!-- END: foretext-cursor-rules -->";
 
 /**
  * Declared header: the cursor frontmatter, always the file's first lines.
@@ -35,7 +35,7 @@ export const CURSOR_END_MARKER = "<!-- END: engram-cursor-rules -->";
  */
 export const CURSOR_HEADER = [
   "---",
-  "description: Engram recorded project memory for this repository (how to read, search, and record it).",
+  "description: Note recorded project memory for this repository (how to read, search, and record it).",
   "alwaysApply: true",
   "---",
 ].join("\n");
@@ -45,7 +45,7 @@ export const cursorSpec = (): InstallSpec => {
     kind: "file",
     id: CURSOR_ASSET_ID,
     path: CURSOR_RULES_PATH,
-    content: ENGRAM_GUIDANCE_TEMPLATE,
+    content: FORETEXT_GUIDANCE_TEMPLATE,
     markers: { begin: CURSOR_BEGIN_MARKER, end: CURSOR_END_MARKER },
     header: CURSOR_HEADER,
   };

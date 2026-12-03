@@ -1,5 +1,5 @@
 import { Effect } from "effect";
-import { ValidationError, captureControl } from "@engram/core";
+import { ValidationError, captureControl } from "@foretext/core";
 import { out, readStdin } from "../io.js";
 
 export const captureCommand = (action: Parameters<typeof captureControl>[0]) =>

@@ -18,10 +18,10 @@ import {
   type Sample,
 } from "./capture-policy.js";
 import { ValidationError } from "./errors.js";
-import { projectConfigPath, projectDir, projectEngramsDir } from "./paths.js";
+import { projectConfigPath, projectDir, projectNotesDir } from "./paths.js";
 import { type CaptureSource, type PendingCandidate } from "./pending-store.js";
 import { scanContent } from "./secrets.js";
-import { EngramStore } from "./store.js";
+import { NoteStore } from "./store.js";
 
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const policyId = hash(capturePolicy);
@@ -131,7 +131,7 @@ const checkOwned = Effect.fnUntraced(function* (
 });
 
 const openControls = Effect.fnUntraced(function* () {
-  const store = yield* EngramStore;
+  const store = yield* NoteStore;
   const fs = yield* FileSystem;
   const path = yield* Path;
   const root = Option.getOrUndefined(yield* store.projectRoot());
@@ -295,7 +295,7 @@ const recover = Effect.fnUntraced(function* (controls: Controls) {
   const state = controls.get();
   const intent = state.audit.at(-1);
   if (intent?.result !== "authorized") return;
-  const store = yield* EngramStore;
+  const store = yield* NoteStore;
   const scanned = yield* store.scan("project");
   if (
     scanned.diagnostics.some(
@@ -318,7 +318,7 @@ const recover = Effect.fnUntraced(function* (controls: Controls) {
 const effectiveConfig = Effect.fnUntraced(function* (controls: Controls) {
   const cfg = yield* ConfigRepo;
   yield* checkOwned(projectConfigPath(controls.root), process.geteuid!(), "File");
-  yield* checkOwned(projectEngramsDir(controls.root), process.geteuid!(), "Directory");
+  yield* checkOwned(projectNotesDir(controls.root), process.geteuid!(), "Directory");
   if ((yield* cfg.validateProject(controls.root)).length || (yield* cfg.validateGlobal()).length) {
     return yield* Effect.fail(controlsUnavailable());
   }
@@ -536,7 +536,7 @@ export const recordProjectCapture = (
         yield* suspend(controls, "config_unavailable");
         return yield* pending("config_unavailable");
       }
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const fs = yield* FileSystem;
       const path = yield* Path;
       const configRepo = yield* ConfigRepo;

@@ -1,17 +1,17 @@
 /**
  * Guidance regression tests: no Pi or OpenCode tool surface may still
- * instruct an automatic duplicate startup call for engram_context, and the
+ * instruct an automatic duplicate startup call for foretext_context, and the
  * manual fallback must stay present. Skills stay aligned across variants.
  */
 import { describe, it, expect } from "vite-plus/test";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { engramContextTool as piContext, engramTools as piTools } from "../src/pi/tools.js";
+import { noteContextTool as piContext, noteTools as piTools } from "../src/pi/tools.js";
 import {
-  engramContextTool as ocContext,
-  engramAddTool as ocAdd,
-  engramEditTool as ocEdit,
+  noteContextTool as ocContext,
+  noteAddTool as ocAdd,
+  noteEditTool as ocEdit,
 } from "../src/opencode/tools.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -33,7 +33,7 @@ const guidanceSurfaces = (): Array<{
   ...piTools
     .filter((t) => t.promptSnippet)
     .map((t) => ({ harness: "pi", surface: `${t.name} promptSnippet`, text: t.promptSnippet! })),
-  { harness: "opencode", surface: "engram_context description", text: ocContext.description },
+  { harness: "opencode", surface: "foretext_context description", text: ocContext.description },
 ];
 
 describe("guidance / no duplicate startup calls", () => {
@@ -46,7 +46,7 @@ describe("guidance / no duplicate startup calls", () => {
     }
   });
 
-  it("engram_context explains automatic delivery and manual use", () => {
+  it("foretext_context explains automatic delivery and manual use", () => {
     for (const { text } of [
       { text: piContext.description + " " + piContext.promptSnippet },
       { text: ocContext.description },
@@ -56,7 +56,7 @@ describe("guidance / no duplicate startup calls", () => {
     }
   });
 
-  it("engram_context keeps the manual fallback for failures and unsupported setups", () => {
+  it("foretext_context keeps the manual fallback for failures and unsupported setups", () => {
     for (const text of [
       piContext.description + " " + piContext.promptSnippet,
       ocContext.description,
@@ -66,8 +66,8 @@ describe("guidance / no duplicate startup calls", () => {
   });
 });
 
-const piDir = "packages/harnesses/src/pi/skills/engram";
-const pluginDir = "packages/harnesses/claude/skills/engram";
+const piDir = "packages/harnesses/src/pi/skills/foretext";
+const pluginDir = "packages/harnesses/claude/skills/foretext";
 const scaffoldDir = "packages/harnesses/claude/scaffold";
 const skillDirs = [piDir, pluginDir, scaffoldDir];
 const readSkill = (file: string): string => fs.readFileSync(path.join(repoRoot, file), "utf8");
@@ -79,7 +79,7 @@ describe("guidance / skill layout", () => {
   for (const dir of skillDirs) {
     it(`${dir} links directly to bundled references and keeps write boundaries in the entrypoint`, () => {
       const skill = entrypoint(dir);
-      expect(skill).toMatch(/^---\nname: engram\ndescription: .+\n---\n/);
+      expect(skill).toMatch(/^---\nname: foretext\ndescription: .+\n---\n/);
       const routes = Array.from(skill.matchAll(/\]\(references\/([a-z]+)\.md\)/g), (m) => m[1]);
       expect(routes).toEqual(["search", "review", "setup"]);
       for (const topic of routes) {
@@ -120,24 +120,24 @@ describe("guidance / skills stay aligned", () => {
   it("Claude skill keeps the manual startup flow until PR2 (harness truth)", () => {
     // Extract the Session flow section and require BOTH the session-start
     // condition and the manual digest-load instruction inside it — a bare
-    // `engram context` mention in a later step must not satisfy this.
+    // `foretext context` mention in a later step must not satisfy this.
     const sessionFlow = claudeSkill.split("## Session flow")[1]?.split("## ")[0] ?? "";
     expect(sessionFlow.length).toBeGreaterThan(0);
     expect(sessionFlow).toMatch(/start of a session|session start/i);
-    expect(sessionFlow).toMatch(/engram context/);
+    expect(sessionFlow).toMatch(/foretext context/);
   });
 
   it("both skills describe OpenClaw workspace installation and project scope", () => {
     for (const skill of skillDirs.map((dir) => reference(dir, "setup"))) {
-      expect(skill).toContain("engram install openclaw --root <agent-workspace>");
-      expect(skill).toContain("skills/engram-project-memory/SKILL.md");
+      expect(skill).toContain("foretext install openclaw --root <agent-workspace>");
+      expect(skill).toContain("skills/foretext-project-memory/SKILL.md");
       expect(skill).toContain("Git checkout with `--scope project`");
     }
   });
 
   it("both skills describe the Hermes profile and out-of-session workflow", () => {
     for (const skill of skillDirs.map((dir) => reference(dir, "setup"))) {
-      expect(skill).toContain("engram install hermes --root <profile-directory>");
+      expect(skill).toContain("foretext install hermes --root <profile-directory>");
       expect(skill).toContain("outside Hermes");
       expect(skill).toContain("Keep project data and command output out of the Hermes session.");
     }
@@ -145,19 +145,19 @@ describe("guidance / skills stay aligned", () => {
 
   it("both skills describe preview-first migration and managed export", () => {
     for (const skill of [piReview, claudeReview]) {
-      expect(skill).toContain("engram import <files...>");
-      expect(skill).toContain("engram import --pack <name>");
-      expect(skill).toContain("ENGRAM_PACK_DIR");
+      expect(skill).toContain("foretext import <files...>");
+      expect(skill).toContain("foretext import --pack <name>");
+      expect(skill).toContain("FORETEXT_PACK_DIR");
       expect(skill).toMatch(/--apply[\s\S]*?pending review/);
-      expect(skill).toContain("engram export <files...>");
+      expect(skill).toContain("foretext export <files...>");
       expect(skill).toContain("canonical project digest in managed Markdown sections");
     }
   });
 
   it("both skills keep shared search/show/add and recording guidance", () => {
     for (const [name, skill, search, show, add] of [
-      ["pi", piSkill, "engram_search", "engram_show", "engram_add"],
-      ["claude", claudeSkill, "engram search", "engram show", "engram add"],
+      ["pi", piSkill, "foretext_search", "foretext_show", "foretext_add"],
+      ["claude", claudeSkill, "foretext search", "foretext show", "foretext add"],
     ] as const) {
       expect(skill, `${name}: search guidance`).toContain(search);
       expect(skill, `${name}: show guidance`).toContain(show);
@@ -167,13 +167,13 @@ describe("guidance / skills stay aligned", () => {
     }
   });
 
-  it("both skills document engram_edit with the three-state lifecycle contract", () => {
+  it("both skills document foretext_edit with the three-state lifecycle contract", () => {
     for (const [name, skill] of [
       ["pi", piReview],
       ["claude", claudeReview],
     ] as const) {
       // the edit surface itself, named per harness (tool underscore vs CLI space)
-      expect(skill, `${name}: edit guidance`).toMatch(/engram[._ ]edit/);
+      expect(skill, `${name}: edit guidance`).toMatch(/foretext[._ ]edit/);
       // all six lifecycle names
       for (const word of [
         "status",
@@ -194,8 +194,8 @@ describe("guidance / skills stay aligned", () => {
     // paired --clear-* flags in the CLI variant
     expect(piReview, "pi: null clears").toMatch(/null\s+clears?/i);
     expect(claudeReview, "claude: --clear- flags").toContain("--clear-");
-    expect(claudeReview, "claude: edit command").toContain("engram edit");
-    expect(piReview, "pi: edit tool").toContain("engram_edit");
+    expect(claudeReview, "claude: edit command").toContain("foretext edit");
+    expect(piReview, "pi: edit tool").toContain("foretext_edit");
   });
 
   it("both skills document the optional lifecycle fields, enums, and authority caveat", () => {
@@ -226,25 +226,25 @@ describe("guidance / skills stay aligned", () => {
       const search = reference(dir, "search");
       expect(search).toMatch(/quoted phrase/i);
       expect(search).toMatch(/bounded prefix/i);
-      expect(search, dir).toContain("engram recall <prompt> --explain");
+      expect(search, dir).toContain("foretext recall <prompt> --explain");
       expect(search, dir).toContain("preview of the shared recall engine");
       for (const token of ["tag:", "title:", "type:", "body:", "AND", "OR", "--all"]) {
         expect(search, dir).toContain(token);
       }
       const review = reference(dir, "review");
       for (const command of [
-        "engram review",
-        "engram evidence <id>",
+        "foretext review",
+        "foretext evidence <id>",
         "git:<full-commit>:<repo-relative-path>",
-        "engram diff main...HEAD --json",
-        "engram check",
+        "foretext diff main...HEAD --json",
+        "foretext check",
       ]) {
         expect(review, dir).toContain(command);
       }
       const setup = reference(dir, "setup");
       for (const setting of [
-        "engram doctor",
-        "engram stats --disable --clear",
+        "foretext doctor",
+        "foretext stats --disable --clear",
         "secretScan",
         "personalSecretScan",
       ]) {
@@ -256,24 +256,26 @@ describe("guidance / skills stay aligned", () => {
   it("both skills document the ENG-58 install targets and hook flows", () => {
     for (const name of skillDirs) {
       const skill = reference(name, "setup");
-      expect(skill, `${name}: claude-code target`).toContain("engram install claude-code");
-      expect(skill, `${name}: codex target`).toContain("engram install codex");
+      expect(skill, `${name}: claude-code target`).toContain("foretext install claude-code");
+      expect(skill, `${name}: codex target`).toContain("foretext install codex");
       expect(skill, `${name}: status flow`).toContain("--status");
       expect(skill, `${name}: dry-run flow`).toContain("--dry-run");
       expect(skill, `${name}: uninstall flow`).toContain("--uninstall");
       expect(skill, `${name}: fail-open note`).toMatch(/fail open/i);
       expect(skill, `${name}: bounded output note`).toContain("8 KiB");
-      expect(skill, `${name}: hook entry point`).toContain("engram hook");
+      expect(skill, `${name}: hook entry point`).toContain("foretext hook");
       // all five install targets are documented (ENG-37 + ENG-58 lanes)
       for (const target of ["generic", "cursor", "claude", "claude-code", "codex"] as const) {
-        expect(skill, `${name}: ${target} target documented`).toContain(`engram install ${target}`);
+        expect(skill, `${name}: ${target} target documented`).toContain(
+          `foretext install ${target}`,
+        );
       }
       // the claude (project skill scaffold) vs claude-code (user-level hooks)
       // distinction stays explicit
       expect(skill, `${name}: claude distinction`).toMatch(/project skill scaffold/i);
       expect(skill, `${name}: claude-code distinction`).toMatch(/user-level/);
       // the launcher fallback example is quoted (PR review R2)
-      expect(skill, `${name}: quoted fallback`).toContain('sh "${CLAUDE_SKILL_DIR}/bin/engram"');
+      expect(skill, `${name}: quoted fallback`).toContain('sh "${CLAUDE_SKILL_DIR}/bin/foretext"');
     }
   });
 });
@@ -285,10 +287,10 @@ describe("guidance / claude scaffold variant (ENG-37)", () => {
   );
   const sessionFlow = scaffoldSkill.split("## Session flow")[1]?.split("## ")[0] ?? "";
 
-  it("keeps the manual session-start flow with engram context (SessionStart deferred)", () => {
+  it("keeps the manual session-start flow with foretext context (SessionStart deferred)", () => {
     expect(sessionFlow.length).toBeGreaterThan(0);
     expect(sessionFlow).toMatch(/start of a session|session start/i);
-    expect(sessionFlow).toContain("engram context");
+    expect(sessionFlow).toContain("foretext context");
     // no automatic-loading claim for this harness: the plugin-skill heritage
     // wording states the harness does not inject it (yet)
     expect(sessionFlow).toMatch(/digest has already been supplied/);
@@ -296,7 +298,7 @@ describe("guidance / claude scaffold variant (ENG-37)", () => {
 
   it("preamble points at the launcher fallback, not the plugin, and stays scaffold-worded", () => {
     // the fallback is quoted: project paths may contain spaces (PR review R2)
-    expect(scaffoldSkill).toContain('sh "${CLAUDE_SKILL_DIR}/bin/engram"');
+    expect(scaffoldSkill).toContain('sh "${CLAUDE_SKILL_DIR}/bin/foretext"');
     expect(scaffoldSkill).toContain("foretext");
     expect(scaffoldSkill).not.toContain("while this plugin is enabled");
   });
@@ -307,8 +309,8 @@ describe("guidance / claude scaffold variant (ENG-37)", () => {
 });
 
 describe("guidance / related links (ENG-42)", () => {
-  const piAdd = piTools.find((t) => t.name === "engram_add")!;
-  const piEdit = piTools.find((t) => t.name === "engram_edit")!;
+  const piAdd = piTools.find((t) => t.name === "foretext_add")!;
+  const piEdit = piTools.find((t) => t.name === "foretext_edit")!;
   const piSkillText = reference(piDir, "review");
   const claudeSkillText = reference(pluginDir, "review");
 
@@ -352,8 +354,8 @@ describe("guidance / related links (ENG-42)", () => {
 
   it("both skills document the links read surface (ENG-45)", () => {
     for (const [name, skill, command] of [
-      ["pi", reference(piDir, "search"), "/engram links"],
-      ["claude", reference(pluginDir, "search"), "engram links"],
+      ["pi", reference(piDir, "search"), "/foretext links"],
+      ["claude", reference(pluginDir, "search"), "foretext links"],
     ] as const) {
       expect(skill, `${name}: links command`).toContain(`${command} <id>`);
       expect(skill, `${name}: exact ids`).toMatch(/exact/i);
@@ -365,14 +367,14 @@ describe("guidance / related links (ENG-42)", () => {
       expect(skill, `${name}: bounded output`).toMatch(/size-capped|capped at/);
     }
     // The continuation footer names each harness's own command form.
-    expect(reference(piDir, "search")).toContain("/engram links <id> --offset n");
-    expect(reference(pluginDir, "search")).toContain("engram links <id> --offset n");
+    expect(reference(piDir, "search")).toContain("/foretext links <id> --offset n");
+    expect(reference(pluginDir, "search")).toContain("foretext links <id> --offset n");
   });
 });
 
 describe("guidance / aliases (ENG-46)", () => {
-  const piAdd = piTools.find((t) => t.name === "engram_add")!;
-  const piEdit = piTools.find((t) => t.name === "engram_edit")!;
+  const piAdd = piTools.find((t) => t.name === "foretext_add")!;
+  const piEdit = piTools.find((t) => t.name === "foretext_edit")!;
   const piSkillText = reference(piDir, "review");
   const claudeSkillText = reference(pluginDir, "review");
   const formatGuide = readSkill("docs/memory-format.md");
@@ -496,7 +498,7 @@ it("documents curated startup defaults across harnesses", () => {
 it("documents bounded matching snippets and direct related context in both skills", () => {
   for (const dir of skillDirs) {
     const skill = reference(dir, "search");
-    expect(skill).toContain("engram context --tokens 4000");
+    expect(skill).toContain("foretext context --tokens 4000");
     expect(skill).toContain("related <id>");
     expect(skill).toContain("240");
     expect(skill).toContain("superseded by");
@@ -507,10 +509,10 @@ it("documents pinned memory commands and the config override across skills", () 
   for (const dir of skillDirs) {
     const skill = reference(dir, "search");
     for (const command of [
-      "engram context --pinned",
-      "engram context --no-pinned",
-      "engram list --pinned",
-      "engram config set contextPinned on",
+      "foretext context --pinned",
+      "foretext context --no-pinned",
+      "foretext list --pinned",
+      "foretext config set contextPinned on",
     ]) {
       expect(skill).toContain(command);
     }
@@ -519,8 +521,8 @@ it("documents pinned memory commands and the config override across skills", () 
 
 it("requires the user's approval before retrying a write advisory", () => {
   for (const [file, flag] of [
-    ["packages/harnesses/src/pi/skills/engram/SKILL.md", "confirmWrite: true"],
-    ["packages/harnesses/claude/skills/engram/SKILL.md", "--confirm-write"],
+    ["packages/harnesses/src/pi/skills/foretext/SKILL.md", "confirmWrite: true"],
+    ["packages/harnesses/claude/skills/foretext/SKILL.md", "--confirm-write"],
     ["packages/harnesses/claude/scaffold/SKILL.md", "--confirm-write"],
   ]) {
     const skill = fs.readFileSync(path.join(repoRoot, file), "utf8");
@@ -533,7 +535,7 @@ it("requires the user's approval before retrying a write advisory", () => {
 it("documents human pending-memory review across the review guide and shipped skills", () => {
   const sources = [
     { file: "docs/review-and-capture.md", cli: "foretext" },
-    ...skillDirs.map((dir) => ({ file: `${dir}/references/review.md`, cli: "engram" })),
+    ...skillDirs.map((dir) => ({ file: `${dir}/references/review.md`, cli: "foretext" })),
   ];
   for (const { file, cli } of sources) {
     const guidance = fs.readFileSync(path.join(repoRoot, file), "utf8");

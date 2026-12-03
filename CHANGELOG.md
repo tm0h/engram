@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- New project and personal stores use `.foretext/`. Existing `.engram/` stores remain usable in place.
+
 ### Added
 
 - `engram recall <prompt>` shows the shared automatic recall selection for a

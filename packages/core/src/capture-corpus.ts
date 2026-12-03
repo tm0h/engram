@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Schema } from "effect";
-import { EngramTypeSchema, ScopeSchema } from "./domain.js";
+import { NoteTypeSchema, ScopeSchema } from "./domain.js";
 
 const Id = Schema.String.check(Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/));
 const Text = Schema.String.check(Schema.makeFilter((text) => text.trim() !== ""));
@@ -10,7 +10,7 @@ const Memory = Schema.Struct({
   id: Id,
   title: Text,
   body: Text,
-  type: EngramTypeSchema,
+  type: NoteTypeSchema,
   scope: ScopeSchema,
 });
 const Evidence = Schema.Struct({ messageId: Id, origin: Origin });

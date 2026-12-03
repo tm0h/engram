@@ -55,7 +55,7 @@
  *
  * Evidence requirement: coverage attribution reads the results' score
  * contributions, so callers must pass explained results (the output of
- * `searchEngrams(..., { explain: true })`). A result without an
+ * `searchNotes(..., { explain: true })`). A result without an
  * explanation carries no coverage evidence; the decision is then
  * "ineligible" (never abstain) rather than zero-coverage, because the
  * dangerous failure direction is a false abstention. The wired path
@@ -64,7 +64,7 @@
  * Pure and deterministic: the decision is a function of (candidates, parsed
  * query, ranked results) alone; no clock, randomness, or global state.
  */
-import type { Engram } from "./domain.js";
+import type { Note } from "./domain.js";
 import type { ParsedQuery, QueryTerm } from "./query.js";
 import { normalizeText } from "./tokenize.js";
 import type { SearchResult } from "./search.js";
@@ -111,12 +111,12 @@ export function separatorPieces(token: string): ReadonlyArray<string> {
 /** Folded text of one indexable field. Mirrors the ranker's fieldText
  * (tags and aliases join with spaces) so document-side tokenization is
  * identical; the fold itself is the shared `normalizeText`. */
-function fieldText(m: Engram, field: IndexableField): string {
+function fieldText(m: Note, field: IndexableField): string {
   switch (field) {
     case "tag":
       return m.tags.join(" ");
     case "alias":
-      // aliases is store-defaulted to [] but can be absent on Engram values
+      // aliases is store-defaulted to [] but can be absent on Note values
       // built outside the store (JSON fixture casts).
       return (m.aliases ?? []).join(" ");
     case "title":
@@ -208,7 +208,7 @@ export function abstentionEligible(
  * results lack contribution evidence is reported as ineligible (never
  * abstain) instead of judged on absent evidence. */
 export function evaluateAbstention(
-  candidates: ReadonlyArray<Engram>,
+  candidates: ReadonlyArray<Note>,
   parsed: ParsedQuery,
   results: ReadonlyArray<SearchResult>,
   params: AbstentionParams = DEFAULT_ABSTENTION_PARAMS,
@@ -317,7 +317,7 @@ export function evaluateAbstention(
  * caller drops the entire ranking (return [] exactly like a no-match
  * query). Never filters, reorders, or rescores individual entries. */
 export function abstainPolicy(
-  candidates: ReadonlyArray<Engram>,
+  candidates: ReadonlyArray<Note>,
   parsed: ParsedQuery,
   results: ReadonlyArray<SearchResult>,
   params: AbstentionParams = DEFAULT_ABSTENTION_PARAMS,

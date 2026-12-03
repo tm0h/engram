@@ -1,19 +1,19 @@
-/** `engram search <query>` */
+/** `foretext search <query>` */
 import { Effect } from "effect";
 import chalk from "chalk";
-import { validRetrievalPath } from "@engram/core";
-import { EngramStore } from "@engram/core";
-import { scopesToQuery } from "@engram/core";
-import { searchEngrams } from "@engram/core";
-import { renderSearch } from "@engram/core";
+import { validRetrievalPath } from "@foretext/core";
+import { NoteStore } from "@foretext/core";
+import { scopesToQuery } from "@foretext/core";
+import { searchNotes } from "@foretext/core";
+import { renderSearch } from "@foretext/core";
 import {
   searchReport,
   searchPaginationError,
   renderSearchExplanation,
   ValidationError,
-  type Engram,
-} from "@engram/core";
-import { elapsedUsageMs, recordUsage } from "@engram/harnesses/shared";
+  type Note,
+} from "@foretext/core";
+import { elapsedUsageMs, recordUsage } from "@foretext/harnesses/shared";
 import { out } from "../io.js";
 
 export interface SearchOptions {
@@ -40,14 +40,14 @@ export const searchCommand = (query: string, opts: SearchOptions) =>
       );
     }
     const started = performance.now();
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const projectRoot = yield* store.projectRoot();
     const scopes = scopesToQuery(opts.scope, projectRoot);
     const now = Date.now();
     if (opts.json || opts.explain) {
-      const candidates: Engram[] = [];
+      const candidates: Note[] = [];
       for (const scope of scopes) candidates.push(...(yield* store.list(scope)));
-      const ranked = searchEngrams(candidates, query, undefined, {
+      const ranked = searchNotes(candidates, query, undefined, {
         currentPath: opts.currentPath,
         includeInactive: opts.all === true,
         explain: opts.explain === true,
@@ -63,10 +63,10 @@ export const searchCommand = (query: string, opts: SearchOptions) =>
     let first = true;
     let matches = 0;
     for (const scope of scopes) {
-      const engrams = yield* store.list(scope);
+      const notes = yield* store.list(scope);
       // ENG-17 R13: --all threads through the core options; the default
-      // already excludes inactive entries inside searchEngrams.
-      const results = searchEngrams(engrams, query, opts.limit, {
+      // already excludes inactive entries inside searchNotes.
+      const results = searchNotes(notes, query, opts.limit, {
         currentPath: opts.currentPath,
         includeInactive: opts.all === true,
         now,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { engram, queryCase, steppingClock, TEST_CONFIG } from "./helpers.js";
+import { note, queryCase, steppingClock, TEST_CONFIG } from "./helpers.js";
 import {
   evaluateCaseLegacy,
   measureRankerLatency,
@@ -20,10 +20,10 @@ import type { RunInput } from "../../src/benchmark/types.js";
  *   document token: legacy substring matches it, wired token equality
  *   falls back to a bounded prefix match, so both include it. */
 const entries = [
-  engram({ id: "e1", body: "alpha beta" }),
-  engram({ id: "e2", body: "beta" }),
-  engram({ id: "e3", body: "kubernetes cluster" }),
-  engram({ id: "e4", body: "keybindings remapped" }),
+  note({ id: "e1", body: "alpha beta" }),
+  note({ id: "e2", body: "beta" }),
+  note({ id: "e3", body: "kubernetes cluster" }),
+  note({ id: "e4", body: "keybindings remapped" }),
 ];
 
 const input: RunInput = {
@@ -43,7 +43,7 @@ describe("evaluateCaseLegacy", () => {
     const results = evaluateCaseLegacy(entries, input.queries[3]!.source, input.defaultNowMs);
     // legacy: fixed points over substring matches; equal +1 scores tie by
     // id-ascending order
-    expect(results.map((r) => r.engram.id)).toEqual(["e1", "e2"]);
+    expect(results.map((r) => r.note.id)).toEqual(["e1", "e2"]);
     expect(results[0]?.score).toBe(1);
   });
 });

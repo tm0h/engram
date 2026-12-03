@@ -67,7 +67,7 @@ export function prepareContextualEvidence(
     ).length;
     const coverage = units.length ? matchedUnits / units.length : 0;
     const trigger =
-      result.engram.triggers?.some((t) => normalizeText(t.trim()) === normalizedPrompt) === true;
+      result.note.triggers?.some((t) => normalizeText(t.trim()) === normalizedPrompt) === true;
     return {
       matchedUnits,
       totalUnits: units.length,

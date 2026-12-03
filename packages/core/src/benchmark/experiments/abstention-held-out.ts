@@ -1,4 +1,4 @@
-import type { CorpusCase, LoadedCorpus } from "@engram/core/corpus";
+import type { CorpusCase, LoadedCorpus } from "@foretext/core/corpus";
 
 const mothlightCases: ReadonlyArray<readonly [id: string, query: string, requiredId?: string]> = [
   ["buy-cdn-domain", "can we purchase a custom domain for the CDN alias"],
@@ -58,9 +58,9 @@ export function heldOutSuites(corpus: LoadedCorpus): Record<string, LoadedCorpus
     skylark: {
       ...corpus,
       cases: skylarkCases.map(label),
-      engrams: skylarkNotes.map((note) => ({
+      notes: skylarkNotes.map((note) => ({
         file: `${note.id}.md`,
-        engram: {
+        note: {
           ...note,
           type: "fact",
           scope: "project",

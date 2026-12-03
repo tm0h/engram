@@ -9,13 +9,13 @@ import { expect, test } from "vite-plus/test";
 import { enqueuePendingCandidate, readPendingCandidate } from "../src/pending-store.js";
 
 test("pending files must match their version, scope, and filename", async () => {
-  const root = await mkdtemp(path.join(os.tmpdir(), "engram-pending-"));
+  const root = await mkdtemp(path.join(os.tmpdir(), "foretext-pending-"));
   const run = <A, E>(effect: Effect.Effect<A, E, FileSystem | Path>) =>
     Effect.runPromise(effect.pipe(Effect.provide(NodeServices.layer)));
 
   try {
-    await mkdir(path.join(root, ".engram"));
-    await writeFile(path.join(root, ".engram", "config.json"), "{}");
+    await mkdir(path.join(root, ".foretext"));
+    await writeFile(path.join(root, ".foretext", "config.json"), "{}");
     const candidate = await run(
       enqueuePendingCandidate(
         {
@@ -29,7 +29,7 @@ test("pending files must match their version, scope, and filename", async () => 
         root,
       ),
     );
-    const file = path.join(root, ".engram", "pending", candidate.id + ".json");
+    const file = path.join(root, ".foretext", "pending", candidate.id + ".json");
     expect(JSON.parse(await readFile(file, "utf8"))).toEqual(candidate);
     expect(await run(readPendingCandidate("project", candidate.id, root))).toEqual(candidate);
 

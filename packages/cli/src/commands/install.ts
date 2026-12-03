@@ -1,15 +1,15 @@
 /**
- * `engram install <target>` — manage engram integration assets for a host
+ * `foretext install <target>` — manage note integration assets for a host
  * or project, as data-driven specs over the ENG-34 installer core
- * (@engram/harnesses/shared installer).
+ * (@foretext/harnesses/shared installer).
  *
  * Leader rulings (handoffs/turn-1-eng58.md, SPEC eng37-impl):
  * - A4: interactive confirmation by default; non-TTY without --yes refuses
  *   with a clear error; status and dry-run never write; idempotent re-runs
  *   still confirm unless --yes.
  * - A8: no backup files; dry-run plus confirmation only.
- * - A3: removal touches only entries carrying engram ownership markers.
- * - A5: installed hook entries invoke `engram` bare; PATH resolves at hook
+ * - A3: removal touches only entries carrying note ownership markers.
+ * - A5: installed hook entries invoke `note` bare; PATH resolves at hook
  *   runtime, never an install-time absolute path.
  * - ENG-37 roots: user-level targets (claude-code, codex) root under the
  *   OS home (or --home). Project-local targets use the project directory
@@ -29,15 +29,14 @@ import readline from "node:readline/promises";
 import {
   applyPlan,
   canonical,
-  planInstall,
-  planUninstall,
+  planIntegrationUpgrade,
   scanAssets,
   type InstallPlan,
   type InstallSpec,
   type JsonValue,
   type ScanResult,
   TEMP_SUFFIX,
-} from "@engram/harnesses/shared";
+} from "@foretext/harnesses/shared";
 import {
   CLAUDE_CODE_TARGET,
   CLAUDE_TARGET,
@@ -62,8 +61,9 @@ import {
   openclawRoot,
   openclawSpec,
   parseSidecarLedger,
+  scanLegacyIntegration,
   SIDECAR_FILENAME,
-} from "@engram/harnesses/installer";
+} from "@foretext/harnesses/installer";
 import { out } from "../io.js";
 
 export interface InstallOptions {
@@ -324,6 +324,7 @@ export const installCommand = (opts: InstallOptions) =>
       root = userInstallRoot(opts.target, t.root, opts.home);
     }
     const scanned = yield* scanAssets(root, t.spec);
+    const legacy = yield* scanLegacyIntegration(root, t.spec);
     const scan: ScanResult =
       t.kind === "profile"
         ? {
@@ -341,15 +342,18 @@ export const installCommand = (opts: InstallOptions) =>
     // status is a strictly read-only view
     if (opts.status) {
       const extra: string[] = [];
+      if (legacy.states.some((state) => state.status !== "absent")) {
+        extra.push("Previous integration detected. Run this install command again to upgrade it.");
+      }
       const report = ownershipReport(scan);
       if (report.owned.length > 0) {
         extra.push(
-          `engram-owned entries: ${[...report.owned].sort((a, b) => a.localeCompare(b)).join(", ")}`,
+          `foretext-owned entries: ${[...report.owned].sort((a, b) => a.localeCompare(b)).join(", ")}`,
         );
       }
       if (report.unownedMatches.length > 0) {
         extra.push(
-          `matches engram spec but not owned: ${[...report.unownedMatches]
+          `matches note spec but not owned: ${[...report.unownedMatches]
             .sort((a, b) => a.localeCompare(b))
             .join(", ")}`,
         );
@@ -375,14 +379,14 @@ export const installCommand = (opts: InstallOptions) =>
       const driftStates = scan.states.filter((s) => s.status === "drift");
       if (blockedStates.length > 0) {
         // Review F6/leader follow-up: a blocked file is not recognizable as
-        // engram's, so --yes cannot repair it (P1a refuses); the ledger file
+        // note's, so --yes cannot repair it (P1a refuses); the ledger file
         // must go first.
         yield* out(
-          'tip: blocked files are not recognizable as engram\'s — remove or rename them manually, then "engram install <target> --yes" reinstalls (rebuilding the ledger) or "engram install <target> --yes --uninstall" removes engram\'s entries',
+          'tip: blocked files are not recognizable as note\'s — remove or rename them manually, then "foretext install <target> --yes" reinstalls (rebuilding the ledger) or "foretext install <target> --yes --uninstall" removes note\'s entries',
         );
       } else if (driftStates.length > 0) {
         yield* out(
-          'tip: repair with "engram install <target> --yes", then remove with "engram install <target> --yes --uninstall"',
+          'tip: repair with "foretext install <target> --yes", then remove with "foretext install <target> --yes --uninstall"',
         );
       }
       for (const line of extra) yield* out(line);
@@ -392,7 +396,7 @@ export const installCommand = (opts: InstallOptions) =>
       return;
     }
 
-    const plan = opts.uninstall ? planUninstall(scan) : planInstall(scan);
+    const plan = planIntegrationUpgrade(scan, legacy, opts.uninstall === true);
     const actionLines = describePlan(plan);
 
     // dry-run is a strictly read-only view of the exact plan

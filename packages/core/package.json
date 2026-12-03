@@ -1,8 +1,8 @@
 {
-  "name": "@engram/core",
+  "name": "@foretext/core",
   "version": "0.1.0",
   "private": true,
-  "description": "The engram engine: git-native Markdown-backed engram for AI agents. Library consumed by the `engram` CLI and any other harness.",
+  "description": "Git-native Markdown-backed memory for the Foretext CLI and its agent integrations.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

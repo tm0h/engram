@@ -1,11 +1,11 @@
 import process from "node:process";
-import { incompleteMemoryWarning, type Engram } from "@engram/core";
-import { HOOK_DEBUG_ENV } from "../installer/constants.js";
+import { incompleteMemoryWarning, type Note } from "@foretext/core";
+import { hookDebugEnabled } from "../installer/constants.js";
 import { CONTEXT_TOKEN_METHOD, countContextTokens } from "./context-budget.js";
 import type { OpResult } from "./types.js";
 import { frameRecall, recallData } from "./recall-frame.js";
 
-export interface AutomaticMemory extends Pick<Engram, "id" | "scope" | "type" | "title"> {
+export interface AutomaticMemory extends Pick<Note, "id" | "scope" | "type" | "title"> {
   readonly snippet: string | null;
   readonly titleTruncated?: boolean;
 }
@@ -51,7 +51,7 @@ const provenance = ({ id, scope }: Pick<AutomaticMemory, "id" | "scope">) => ({ 
 const quoted = (text: string) =>
   recallData(JSON.stringify(text.replace(/[\uD800-\uDFFF]/gu, "\uFFFD")));
 
-export function automaticMemory(entry: Engram, snippet: string | null): AutomaticMemory {
+export function automaticMemory(entry: Note, snippet: string | null): AutomaticMemory {
   const titleTruncated = entry.title.length > MAX_TITLE_CHARS;
   let title = entry.title;
   if (titleTruncated) {
@@ -218,9 +218,9 @@ export function compactAutomaticContext(source: AutomaticContext, input: PromptB
 export type AutomaticContextDiagnostics = ReturnType<typeof compactAutomaticContext>["diagnostics"];
 
 export function reportAutomaticContext(diagnostics: AutomaticContextDiagnostics): void {
-  if (process.env[HOOK_DEBUG_ENV]) {
+  if (hookDebugEnabled()) {
     process.stderr.write(
-      JSON.stringify({ event: "engram.automatic-context", ...diagnostics }) + "\n",
+      JSON.stringify({ event: "foretext.automatic-context", ...diagnostics }) + "\n",
     );
   }
 }

@@ -7,7 +7,7 @@
  * itself, never the OS home. Marker wording is stable forever once shipped.
  */
 import type { AssetSpec, InstallSpec } from "../shared/installer.js";
-import { ENGRAM_GUIDANCE_TEMPLATE } from "./guidance-template.js";
+import { FORETEXT_GUIDANCE_TEMPLATE } from "./guidance-template.js";
 
 export const GENERIC_TARGET = "generic" as const;
 
@@ -15,14 +15,14 @@ export const GENERIC_TARGET = "generic" as const;
 export const GENERIC_AGENTS_PATH = "AGENTS.md";
 
 /** Stable, unversioned asset id; also embedded in both markers. */
-export const GENERIC_ASSET_ID = "engram-agents-instructions";
+export const GENERIC_ASSET_ID = "foretext-agents-instructions";
 
 /**
  * HTML-comment markers, both single-line and containing the asset id
  * (core `validMarkers` requires that). Exact wording is fixed forever.
  */
-export const GENERIC_BEGIN_MARKER = "<!-- BEGIN: engram-agents-instructions -->";
-export const GENERIC_END_MARKER = "<!-- END: engram-agents-instructions -->";
+export const GENERIC_BEGIN_MARKER = "<!-- BEGIN: foretext-agents-instructions -->";
+export const GENERIC_END_MARKER = "<!-- END: foretext-agents-instructions -->";
 
 export const genericSpec = (): InstallSpec => {
   const asset: AssetSpec = {
@@ -31,7 +31,7 @@ export const genericSpec = (): InstallSpec => {
     path: GENERIC_AGENTS_PATH,
     beginMarker: GENERIC_BEGIN_MARKER,
     endMarker: GENERIC_END_MARKER,
-    content: ENGRAM_GUIDANCE_TEMPLATE,
+    content: FORETEXT_GUIDANCE_TEMPLATE,
   };
   return { assets: [asset] };
 };

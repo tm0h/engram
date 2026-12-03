@@ -1,6 +1,6 @@
 /**
  * Interactive helpers built on the platform Terminal service, plus the
- * $EDITOR flow for rich `engram add`. Every command also works fully
+ * $EDITOR flow for rich `foretext add`. Every command also works fully
  * non-interactively (flags / stdin), so agents and CI are first-class.
  */
 import { Effect } from "effect";
@@ -9,8 +9,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ValidationError } from "@engram/core";
-import { splitAliasList } from "@engram/core";
+import { ValidationError } from "@foretext/core";
+import { splitAliasList } from "@foretext/core";
 import { parseRelatedIds } from "./related.js";
 
 /** True when stdin is a TTY (i.e. a human is at the keyboard). */
@@ -36,7 +36,7 @@ export const promptConfirm = (message: string, def = false) =>
     return /^[yt1]/.test(answer);
   });
 
-export interface EditedEngram {
+export interface EditedNote {
   readonly title: string;
   readonly type: string | undefined;
   readonly tags: ReadonlyArray<string>;
@@ -94,7 +94,7 @@ const BODY_PLACEHOLDER = "Write what should be remembered here.";
  * ENG-42 `related` line follows the same rule: comma-separated ids, blank
  * means absent. Pure: `openEditor` wraps this with the temp file and editor
  * process. */
-export const renderEditorDocument = (initial: Partial<EditedEngram> = {}): string => {
+export const renderEditorDocument = (initial: Partial<EditedNote> = {}): string => {
   const lifecycle = LIFECYCLE_KEYS.map((key) => {
     const value = initial[key];
     return `${key}:${value ? " " + value : ""}`;
@@ -124,7 +124,7 @@ export const renderEditorDocument = (initial: Partial<EditedEngram> = {}): strin
  * empty-token rule is identical (Q2): a blank line is absent and a non-blank
  * line with empty tokens throws a usage error before anything is written.
  * Pure. */
-export const parseEditorDocument = (raw: string): EditedEngram => {
+export const parseEditorDocument = (raw: string): EditedNote => {
   const m = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
   if (!m) return { title: "", type: undefined, tags: [], body: raw.trim() };
   const data: Record<string, string> = {};
@@ -173,20 +173,18 @@ export const parseEditorDocument = (raw: string): EditedEngram => {
  * still splits on commas (the documented comma-format limitation), and a
  * blanked or removed line still clears. Pure. */
 export const preserveUnchangedAliases = (
-  parsed: EditedEngram,
+  parsed: EditedNote,
   prefill: ReadonlyArray<string> | undefined,
-): EditedEngram =>
+): EditedNote =>
   parsed.aliasesRaw === aliasesEditorValue(prefill).trim()
     ? { ...parsed, aliases: prefill }
     : parsed;
 
 /** Open $EDITOR on a temp file pre-filled with frontmatter; parse on save. */
-export const openEditor = (
-  initial: Partial<EditedEngram> = {},
-): Effect.Effect<EditedEngram | null> =>
+export const openEditor = (initial: Partial<EditedNote> = {}): Effect.Effect<EditedNote | null> =>
   Effect.sync(() => {
     const editor = process.env.EDITOR || process.env.VISUAL || "nano";
-    const file = path.join(os.tmpdir(), `engram-${Date.now()}.md`);
+    const file = path.join(os.tmpdir(), `foretext-${Date.now()}.md`);
     fs.writeFileSync(file, renderEditorDocument(initial), "utf8");
     const result = spawnSync(editor, [file], { stdio: "inherit" });
     if (result.status !== 0) {

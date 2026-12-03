@@ -7,8 +7,8 @@ snapshots, see [review project memory changes](project-memory-diff.md).
 
 ## Local pending memory
 
-The pending-memory store keeps proposals in `.engram/pending/` for the current
-project and `~/.engram/pending/` for personal memory. Both queues install a
+The pending-memory store keeps proposals in the project or personal store’s `pending/` directory. Run `foretext where`
+to locate the active stores. Both queues install a
 Git ignore rule before writing, including in projects with tracked canonical
 memory. Each version-1 JSON file contains the proposed title, type, tags and
 body, a source excerpt, its provenance class, the scope, duplicate and conflict
@@ -68,7 +68,7 @@ condition before retrying.
 
 ## Project automatic recording
 
-Pi lifecycle capture and OpenCode's `/engram-capture` stage candidates for
+Pi lifecycle capture and OpenCode's `/foretext-capture` stage candidates for
 review by default. A local project owner can opt in to automatic recording
 after reviewing a representative sample from the checkout. Personal capture
 always stays in the review queue.

@@ -13,7 +13,7 @@
  *   2. packages/cli/src/index.ts (.version())
  *   3. packages/harnesses/package.json
  *   4. packages/harnesses/claude/.claude-plugin/plugin.json
- *   5. packages/harnesses/claude/bin/engram (npx pin)
+ *   5. packages/harnesses/claude/bin/foretext (npx pin)
  * plus the Pi README install pins and the root CHANGELOG entry.
  */
 import { readFileSync, writeFileSync } from "node:fs";
@@ -54,7 +54,7 @@ export interface ReleaseInputs {
   harnessesPkg: string;
   /** packages/harnesses/claude/.claude-plugin/plugin.json */
   pluginJson: string;
-  /** packages/harnesses/claude/bin/engram */
+  /** packages/harnesses/claude/bin/foretext */
   binSh: string;
   /** packages/harnesses/src/pi/README.md */
   piReadme: string;
@@ -97,9 +97,9 @@ const LOCATIONS: VersionedLocation[] = [
     bump: (c, v) => bumpJson(c, v),
   },
   {
-    label: "packages/harnesses/claude/bin/engram",
-    versions: (c) => regexVersions(c, /foretext@(\d+\.\d+\.\d+)/g, "bin/engram"),
-    bump: (c, v) => replaceAll(c, /(foretext@)\d+\.\d+\.\d+/g, `$1${v}`, "bin/engram"),
+    label: "packages/harnesses/claude/bin/foretext",
+    versions: (c) => regexVersions(c, /foretext@(\d+\.\d+\.\d+)/g, "bin/foretext"),
+    bump: (c, v) => replaceAll(c, /(foretext@)\d+\.\d+\.\d+/g, `$1${v}`, "bin/foretext"),
   },
   {
     label: "packages/harnesses/src/pi/README.md (npm pin)",
@@ -311,7 +311,7 @@ function main(): number {
     ["indexTs", "packages/cli/src/index.ts"],
     ["harnessesPkg", "packages/harnesses/package.json"],
     ["pluginJson", "packages/harnesses/claude/.claude-plugin/plugin.json"],
-    ["binSh", "packages/harnesses/claude/bin/engram"],
+    ["binSh", "packages/harnesses/claude/bin/foretext"],
     ["piReadme", "packages/harnesses/src/pi/README.md"],
     ["changelog", "CHANGELOG.md"],
   ];

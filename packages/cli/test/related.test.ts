@@ -1,5 +1,5 @@
 /**
- * Command-level ENG-42 related surface for `engram add` / `engram edit`:
+ * Command-level ENG-42 related surface for `foretext add` / `foretext edit`:
  * comma-separated flag parsing, three-state edit mapping, value+clear
  * conflicts, and store-boundary rejections without mutation. Runs the real
  * command Effects over MainLive with stdout captured; process-level flag
@@ -12,18 +12,18 @@ import os from "node:os";
 import path from "node:path";
 import {
   ConfigRepo,
-  EngramStore,
+  NoteStore,
   MainLive,
   parseFrontmatter,
   projectConfigPath,
-  projectEngramsDir,
+  projectNotesDir,
   stringifyFrontmatter,
-} from "@engram/core";
+} from "@foretext/core";
 import { Option, Result } from "effect";
 import { addCommand } from "../src/commands/add.js";
 import { editCommand } from "../src/commands/edit.js";
 import { openEditor } from "../src/interactive.js";
-import type { EditedEngram } from "../src/interactive.js";
+import type { EditedNote } from "../src/interactive.js";
 
 // The $EDITOR flow is driven through mocked openEditor + isInteractive (the
 // real ones need a TTY), so the editor diff rules are asserted directly.
@@ -38,7 +38,7 @@ vi.mock("../src/interactive.js", async (importOriginal) => {
 const openEditorMock = vi.mocked(openEditor);
 
 /** A full editor result with defaults, overridable per test. */
-const edited = (over: Partial<EditedEngram> = {}): EditedEngram => ({
+const edited = (over: Partial<EditedNote> = {}): EditedNote => ({
   title: "Edited title",
   type: "note",
   tags: [],
@@ -46,7 +46,7 @@ const edited = (over: Partial<EditedEngram> = {}): EditedEngram => ({
   ...over,
 });
 
-describe("engram add/edit related flags", () => {
+describe("foretext add/edit related flags", () => {
   let origCwd = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -57,14 +57,14 @@ describe("engram add/edit related flags", () => {
   beforeEach(() => {
     origCwd = process.cwd();
     origHome = process.env.HOME;
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-related-"));
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-related-home-"));
-    fs.mkdirSync(projectEngramsDir(tmp), { recursive: true });
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-related-"));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-related-home-"));
+    fs.mkdirSync(projectNotesDir(tmp), { recursive: true });
     fs.writeFileSync(
       projectConfigPath(tmp),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
     );
-    fs.mkdirSync(path.join(home, ".engram", "engrams"), { recursive: true });
+    fs.mkdirSync(path.join(home, ".foretext", "notes"), { recursive: true });
     process.chdir(tmp);
     process.env.HOME = home;
     outLines = [];
@@ -86,21 +86,21 @@ describe("engram add/edit related flags", () => {
   });
 
   const output = (): string => outLines.join("\n");
-  const run = (eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo>): Promise<void> =>
+  const run = (eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo>): Promise<void> =>
     Effect.runPromise(Effect.provide(eff as never, MainLive)) as Promise<void>;
   const runFail = (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo>,
   ): Promise<{ _tag: string; message?: string }> =>
     Effect.runPromise(Effect.provide(Effect.flip(eff) as never, MainLive)) as Promise<{
       _tag: string;
       message?: string;
     }>;
 
-  const engramsDir = (): string => projectEngramsDir(tmp);
+  const notesDir = (): string => projectNotesDir(tmp);
 
   const seedLegacyId = (id: string, title: string, slug: string): void => {
     fs.writeFileSync(
-      path.join(engramsDir(), `${id}-${slug}.md`),
+      path.join(notesDir(), `${id}-${slug}.md`),
       stringifyFrontmatter("Legacy body\n", {
         id,
         title,
@@ -115,21 +115,21 @@ describe("engram add/edit related flags", () => {
 
   /** Parsed frontmatter data of the single seeded entry, plus its raw text. */
   const readEntry = (id: string): { data: Record<string, unknown>; raw: string } => {
-    for (const f of fs.readdirSync(engramsDir()).sort()) {
-      const raw = fs.readFileSync(path.join(engramsDir(), f), "utf8");
+    for (const f of fs.readdirSync(notesDir()).sort()) {
+      const raw = fs.readFileSync(path.join(notesDir(), f), "utf8");
       const parsed = Option.getOrUndefined(Result.getSuccess(parseFrontmatter(raw)));
       if ((parsed?.data as Record<string, unknown>)?.id === id) {
         return { data: parsed!.data as Record<string, unknown>, raw };
       }
     }
-    throw new Error(`entry ${id} not found in ${engramsDir()}`);
+    throw new Error(`entry ${id} not found in ${notesDir()}`);
   };
 
   const snapshotAll = (): string =>
     fs
-      .readdirSync(engramsDir())
+      .readdirSync(notesDir())
       .sort()
-      .map((f) => fs.readFileSync(path.join(engramsDir(), f), "utf8"))
+      .map((f) => fs.readFileSync(path.join(notesDir(), f), "utf8"))
       .join("\n%%%\n");
 
   /** The id the CLI reported for the most recent add (output accumulates). */
@@ -154,8 +154,8 @@ describe("engram add/edit related flags", () => {
   it("add with an empty or whitespace value records no related key", async () => {
     await run(addCommand({ title: "Empty related", content: "Body", related: "   " }));
     const entry = fs
-      .readdirSync(engramsDir())
-      .map((f) => fs.readFileSync(path.join(engramsDir(), f), "utf8"))
+      .readdirSync(notesDir())
+      .map((f) => fs.readFileSync(path.join(notesDir(), f), "utf8"))
       .join("\n");
     expect(entry).not.toMatch(/^related:/m);
   });
@@ -243,7 +243,7 @@ describe("engram add/edit related flags", () => {
 
   it("a dangling related id still writes successfully (existence is advisory)", async () => {
     await run(addCommand({ title: "Forward link", content: "Body", related: "0099" }));
-    expect(fs.readdirSync(engramsDir())).toHaveLength(1);
+    expect(fs.readdirSync(notesDir())).toHaveLength(1);
     expect(readEntry(addedId()).data.related).toEqual(["0099"]);
   });
 
@@ -272,7 +272,7 @@ describe("engram add/edit related flags", () => {
   it("the editor preserves a stored explicit empty list across an unchanged save", async () => {
     seedLegacyId("0001", "Empty list", "empty-list");
     fs.writeFileSync(
-      path.join(engramsDir(), "0001-empty-list.md"),
+      path.join(notesDir(), "0001-empty-list.md"),
       stringifyFrontmatter("Body\n", {
         id: "0001",
         title: "Empty list",
@@ -302,7 +302,7 @@ describe("engram add/edit related flags", () => {
     // --clear-related still removes the key
     seedLegacyId("0003", "Empty list three", "empty-list-three");
     fs.writeFileSync(
-      path.join(engramsDir(), "0003-empty-list-three.md"),
+      path.join(notesDir(), "0003-empty-list-three.md"),
       stringifyFrontmatter("Body\n", {
         id: "0003",
         title: "Empty list three",

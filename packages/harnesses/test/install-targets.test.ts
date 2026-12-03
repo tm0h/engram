@@ -8,8 +8,8 @@
  *   feature); minimum supported version pinned in constants; fixtures only.
  * - A2: one shared constants module; tests assert the bounds.
  * - A3: per-entry marker key + one root registry key listing owned
- *   identities; unmarked engram-referencing entries are left alone.
- * - A5: hook commands resolve engram via PATH at runtime (no absolute paths).
+ *   identities; unmarked foretext-referencing entries are left alone.
+ * - A5: hook commands resolve note via PATH at runtime (no absolute paths).
  * - A6: exactly startup, resume, compaction per target (codex maps resume
  *   onto SessionStart: no distinct resume event exists in its protocol).
  * - A7: structural JSON merge preserving byte-stability of untouched
@@ -78,7 +78,7 @@ import {
   claudeSpec,
 } from "../src/installer/claude.js";
 import { fileURLToPath } from "node:url";
-import { ENGRAM_GUIDANCE_TEMPLATE } from "../src/installer/guidance-template.js";
+import { FORETEXT_GUIDANCE_TEMPLATE } from "../src/installer/guidance-template.js";
 
 /* ------------------------------ helpers ------------------------------ */
 
@@ -90,7 +90,7 @@ const run = <A>(eff: Effect.Effect<A, InstallerError, FileSystem | Path>): Promi
 let tmp = "";
 
 beforeEach(() => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-targets-"));
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-targets-"));
 });
 
 afterEach(() => {
@@ -111,7 +111,7 @@ const readRoot = (rel: string): string | null => {
 
 const jsonAsset = (over: Partial<Extract<AssetSpec, { kind: "jsonEntries" }>> = {}): AssetSpec => ({
   kind: "jsonEntries",
-  id: "engram-test-hooks",
+  id: "foretext-test-hooks",
   path: "config/hooks.json",
   mapPath: ["hooks"],
   registryKey: OWNERSHIP_MARKER_KEY,
@@ -121,8 +121,10 @@ const jsonAsset = (over: Partial<Extract<AssetSpec, { kind: "jsonEntries" }>> = 
       key: "SessionStart",
       groups: [
         {
-          identity: "engram-hook:test:startup",
-          group: { hooks: [{ type: "command", command: "engram hook test startup", timeout: 10 }] },
+          identity: "foretext-hook:test:startup",
+          group: {
+            hooks: [{ type: "command", command: "foretext hook test startup", timeout: 10 }],
+          },
         },
       ],
     },
@@ -193,8 +195,8 @@ describe("installer core / jsonEntries kind", () => {
     const doc = installedDoc();
     const groups = (doc as any).hooks.SessionStart as Array<Record<string, unknown>>;
     expect(groups).toHaveLength(1);
-    expect(groups[0]?.[ENTRY_MARKER_KEY]).toBe("engram-hook:test:startup");
-    expect(doc[OWNERSHIP_MARKER_KEY]).toEqual(["engram-hook:test:startup"]);
+    expect(groups[0]?.[ENTRY_MARKER_KEY]).toBe("foretext-hook:test:startup");
+    expect(doc[OWNERSHIP_MARKER_KEY]).toEqual(["foretext-hook:test:startup"]);
 
     const scan2 = await run(scanAssets(tmp, spec));
     expect(scan2.states[0]?.status).toBe("current");
@@ -230,7 +232,7 @@ describe("installer core / jsonEntries kind", () => {
     expect(Object.keys(after).slice(0, 2)).toEqual(Object.keys(userDoc));
   });
 
-  it("uninstall removes only engram-owned entries, registry, and pruned containers", async () => {
+  it("uninstall removes only foretext-owned entries, registry, and pruned containers", async () => {
     writeRoot(
       "config/hooks.json",
       canon({
@@ -238,18 +240,18 @@ describe("installer core / jsonEntries kind", () => {
           SessionStart: [
             { hooks: [{ type: "command", command: "user-own-hook" }] },
             {
-              hooks: [{ type: "command", command: "engram hook test startup" }],
-              [ENTRY_MARKER_KEY]: "engram-hook:test:startup",
+              hooks: [{ type: "command", command: "foretext hook test startup" }],
+              [ENTRY_MARKER_KEY]: "foretext-hook:test:startup",
             },
           ],
           SessionEnd: [
             {
-              hooks: [{ type: "command", command: "engram hook test startup" }],
-              [ENTRY_MARKER_KEY]: "engram-hook:test:startup",
+              hooks: [{ type: "command", command: "foretext hook test startup" }],
+              [ENTRY_MARKER_KEY]: "foretext-hook:test:startup",
             },
           ],
         },
-        [OWNERSHIP_MARKER_KEY]: ["engram-hook:test:startup", "engram-hook:test:gone"],
+        [OWNERSHIP_MARKER_KEY]: ["foretext-hook:test:startup", "foretext-hook:test:gone"],
       }),
     );
     const spec: InstallSpec = { assets: [jsonAsset()] };
@@ -267,12 +269,12 @@ describe("installer core / jsonEntries kind", () => {
     expect(readRoot("config/hooks.json")).not.toBeNull();
   });
 
-  it("leaves hand-edited entries that reference engram but carry no marker (A3)", async () => {
+  it("leaves hand-edited entries that reference note but carry no marker (A3)", async () => {
     writeRoot(
       "config/hooks.json",
       canon({
         hooks: {
-          SessionStart: [{ hooks: [{ type: "command", command: "engram hook test startup" }] }],
+          SessionStart: [{ hooks: [{ type: "command", command: "foretext hook test startup" }] }],
         },
       }),
     );
@@ -284,13 +286,13 @@ describe("installer core / jsonEntries kind", () => {
     const groups = (installedDoc() as any).hooks.SessionStart as Array<Record<string, unknown>>;
     expect(groups).toHaveLength(2);
     expect(groups[0]?.[ENTRY_MARKER_KEY]).toBeUndefined(); // untouched
-    expect(groups[1]?.[ENTRY_MARKER_KEY]).toBe("engram-hook:test:startup");
+    expect(groups[1]?.[ENTRY_MARKER_KEY]).toBe("foretext-hook:test:startup");
 
     // uninstall removes only the marked one
     await run(applyPlan(tmp, planUninstall(await run(scanAssets(tmp, spec)))));
     const after = (installedDoc() as any).hooks.SessionStart as Array<Record<string, unknown>>;
     expect(after).toHaveLength(1);
-    expect(after[0]?.hooks).toEqual([{ type: "command", command: "engram hook test startup" }]);
+    expect(after[0]?.hooks).toEqual([{ type: "command", command: "foretext hook test startup" }]);
   });
 
   it("never forces invalid JSON: install and uninstall both blocked", async () => {
@@ -298,7 +300,7 @@ describe("installer core / jsonEntries kind", () => {
     const spec: InstallSpec = { assets: [jsonAsset()] };
     const scan = await run(scanAssets(tmp, spec));
     expect(scan.states[0]?.status).toBe("blocked");
-    expect(planInstall(scan).blocked.map((b) => b.id)).toEqual(["engram-test-hooks"]);
+    expect(planInstall(scan).blocked.map((b) => b.id)).toEqual(["foretext-test-hooks"]);
     expect(planInstall(scan, { force: true }).blocked).toHaveLength(1);
     expect(planUninstall(scan).blocked).toHaveLength(1);
   });
@@ -320,7 +322,7 @@ describe("installer core / jsonEntries kind", () => {
     expect(scan3.states[0]?.status).toBe("blocked");
   });
 
-  it("repairs drift (edited or duplicated engram groups) without touching user groups", async () => {
+  it("repairs drift (edited or duplicated note groups) without touching user groups", async () => {
     writeRoot(
       "config/hooks.json",
       canon({
@@ -329,11 +331,11 @@ describe("installer core / jsonEntries kind", () => {
             { hooks: [{ type: "command", command: "user-own-hook" }] },
             {
               hooks: [{ type: "command", command: "TAMPERED" }],
-              [ENTRY_MARKER_KEY]: "engram-hook:test:startup",
+              [ENTRY_MARKER_KEY]: "foretext-hook:test:startup",
             },
           ],
         },
-        [OWNERSHIP_MARKER_KEY]: ["engram-hook:test:startup"],
+        [OWNERSHIP_MARKER_KEY]: ["foretext-hook:test:startup"],
       }),
     );
     const spec: InstallSpec = { assets: [jsonAsset()] };
@@ -345,7 +347,7 @@ describe("installer core / jsonEntries kind", () => {
     expect(groups).toHaveLength(2);
     expect(groups[0]?.hooks).toEqual([{ type: "command", command: "user-own-hook" }]);
     expect(groups[1]?.hooks).toEqual([
-      { type: "command", command: "engram hook test startup", timeout: 10 },
+      { type: "command", command: "foretext hook test startup", timeout: 10 },
     ]);
   });
 
@@ -356,8 +358,8 @@ describe("installer core / jsonEntries kind", () => {
         hooks: {
           SessionStart: [
             {
-              hooks: [{ type: "command", command: "engram hook test startup", timeout: 10 }],
-              [ENTRY_MARKER_KEY]: "engram-hook:test:startup",
+              hooks: [{ type: "command", command: "foretext hook test startup", timeout: 10 }],
+              [ENTRY_MARKER_KEY]: "foretext-hook:test:startup",
             },
           ],
         },
@@ -367,7 +369,7 @@ describe("installer core / jsonEntries kind", () => {
     const scan = await run(scanAssets(tmp, spec));
     expect(scan.states[0]?.status).toBe("drift");
     await run(applyPlan(tmp, planInstall(scan)));
-    expect(installedDoc()[OWNERSHIP_MARKER_KEY]).toEqual(["engram-hook:test:startup"]);
+    expect(installedDoc()[OWNERSHIP_MARKER_KEY]).toEqual(["foretext-hook:test:startup"]);
     const scan2 = await run(scanAssets(tmp, spec));
     expect(scan2.states[0]?.status).toBe("current");
   });
@@ -381,7 +383,7 @@ describe("installer core / jsonEntries kind", () => {
     const w = writes[0] as Extract<(typeof writes)[number], { op: "write" }>;
     expect(w.before).toBe(canon({ hooks: {} }));
     expect(JSON.parse(w.after)).toMatchObject({
-      [OWNERSHIP_MARKER_KEY]: ["engram-hook:test:startup"],
+      [OWNERSHIP_MARKER_KEY]: ["foretext-hook:test:startup"],
     });
   });
 });
@@ -392,7 +394,7 @@ describe("ENG-58 constants (A2, A1)", () => {
   it("pins the fail-open bounds", () => {
     expect(HOOK_TIMEOUT_MS).toBe(5000);
     expect(HOOK_STDOUT_CAP_BYTES).toBe(8192);
-    expect(HOOK_DEBUG_ENV).toBe("ENGRAM_DEBUG");
+    expect(HOOK_DEBUG_ENV).toBe("FORETEXT_DEBUG");
     expect(TRUNCATION_MARKER.length).toBeGreaterThan(0);
     expect(TRUNCATION_MARKER.length).toBeLessThan(200);
     expect(HOST_HOOK_TIMEOUT_SECONDS).toBeGreaterThanOrEqual(10);
@@ -416,23 +418,23 @@ describe("claude-code target spec", () => {
     const sessionStart = asset.entries[0]!;
     expect(sessionStart.key).toBe("SessionStart");
     expect(sessionStart.groups.map((g) => g.identity)).toEqual([
-      "engram-hook:claude-code:startup",
-      "engram-hook:claude-code:resume",
-      "engram-hook:claude-code:compact",
+      "foretext-hook:claude-code:startup",
+      "foretext-hook:claude-code:resume",
+      "foretext-hook:claude-code:compact",
     ]);
     for (const g of sessionStart.groups) {
       expect(g.group.matcher).toBe(g.identity.split(":").at(-1));
       const inner = (g.group.hooks as Array<Record<string, unknown>>)[0]!;
-      expect(inner.command).toBe(`engram hook claude-code ${g.identity.split(":").at(-1)}`);
+      expect(inner.command).toBe(`foretext hook claude-code ${g.identity.split(":").at(-1)}`);
       expect(inner.timeout).toBe(HOST_HOOK_TIMEOUT_SECONDS);
     }
-    // turn-2 (F2): markerless mode — no engram keys inside settings.json
+    // turn-2 (F2): markerless mode — no note keys inside settings.json
     expect(asset.entryMarker).toBeUndefined();
     expect(asset.registryKey).toBeUndefined();
     const sidecar = spec.assets[1] as Extract<AssetSpec, { kind: "file" }>;
     expect(sidecar.path).toBe(SIDECAR_FILENAME);
-    expect(sidecar.markers?.begin).toContain("engram-claude-code-sidecar");
-    expect(sidecar.markers?.end).toContain("engram-claude-code-sidecar");
+    expect(sidecar.markers?.begin).toContain("foretext-claude-code-sidecar");
+    expect(sidecar.markers?.end).toContain("foretext-claude-code-sidecar");
     expect(validateSpec({ assets: [sidecar] })).toBeNull();
   });
 
@@ -441,7 +443,7 @@ describe("claude-code target spec", () => {
     for (const entry of asset.entries) {
       for (const g of entry.groups) {
         for (const inner of g.group.hooks as Array<Record<string, unknown>>) {
-          expect(String(inner.command).startsWith("engram ")).toBe(true);
+          expect(String(inner.command).startsWith("foretext ")).toBe(true);
           expect(String(inner.command)).not.toContain("/");
         }
       }
@@ -467,23 +469,23 @@ describe("claude-code target spec", () => {
     expect(doc.model).toBe("opus"); // untouched
     expect(doc.permissions).toEqual({ allow: ["Bash(pnpm:*)"] }); // untouched
     const groups = doc.hooks.SessionStart as Array<Record<string, any>>;
-    expect(groups).toHaveLength(4); // 1 user + 3 engram
+    expect(groups).toHaveLength(4); // 1 user + 3 note
     expect(groups[0]?.hooks?.[0]?.command).toBe("user-own-hook --flag"); // user entry first, untouched
-    // engram groups carry only documented Claude schema keys (turn-2, F2)
+    // note groups carry only documented Claude schema keys (turn-2, F2)
     for (const g of groups.slice(1)) {
       for (const key of Object.keys(g)) expect(["matcher", "hooks"]).toContain(key);
       expect(g.matcher).toMatch(/^(startup|resume|compact)$/);
     }
-    // ownership ledger lives in the engram-owned sidecar, itself valid JSON
+    // ownership ledger lives in the foretext-owned sidecar, itself valid JSON
     const ledger = parseSidecarLedger(
       fs.readFileSync(path.join(home, ".claude", SIDECAR_FILENAME), "utf8"),
     );
     expect(ledger?.target).toBe("claude-code");
     expect(ledger?.configFile).toBe("settings.json");
     expect(ledger?.entries.map((e) => e.identity).sort((a, b) => a.localeCompare(b))).toEqual([
-      "engram-hook:claude-code:compact",
-      "engram-hook:claude-code:resume",
-      "engram-hook:claude-code:startup",
+      "foretext-hook:claude-code:compact",
+      "foretext-hook:claude-code:resume",
+      "foretext-hook:claude-code:startup",
     ]);
 
     // idempotent across both assets
@@ -542,11 +544,11 @@ describe("claude-code target spec", () => {
     const root = claudeCodeRoot(home);
     await run(applyPlan(root, planInstall(await run(scanAssets(root, spec)))));
 
-    // hand-edit one engram group's command
+    // hand-edit one note group's command
     const settingsPath = path.join(home, ".claude", "settings.json");
     const doc = JSON.parse(fs.readFileSync(settingsPath, "utf8")) as any;
     const resume = doc.hooks.SessionStart.find((g: any) => g.matcher === "resume");
-    resume.hooks[0].command = "hand-edited engram hook claude-code resume";
+    resume.hooks[0].command = "hand-edited foretext hook claude-code resume";
     fs.writeFileSync(settingsPath, `${JSON.stringify(doc, null, 2)}\n`);
 
     // uninstall removes only recognizable entries; the hand-edited one stays
@@ -554,7 +556,7 @@ describe("claude-code target spec", () => {
     const after = JSON.parse(fs.readFileSync(settingsPath, "utf8")) as any;
     expect(after.hooks.SessionStart).toHaveLength(1);
     expect(after.hooks.SessionStart[0].hooks[0].command).toBe(
-      "hand-edited engram hook claude-code resume",
+      "hand-edited foretext hook claude-code resume",
     );
   });
 
@@ -572,14 +574,14 @@ describe("codex target spec", () => {
     expect(asset.mapPath).toEqual(["hooks"]);
     expect(asset.entries.map((e) => e.key)).toEqual(["SessionStart", "PostCompact"]);
     const identities = asset.entries.flatMap((e) => e.groups.map((g) => g.identity));
-    expect(identities).toEqual(["engram-hook:codex:startup", "engram-hook:codex:compact"]);
+    expect(identities).toEqual(["foretext-hook:codex:startup", "foretext-hook:codex:compact"]);
     // turn-2 (F2): markerless mode — hooks.json carries only spec-valid keys
     expect(asset.entryMarker).toBeUndefined();
     expect(asset.registryKey).toBeUndefined();
     const sidecar = spec.assets[1] as Extract<AssetSpec, { kind: "file" }>;
     expect(sidecar.path).toBe(SIDECAR_FILENAME);
-    expect(sidecar.markers?.begin).toContain("engram-codex-sidecar");
-    expect(sidecar.markers?.end).toContain("engram-codex-sidecar");
+    expect(sidecar.markers?.begin).toContain("foretext-codex-sidecar");
+    expect(sidecar.markers?.end).toContain("foretext-codex-sidecar");
     expect(validateSpec({ assets: [sidecar] })).toBeNull();
     for (const entry of asset.entries) {
       for (const g of entry.groups) {
@@ -609,25 +611,25 @@ describe("codex target spec", () => {
     const startGroups = doc.hooks.SessionStart as Array<Record<string, any>>;
     expect(startGroups).toHaveLength(2);
     expect(startGroups[0]?.hooks?.[0]?.command).toContain("herdr-agent-state.sh"); // user entry untouched
-    expect(startGroups[1]?.hooks?.[0]?.command).toBe("engram hook codex startup");
+    expect(startGroups[1]?.hooks?.[0]?.command).toBe("foretext hook codex startup");
     const compactGroups = doc.hooks.PostCompact as Array<Record<string, any>>;
     expect(compactGroups).toHaveLength(1);
-    expect(compactGroups[0]?.hooks?.[0]?.command).toBe("engram hook codex compact");
+    expect(compactGroups[0]?.hooks?.[0]?.command).toBe("foretext hook codex compact");
     // only keys observed in the pinned codex schema (turn-2: no marker keys)
     for (const group of [...startGroups, ...compactGroups]) {
       for (const key of Object.keys(group)) {
         expect(key).toBe("hooks");
       }
     }
-    // ownership ledger lives in the engram-owned sidecar, itself valid JSON
+    // ownership ledger lives in the foretext-owned sidecar, itself valid JSON
     const ledger = parseSidecarLedger(
       fs.readFileSync(path.join(home, ".codex", SIDECAR_FILENAME), "utf8"),
     );
     expect(ledger?.target).toBe("codex");
     expect(ledger?.configFile).toBe("hooks.json");
     expect(ledger?.entries.map((e) => e.identity).sort((a, b) => a.localeCompare(b))).toEqual([
-      "engram-hook:codex:compact",
-      "engram-hook:codex:startup",
+      "foretext-hook:codex:compact",
+      "foretext-hook:codex:startup",
     ]);
 
     const scan2 = await run(scanAssets(root, spec));
@@ -675,7 +677,7 @@ describe("installer core / jsonEntries markerless mode", () => {
     over: Partial<Extract<AssetSpec, { kind: "jsonEntries" }>> = {},
   ): AssetSpec => ({
     kind: "jsonEntries",
-    id: "engram-plain-hooks",
+    id: "foretext-plain-hooks",
     path: "config/hooks.json",
     mapPath: ["hooks"],
     entries: [
@@ -683,9 +685,9 @@ describe("installer core / jsonEntries markerless mode", () => {
         key: "SessionStart",
         groups: [
           {
-            identity: "engram-hook:plain:startup",
+            identity: "foretext-hook:plain:startup",
             group: {
-              hooks: [{ type: "command", command: "engram hook plain startup", timeout: 10 }],
+              hooks: [{ type: "command", command: "foretext hook plain startup", timeout: 10 }],
             },
           },
         ],
@@ -713,8 +715,8 @@ describe("installer core / jsonEntries markerless mode", () => {
               {
                 key: "SessionStart",
                 groups: [
-                  { identity: "engram-hook:plain:a", group },
-                  { identity: "engram-hook:plain:b", group },
+                  { identity: "foretext-hook:plain:a", group },
+                  { identity: "foretext-hook:plain:b", group },
                 ],
               },
             ],
@@ -747,7 +749,7 @@ describe("installer core / jsonEntries markerless mode", () => {
         hooks: {
           SessionStart: [
             { hooks: [{ type: "command", command: "user-own-hook" }] },
-            { hooks: [{ type: "command", command: "engram hook plain startup", timeout: 10 }] },
+            { hooks: [{ type: "command", command: "foretext hook plain startup", timeout: 10 }] },
           ],
         },
       }),
@@ -766,7 +768,7 @@ describe("installer core / jsonEntries markerless mode", () => {
       canon({
         hooks: {
           SessionStart: [
-            { hooks: [{ type: "command", command: "hand-edited engram hook plain startup" }] },
+            { hooks: [{ type: "command", command: "hand-edited foretext hook plain startup" }] },
           ],
         },
       }),
@@ -776,19 +778,19 @@ describe("installer core / jsonEntries markerless mode", () => {
     expect(scan.states[0]?.status).toBe("absent"); // nothing recognizable
     await run(applyPlan(tmp, planInstall(scan)));
     let groups = (installedDoc() as any).hooks.SessionStart as Array<Record<string, unknown>>;
-    expect(groups).toHaveLength(2); // hand-edited untouched + fresh engram entry
+    expect(groups).toHaveLength(2); // hand-edited untouched + fresh note entry
 
     await run(applyPlan(tmp, planUninstall(await run(scanAssets(tmp, spec)))));
     groups = (installedDoc() as any).hooks.SessionStart as Array<Record<string, unknown>>;
     expect(groups).toHaveLength(1);
     expect(groups[0]?.hooks).toEqual([
-      { type: "command", command: "hand-edited engram hook plain startup" },
+      { type: "command", command: "hand-edited foretext hook plain startup" },
     ]);
   });
 
   it("duplicate copies of spec-identical entries are drift; install dedupes them", async () => {
     const group = {
-      hooks: [{ type: "command", command: "engram hook plain startup", timeout: 10 }],
+      hooks: [{ type: "command", command: "foretext hook plain startup", timeout: 10 }],
     };
     writeRoot("config/hooks.json", canon({ hooks: { SessionStart: [group, group] } }));
     const spec: InstallSpec = { assets: [plainAsset()] };
@@ -808,7 +810,7 @@ describe("installer core / jsonEntries markerless mode", () => {
       canon({
         hooks: {
           SessionStart: [
-            { hooks: [{ timeout: 10, type: "command", command: "engram hook plain startup" }] },
+            { hooks: [{ timeout: 10, type: "command", command: "foretext hook plain startup" }] },
           ],
         },
       }),
@@ -824,12 +826,12 @@ describe("installer core / jsonEntries markerless mode", () => {
     expect(after.hooks?.SessionStart ?? []).toHaveLength(0);
   });
 
-  it("uninstall keeps a foreign duplicate of an engram hook (P1b)", async () => {
+  it("uninstall keeps a foreign duplicate of a Foretext hook (P1b)", async () => {
     writeRoot("config/hooks.json", canon({}));
     const spec: InstallSpec = { assets: [plainAsset()] };
     await run(applyPlan(tmp, planInstall(await run(scanAssets(tmp, spec)))));
 
-    // the user independently adds a hook identical to engram's
+    // the user independently adds a hook identical to note's
     const doc = installedDoc() as any;
     doc.hooks.SessionStart.push(doc.hooks.SessionStart[0]);
     fs.writeFileSync(path.join(tmp, "config/hooks.json"), `${JSON.stringify(doc, null, 2)}\n`);
@@ -838,16 +840,16 @@ describe("installer core / jsonEntries markerless mode", () => {
     const groups = (installedDoc() as any).hooks.SessionStart as Array<Record<string, unknown>>;
     expect(groups).toHaveLength(1); // only the foreign duplicate survives
     expect(groups[0]?.hooks).toEqual([
-      { type: "command", command: "engram hook plain startup", timeout: 10 },
+      { type: "command", command: "foretext hook plain startup", timeout: 10 },
     ]);
   });
 
-  it("cross-event copies of engram entries are foreign and survive uninstall (P1b)", async () => {
+  it("cross-event copies of note entries are foreign and survive uninstall (P1b)", async () => {
     writeRoot("config/hooks.json", canon({}));
     const spec: InstallSpec = { assets: [plainAsset()] };
     await run(applyPlan(tmp, planInstall(await run(scanAssets(tmp, spec)))));
 
-    // user copies the engram group under a different event key
+    // user copies the note group under a different event key
     const doc = installedDoc() as any;
     doc.hooks.SessionEnd = [doc.hooks.SessionStart[0]];
     fs.writeFileSync(path.join(tmp, "config/hooks.json"), `${JSON.stringify(doc, null, 2)}\n`);
@@ -864,7 +866,7 @@ describe("installer core / jsonEntries markerless mode", () => {
 describe("generic install target (ENG-37)", () => {
   /** Exact managed block the installer writes: markers, template, LF endings. */
   const block = (): string =>
-    `${GENERIC_BEGIN_MARKER}\n${ENGRAM_GUIDANCE_TEMPLATE}\n${GENERIC_END_MARKER}\n`;
+    `${GENERIC_BEGIN_MARKER}\n${FORETEXT_GUIDANCE_TEMPLATE}\n${GENERIC_END_MARKER}\n`;
 
   it("declares one valid text asset on AGENTS.md with id-bearing HTML-comment markers", () => {
     const spec = genericSpec();
@@ -872,7 +874,7 @@ describe("generic install target (ENG-37)", () => {
     const asset = spec.assets[0] as Extract<AssetSpec, { kind: "text" }>;
     expect(asset.kind).toBe("text");
     expect(asset.id).toBe(GENERIC_ASSET_ID);
-    expect(asset.id).toBe("engram-agents-instructions");
+    expect(asset.id).toBe("foretext-agents-instructions");
     expect(asset.path).toBe(GENERIC_AGENTS_PATH);
     expect(asset.path).toBe("AGENTS.md");
     // POSIX-style relative path: the core rejects backslashes outright
@@ -924,7 +926,7 @@ describe("generic install target (ENG-37)", () => {
     const foreign = "# My project\n";
     const spec = genericSpec();
     const agents = path.join(tmp, "AGENTS.md");
-    fs.writeFileSync(agents, `${foreign}${block()}`.replace("engram search", "engram SERACH"));
+    fs.writeFileSync(agents, `${foreign}${block()}`.replace("foretext search", "note SERACH"));
 
     let scan = await run(scanAssets(tmp, spec));
     expect(scan.states[0]!.status).toBe("drift");
@@ -995,20 +997,20 @@ describe("generic install target (ENG-37)", () => {
   });
 
   it("shared guidance template is bounded and carries the required semantics", () => {
-    const template = ENGRAM_GUIDANCE_TEMPLATE;
+    const template = FORETEXT_GUIDANCE_TEMPLATE;
     expect(template.split("\n").length).toBeLessThanOrEqual(40);
     // explicit manual session start; never claims automatic loading
-    expect(template).toContain("`engram context`");
+    expect(template).toContain("`foretext context`");
     expect(template).toMatch(/manual/i);
     expect(template).not.toMatch(/automatic/i);
     // search/show for specifics, add with --type decision
-    expect(template).toContain("`engram search");
-    expect(template).toContain("`engram show");
-    expect(template).toContain("`engram add`");
+    expect(template).toContain("`foretext search");
+    expect(template).toContain("`foretext show");
+    expect(template).toContain("`foretext add`");
     expect(template).toContain("--type decision");
-    // never hand-create engram files or guess ids
+    // never hand-create note files or guess ids
     expect(template).toMatch(/never hand-create/i);
-    expect(template).toContain(".engram/engrams/");
+    expect(template).toContain("project memory store");
     expect(template).toMatch(/never guess/i);
     // personal scope, brief do/do-not recording rules
     expect(template).toContain("--scope personal");
@@ -1017,8 +1019,8 @@ describe("generic install target (ENG-37)", () => {
     // precedence caveat, phrased like the in-repo precedents
     expect(template).toContain("system, user, and repository instructions");
     // CLI-variant only: no harness tool names, no hook targets, no host names
-    expect(template).not.toMatch(/engram_/);
-    expect(template).not.toMatch(/engram hook|claude-code|codex|cursor|\bpi\b/);
+    expect(template).not.toMatch(/foretext_/);
+    expect(template).not.toMatch(/foretext hook|claude-code|codex|cursor|\bpi\b/);
   });
 });
 
@@ -1027,7 +1029,7 @@ describe("generic install target (ENG-37)", () => {
 describe("cursor install target (ENG-37)", () => {
   /** Exact rendered file: frontmatter header first, markers wrapping the body. */
   const file = (): string =>
-    `${CURSOR_HEADER}\n${CURSOR_BEGIN_MARKER}\n${ENGRAM_GUIDANCE_TEMPLATE}\n${CURSOR_END_MARKER}\n`;
+    `${CURSOR_HEADER}\n${CURSOR_BEGIN_MARKER}\n${FORETEXT_GUIDANCE_TEMPLATE}\n${CURSOR_END_MARKER}\n`;
 
   it("declares one valid wholly-owned file asset: frontmatter header, markered shared body", () => {
     const spec = cursorSpec();
@@ -1035,9 +1037,9 @@ describe("cursor install target (ENG-37)", () => {
     const asset = spec.assets[0] as Extract<AssetSpec, { kind: "file" }>;
     expect(asset.kind).toBe("file");
     expect(asset.id).toBe(CURSOR_ASSET_ID);
-    expect(asset.id).toBe("engram-cursor-rules");
+    expect(asset.id).toBe("foretext-cursor-rules");
     expect(asset.path).toBe(CURSOR_RULES_PATH);
-    expect(asset.path).toBe(".cursor/rules/engram.mdc");
+    expect(asset.path).toBe(".cursor/rules/foretext.mdc");
     expect(asset.path.includes("\\")).toBe(false);
     expect(validateSpec(spec)).toBeNull();
     // frontmatter is the declared header: the file's first lines, documented
@@ -1053,7 +1055,7 @@ describe("cursor install target (ENG-37)", () => {
     expect(CURSOR_BEGIN_MARKER).toContain(CURSOR_ASSET_ID);
     expect(CURSOR_END_MARKER).toContain(CURSOR_ASSET_ID);
     expect(CURSOR_BEGIN_MARKER).not.toBe(CURSOR_END_MARKER);
-    expect(asset.content).toBe(ENGRAM_GUIDANCE_TEMPLATE);
+    expect(asset.content).toBe(FORETEXT_GUIDANCE_TEMPLATE);
     expect(cursorRoot("/")).toBe("/");
     expect(cursorRoot("///")).toBe("/");
     expect(cursorRoot("/some/project/")).toBe("/some/project");
@@ -1067,10 +1069,10 @@ describe("cursor install target (ENG-37)", () => {
     expect(plan.blocked).toHaveLength(0);
     expect(plan.actions).toEqual([
       { op: "mkdir", path: ".cursor/rules" },
-      { op: "write", path: ".cursor/rules/engram.mdc", before: null, after: file() },
+      { op: "write", path: ".cursor/rules/foretext.mdc", before: null, after: file() },
     ]);
     await run(applyPlan(tmp, plan));
-    expect(readRoot(".cursor/rules/engram.mdc")).toBe(file());
+    expect(readRoot(".cursor/rules/foretext.mdc")).toBe(file());
     scan = await run(scanAssets(tmp, spec));
     expect(scan.states[0]!.status).toBe("current");
     expect(planInstall(scan).actions).toHaveLength(0);
@@ -1078,14 +1080,14 @@ describe("cursor install target (ENG-37)", () => {
 
   it("body and frontmatter drift are repaired in place to the exact declared file", async () => {
     const spec = cursorSpec();
-    const agents = path.join(tmp, ".cursor/rules/engram.mdc");
+    const agents = path.join(tmp, ".cursor/rules/foretext.mdc");
     fs.mkdirSync(path.dirname(agents), { recursive: true });
     // body drift
-    fs.writeFileSync(agents, file().replace("engram search", "engram SERACH"));
+    fs.writeFileSync(agents, file().replace("foretext search", "note SERACH"));
     let scan = await run(scanAssets(tmp, spec));
     expect(scan.states[0]!.status).toBe("drift");
     await run(applyPlan(tmp, planInstall(scan)));
-    expect(readRoot(".cursor/rules/engram.mdc")).toBe(file());
+    expect(readRoot(".cursor/rules/foretext.mdc")).toBe(file());
 
     // frontmatter drift (hand edit above the markers) repairs away too
     fs.writeFileSync(agents, file().replace("alwaysApply: true", "alwaysApply: false"));
@@ -1093,16 +1095,16 @@ describe("cursor install target (ENG-37)", () => {
     expect(scan.states[0]!.status).toBe("drift");
     expect(scan.states[0]!.reasons).toContain("unmanaged content outside managed block");
     await run(applyPlan(tmp, planInstall(scan)));
-    expect(readRoot(".cursor/rules/engram.mdc")).toBe(file());
+    expect(readRoot(".cursor/rules/foretext.mdc")).toBe(file());
 
     scan = await run(scanAssets(tmp, spec));
     expect(scan.states[0]!.status).toBe("current");
   });
 
-  it("a pre-existing foreign engram.mdc is blocked and never clobbered", async () => {
-    const foreignFile = "---\ndescription: my own engram notes\nalwaysApply: true\n---\n\nMine.\n";
+  it("a pre-existing foreign foretext.mdc is blocked and never clobbered", async () => {
+    const foreignFile = "---\ndescription: my own note notes\nalwaysApply: true\n---\n\nMine.\n";
     const spec = cursorSpec();
-    writeRoot(".cursor/rules/engram.mdc", foreignFile);
+    writeRoot(".cursor/rules/foretext.mdc", foreignFile);
 
     const scan = await run(scanAssets(tmp, spec));
     expect(scan.states[0]!.status).toBe("blocked");
@@ -1115,14 +1117,14 @@ describe("cursor install target (ENG-37)", () => {
         reasons: ["unmanaged file exists at target path (use force to overwrite)"],
       },
     ]);
-    expect(readRoot(".cursor/rules/engram.mdc")).toBe(foreignFile);
+    expect(readRoot(".cursor/rules/foretext.mdc")).toBe(foreignFile);
   });
 
   it("uninstall removes exactly our file; trailing hand-edits block without force", async () => {
     const spec = cursorSpec();
     await run(applyPlan(tmp, planInstall(await run(scanAssets(tmp, spec)))));
     const extra = `${file()}\nHand-added note.\n`;
-    fs.writeFileSync(path.join(tmp, ".cursor/rules/engram.mdc"), extra);
+    fs.writeFileSync(path.join(tmp, ".cursor/rules/foretext.mdc"), extra);
 
     let scan = await run(scanAssets(tmp, spec));
     expect(scan.states[0]!.status).toBe("drift");
@@ -1135,17 +1137,17 @@ describe("cursor install target (ENG-37)", () => {
         reasons: ["managed file has extra unmanaged content (use force to remove)"],
       },
     ]);
-    expect(readRoot(".cursor/rules/engram.mdc")).toBe(extra);
+    expect(readRoot(".cursor/rules/foretext.mdc")).toBe(extra);
 
     // exact file: uninstall removes it wholly
-    fs.writeFileSync(path.join(tmp, ".cursor/rules/engram.mdc"), file());
+    fs.writeFileSync(path.join(tmp, ".cursor/rules/foretext.mdc"), file());
     scan = await run(scanAssets(tmp, spec));
     const clean = planUninstall(scan);
     expect(clean.actions).toEqual([
-      { op: "remove", path: ".cursor/rules/engram.mdc", before: file() },
+      { op: "remove", path: ".cursor/rules/foretext.mdc", before: file() },
     ]);
     await run(applyPlan(tmp, clean));
-    expect(fs.existsSync(path.join(tmp, ".cursor/rules/engram.mdc"))).toBe(false);
+    expect(fs.existsSync(path.join(tmp, ".cursor/rules/foretext.mdc"))).toBe(false);
   });
 
   it("uninstall leaves user .mdc files in .cursor/rules/ untouched", async () => {
@@ -1161,7 +1163,7 @@ describe("cursor install target (ENG-37)", () => {
 
     scan = await run(scanAssets(tmp, spec));
     await run(applyPlan(tmp, planUninstall(scan)));
-    expect(fs.existsSync(path.join(tmp, ".cursor/rules/engram.mdc"))).toBe(false);
+    expect(fs.existsSync(path.join(tmp, ".cursor/rules/foretext.mdc"))).toBe(false);
     expect(readRoot(".cursor/rules/my-rules.mdc")).toBe(userRule);
   });
 });
@@ -1170,13 +1172,13 @@ describe("cursor install target (ENG-37)", () => {
 
 describe("claude install target (ENG-37)", () => {
   const refs = ["search", "review", "setup"];
-  const referencePath = (topic: string): string => `.claude/skills/engram/references/${topic}.md`;
+  const referencePath = (topic: string): string => `.claude/skills/foretext/references/${topic}.md`;
 
   /** Source-of-truth scaffold assets, read from their in-repo locations. */
   const repoSkill = (): string =>
     fs.readFileSync(fileURLToPath(new URL("../claude/scaffold/SKILL.md", import.meta.url)), "utf8");
   const repoLauncher = (): string =>
-    fs.readFileSync(fileURLToPath(new URL("../claude/bin/engram", import.meta.url)), "utf8");
+    fs.readFileSync(fileURLToPath(new URL("../claude/bin/foretext", import.meta.url)), "utf8");
 
   const splitFrontmatter = (src: string): { header: string; body: string } => {
     const m = /^---\n[\s\S]*?\n---\n/.exec(src);
@@ -1199,7 +1201,7 @@ describe("claude install target (ENG-37)", () => {
     for (const [index, topic] of refs.entries()) {
       expect(spec.assets[index + 2]).toMatchObject({
         kind: "file",
-        id: `engram-claude-reference-${topic}`,
+        id: `foretext-claude-reference-${topic}`,
         path: referencePath(topic),
       });
     }
@@ -1208,9 +1210,9 @@ describe("claude install target (ENG-37)", () => {
 
     expect(skill.kind).toBe("file");
     expect(skill.id).toBe(CLAUDE_SKILL_ASSET_ID);
-    expect(skill.id).toBe("engram-claude-skill");
+    expect(skill.id).toBe("foretext-claude-skill");
     expect(skill.path).toBe(CLAUDE_SKILL_PATH);
-    expect(skill.path).toBe(".claude/skills/engram/SKILL.md");
+    expect(skill.path).toBe(".claude/skills/foretext/SKILL.md");
     expect(skill.path.includes("\\")).toBe(false);
     // frontmatter-first: the declared header is the scaffold's YAML block
     expect(skill.header).toBe(splitFrontmatter(repoSkill()).header);
@@ -1221,9 +1223,9 @@ describe("claude install target (ENG-37)", () => {
     expect(CLAUDE_SKILL_END_MARKER).toContain(CLAUDE_SKILL_ASSET_ID);
 
     expect(launcher.id).toBe(CLAUDE_LAUNCHER_ASSET_ID);
-    expect(launcher.id).toBe("engram-claude-launcher");
+    expect(launcher.id).toBe("foretext-claude-launcher");
     expect(launcher.path).toBe(CLAUDE_LAUNCHER_PATH);
-    expect(launcher.path).toBe(".claude/skills/engram/bin/engram");
+    expect(launcher.path).toBe(".claude/skills/foretext/bin/foretext");
     // shebang stays line 1; the body is the release-pinned launcher as-is
     expect(launcher.header).toBe("#!/bin/sh");
     expect(launcher.content).toBe(repoLauncher().slice(repoLauncher().indexOf("\n") + 1));
@@ -1237,7 +1239,7 @@ describe("claude install target (ENG-37)", () => {
     expect(claudeRoot("/some/project/")).toBe("/some/project");
   });
 
-  it("fresh install scaffolds .claude/skills/engram/ and reports current", async () => {
+  it("fresh install scaffolds .claude/skills/foretext/ and reports current", async () => {
     const spec = claudeSpec();
     let scan = await run(scanAssets(tmp, spec));
     expect(scan.states.map((s) => s.status)).toEqual([
@@ -1251,26 +1253,26 @@ describe("claude install target (ENG-37)", () => {
     expect(plan.blocked).toHaveLength(0);
     expect(plan.actions).toHaveLength(8);
     expect(plan.actions.slice(0, 5)).toEqual([
-      { op: "mkdir", path: ".claude/skills/engram" },
-      { op: "mkdir", path: ".claude/skills/engram/bin" },
-      { op: "mkdir", path: ".claude/skills/engram/references" },
-      { op: "write", path: ".claude/skills/engram/SKILL.md", before: null, after: skillFile() },
+      { op: "mkdir", path: ".claude/skills/foretext" },
+      { op: "mkdir", path: ".claude/skills/foretext/bin" },
+      { op: "mkdir", path: ".claude/skills/foretext/references" },
+      { op: "write", path: ".claude/skills/foretext/SKILL.md", before: null, after: skillFile() },
       {
         op: "write",
-        path: ".claude/skills/engram/bin/engram",
+        path: ".claude/skills/foretext/bin/foretext",
         before: null,
         after: launcherFile(),
       },
     ]);
     await run(applyPlan(tmp, plan));
-    expect(readRoot(".claude/skills/engram/SKILL.md")).toBe(skillFile());
-    expect(readRoot(".claude/skills/engram/bin/engram")).toBe(launcherFile());
+    expect(readRoot(".claude/skills/foretext/SKILL.md")).toBe(skillFile());
+    expect(readRoot(".claude/skills/foretext/bin/foretext")).toBe(launcherFile());
     for (const topic of refs) {
       const source = fs.readFileSync(
         new URL(`../claude/scaffold/references/${topic}.md`, import.meta.url),
         "utf8",
       );
-      const marker = `engram-claude-reference-${topic}`;
+      const marker = `foretext-claude-reference-${topic}`;
       expect(readRoot(referencePath(topic))).toBe(
         `<!-- BEGIN: ${marker} -->\n${source}<!-- END: ${marker} -->\n`,
       );
@@ -1290,12 +1292,12 @@ describe("claude install target (ENG-37)", () => {
     const spec = claudeSpec();
     // version-pin bump scenario: an older release's pin inside the block
     writeRoot(
-      ".claude/skills/engram/bin/engram",
+      ".claude/skills/foretext/bin/foretext",
       launcherFile().replace(/foretext@\d+\.\d+\.\d+/, "foretext@0.0.1"),
     );
     writeRoot(
-      ".claude/skills/engram/SKILL.md",
-      skillFile().replace("engram search", "engram SERACH"),
+      ".claude/skills/foretext/SKILL.md",
+      skillFile().replace("foretext search", "note SERACH"),
     );
 
     let scan = await run(scanAssets(tmp, spec));
@@ -1307,16 +1309,16 @@ describe("claude install target (ENG-37)", () => {
       "absent",
     ]);
     await run(applyPlan(tmp, planInstall(scan)));
-    expect(readRoot(".claude/skills/engram/SKILL.md")).toBe(skillFile());
-    expect(readRoot(".claude/skills/engram/bin/engram")).toBe(launcherFile());
+    expect(readRoot(".claude/skills/foretext/SKILL.md")).toBe(skillFile());
+    expect(readRoot(".claude/skills/foretext/bin/foretext")).toBe(launcherFile());
 
     // frontmatter edits above the markers repair away too
-    writeRoot(".claude/skills/engram/SKILL.md", skillFile().replace("engram CLI.", "tweaked."));
+    writeRoot(".claude/skills/foretext/SKILL.md", skillFile().replace("foretext CLI.", "tweaked."));
     scan = await run(scanAssets(tmp, spec));
     expect(scan.states[0]!.status).toBe("drift");
     expect(scan.states[0]!.reasons).toContain("unmanaged content outside managed block");
     await run(applyPlan(tmp, planInstall(scan)));
-    expect(readRoot(".claude/skills/engram/SKILL.md")).toBe(skillFile());
+    expect(readRoot(".claude/skills/foretext/SKILL.md")).toBe(skillFile());
 
     scan = await run(scanAssets(tmp, spec));
     expect(scan.states.map((s) => s.status)).toEqual([
@@ -1330,7 +1332,7 @@ describe("claude install target (ENG-37)", () => {
 
   it("a foreign SKILL.md is blocked and never clobbered", async () => {
     const foreign = "---\nname: mine\ndescription: my own skill\n---\n\nMine.\n";
-    writeRoot(".claude/skills/engram/SKILL.md", foreign);
+    writeRoot(".claude/skills/foretext/SKILL.md", foreign);
     const spec = claudeSpec();
 
     const scan = await run(scanAssets(tmp, spec));
@@ -1340,7 +1342,7 @@ describe("claude install target (ENG-37)", () => {
     expect(plan.blocked.map((b) => b.id)).toEqual([CLAUDE_SKILL_ASSET_ID]);
     expect(plan.actions.map((a) => a.path)).not.toContain(CLAUDE_SKILL_PATH);
     await run(applyPlan(tmp, plan));
-    expect(readRoot(".claude/skills/engram/SKILL.md")).toBe(foreign);
+    expect(readRoot(".claude/skills/foretext/SKILL.md")).toBe(foreign);
   });
 
   it("uninstall removes only our files; user skills survive untouched", async () => {
@@ -1359,19 +1361,19 @@ describe("claude install target (ENG-37)", () => {
     const plan = planUninstall(scan);
     expect(plan.actions).toHaveLength(5);
     expect(plan.actions.slice(0, 2)).toEqual([
-      { op: "remove", path: ".claude/skills/engram/SKILL.md", before: skillFile() },
-      { op: "remove", path: ".claude/skills/engram/bin/engram", before: launcherFile() },
+      { op: "remove", path: ".claude/skills/foretext/SKILL.md", before: skillFile() },
+      { op: "remove", path: ".claude/skills/foretext/bin/foretext", before: launcherFile() },
     ]);
     await run(applyPlan(tmp, plan));
-    expect(fs.existsSync(path.join(tmp, ".claude/skills/engram/SKILL.md"))).toBe(false);
-    expect(fs.existsSync(path.join(tmp, ".claude/skills/engram/bin/engram"))).toBe(false);
+    expect(fs.existsSync(path.join(tmp, ".claude/skills/foretext/SKILL.md"))).toBe(false);
+    expect(fs.existsSync(path.join(tmp, ".claude/skills/foretext/bin/foretext"))).toBe(false);
     for (const topic of refs)
       expect(fs.existsSync(path.join(tmp, referencePath(topic)))).toBe(false);
     expect(readRoot(".claude/skills/other-skill/SKILL.md")).toBe(userSkill);
 
     // trailing hand-edit on one file blocks it without force; the other removes
     await run(applyPlan(tmp, planInstall(await run(scanAssets(tmp, spec)))));
-    writeRoot(".claude/skills/engram/SKILL.md", `${skillFile()}\nextra\n`);
+    writeRoot(".claude/skills/foretext/SKILL.md", `${skillFile()}\nextra\n`);
     scan = await run(scanAssets(tmp, spec));
     const blockedPlan = planUninstall(scan);
     expect(blockedPlan.actions.map((action) => action.path)).toEqual([
@@ -1380,6 +1382,6 @@ describe("claude install target (ENG-37)", () => {
     ]);
     expect(blockedPlan.blocked.map((b) => b.id)).toEqual([CLAUDE_SKILL_ASSET_ID]);
     await run(applyPlan(tmp, planUninstall(scan, { force: true })));
-    expect(fs.existsSync(path.join(tmp, ".claude/skills/engram/SKILL.md"))).toBe(false);
+    expect(fs.existsSync(path.join(tmp, ".claude/skills/foretext/SKILL.md"))).toBe(false);
   });
 });

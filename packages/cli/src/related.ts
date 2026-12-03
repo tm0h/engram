@@ -14,7 +14,7 @@
  * so this parser stays a pure shape mapper.
  */
 import { Effect } from "effect";
-import { ValidationError } from "@engram/core";
+import { ValidationError } from "@foretext/core";
 
 /** Result of splitting one raw related value. */
 export type RelatedParse =
@@ -36,7 +36,7 @@ export const parseRelatedIds = (raw: string | undefined): RelatedParse => {
   return { kind: "ids", ids: tokens };
 };
 
-/** Flag parsing for `engram add` / `engram edit`: an invalid value fails
+/** Flag parsing for `foretext add` / `foretext edit`: an invalid value fails
  * with the standard usage error before any store call. */
 export const relatedFromFlag = (
   value: string | undefined,

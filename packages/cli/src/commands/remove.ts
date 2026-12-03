@@ -1,14 +1,14 @@
-/** `engram remove <id>` */
+/** `foretext remove <id>` */
 import { Effect } from "effect";
 import chalk from "chalk";
-import { EngramStore } from "@engram/core";
-import { resolveScope } from "@engram/core";
+import { NoteStore } from "@foretext/core";
+import { resolveScope } from "@foretext/core";
 import { isInteractive, promptConfirm } from "../interactive.js";
 import { out } from "../io.js";
 
 export const removeCommand = (id: string, opts: { scope?: string; yes?: boolean }) =>
   Effect.gen(function* () {
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const projectRoot = yield* store.projectRoot();
     const scope = resolveScope(opts.scope, projectRoot);
 

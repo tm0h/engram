@@ -97,7 +97,7 @@ interface OpenCodeBundle {
       output: { system: string[] },
     ) => Promise<void>;
     tool: Record<
-      `engram_${ToolName}`,
+      `foretext_${ToolName}`,
       {
         execute(
           args: ToolArgs,
@@ -132,7 +132,7 @@ if (scenario === "diagnostics") {
     const deliveries = rows.filter((row) => row.harness === harness);
     assert.equal(deliveries.length, 3, harness);
     const [wide, tight, empty] = deliveries;
-    assert.ok([wide, tight, empty].every((row) => row.event === "engram.automatic-context"));
+    assert.ok([wide, tight, empty].every((row) => row.event === "foretext.automatic-context"));
     assert.ok(tight.used > 0 && tight.used <= tight.effective && tight.used < wide.used);
     assert.ok(tight.omitted.some(({ reason }) => reason === "budget"));
     assert.equal(tight.deduplicated.length, 1);
@@ -142,10 +142,10 @@ if (scenario === "diagnostics") {
 }
 
 const project = input;
-assert.ok(process.env.ENGRAM_E2E_BIN, "Set ENGRAM_E2E_BIN to the installed CLI");
-const bin = realpathSync(process.env.ENGRAM_E2E_BIN);
+assert.ok(process.env.FORETEXT_E2E_BIN, "Set FORETEXT_E2E_BIN to the installed CLI");
+const bin = realpathSync(process.env.FORETEXT_E2E_BIN);
 const dist = dirname(bin);
-const store = ".engram/engrams";
+const store = ".foretext/notes";
 mkdirSync(project);
 process.chdir(project);
 
@@ -328,7 +328,7 @@ const harnesses = [
       return result.systemPrompt.slice(system.length + 2);
     },
     async tool(name: ToolName, args: ToolArgs) {
-      const tool = piTools.get(`engram_${name}`);
+      const tool = piTools.get(`foretext_${name}`);
       assert.ok(tool);
       const result = await tool.execute("offline-fixture", args);
       return { text: result.content[0].text, isError: result.isError, details: result.details };
@@ -352,15 +352,15 @@ const harnesses = [
       return out.system[1] ?? "";
     },
     async tool(name: ToolName, args: ToolArgs) {
-      const result = await hooks.tool[`engram_${name}`].execute(args, openContext);
+      const result = await hooks.tool[`foretext_${name}`].execute(args, openContext);
       return { text: result.output, isError: result.metadata.isError, details: result.metadata };
     },
   },
 ] as const;
 
 function assertFrame(text: string) {
-  assert.equal(text.split("<engram-memory>").length, 2, text);
-  assert.ok(text.endsWith("</engram-memory>"), text);
+  assert.equal(text.split("<foretext-memory>").length, 2, text);
+  assert.ok(text.endsWith("</foretext-memory>"), text);
 }
 
 if (scenario === "startup") {
@@ -564,7 +564,7 @@ if (scenario === "startup") {
     assert.equal(report.contextBytes.total, bytes);
     assert.equal(report.candidates.recall.selected, events);
   }
-  const history = readFileSync(join(homedir(), ".engram/stats/events.json"), "utf8");
+  const history = readFileSync(join(homedir(), ".foretext/stats/events.json"), "utf8");
   const stored: { events: unknown[] } = JSON.parse(history);
   assert.equal(stored.events.length, events);
   assert.doesNotMatch(history, new RegExp(`${id}|azalea`, "i"));

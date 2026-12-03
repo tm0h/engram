@@ -4,10 +4,10 @@ import {
   FrontmatterSchema,
   ProjectConfigSchema,
   GlobalConfigSchema,
-  EngramTypeSchema,
+  NoteTypeSchema,
   ScopeSchema,
   StatusSchema,
-  ENGRAM_STATUSES,
+  NOTE_STATUSES,
   SourceTypeSchema,
   SOURCE_TYPES,
   effectiveStatus,
@@ -22,14 +22,14 @@ import {
   validateAliases,
 } from "../src/util.js";
 
-describe("EngramTypeSchema", () => {
+describe("NoteTypeSchema", () => {
   it("decodes valid types", () => {
     for (const t of ["decision", "fact", "note"] as const) {
-      expect(Schema.decodeSync(EngramTypeSchema)(t)).toBe(t);
+      expect(Schema.decodeSync(NoteTypeSchema)(t)).toBe(t);
     }
   });
   it("rejects invalid types", () => {
-    expect(() => Schema.decodeSync(EngramTypeSchema)("bogus" as never)).toThrow();
+    expect(() => Schema.decodeSync(NoteTypeSchema)("bogus" as never)).toThrow();
   });
 });
 
@@ -79,8 +79,8 @@ describe("FrontmatterSchema", () => {
 
 describe("StatusSchema", () => {
   it("decodes the closed status vocabulary", () => {
-    expect(ENGRAM_STATUSES).toEqual(["active", "superseded", "archived"]);
-    for (const s of ENGRAM_STATUSES) {
+    expect(NOTE_STATUSES).toEqual(["active", "superseded", "archived"]);
+    for (const s of NOTE_STATUSES) {
       expect(Schema.decodeSync(StatusSchema)(s)).toBe(s);
     }
   });

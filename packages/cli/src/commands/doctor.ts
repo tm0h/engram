@@ -3,17 +3,17 @@ import { FileSystem } from "effect/FileSystem";
 import { Path } from "effect/Path";
 import {
   ConfigRepo,
-  EngramStore,
+  NoteStore,
   compareDiagnostics,
   findGitRoot,
   globalConfigPath,
-  globalEngramsDir,
-  projectEngramsDir,
+  globalNotesDir,
+  projectNotesDir,
   type Scope,
   type StoreDiagnostic,
-} from "@engram/core";
-import { readStats, scanAssets, type AssetStatus } from "@engram/harnesses/shared";
-import { CODEX_TARGET } from "@engram/harnesses/installer";
+} from "@foretext/core";
+import { readStats, scanAssets, type AssetStatus } from "@foretext/harnesses/shared";
+import { CODEX_TARGET } from "@foretext/harnesses/installer";
 import { INSTALL_TARGETS, readCodexHooksFlag, targetFor, userInstallRoot } from "./install.js";
 import { out } from "../io.js";
 
@@ -42,10 +42,10 @@ interface IntegrationHealth {
 const problem = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 const scopeHealth = (scope: Scope, directory: string | undefined, unavailable?: string) =>
-  Effect.gen(function* (): Effect.fn.Return<ScopeHealth, never, FileSystem | EngramStore> {
+  Effect.gen(function* (): Effect.fn.Return<ScopeHealth, never, FileSystem | NoteStore> {
     if (!directory) return { scope, state: "unavailable", message: unavailable };
     const fs = yield* FileSystem;
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const inspected = yield* Effect.result(
       Effect.gen(function* (): Effect.fn.Return<ScopeHealth, unknown> {
         if (!(yield* fs.exists(directory)))
@@ -127,7 +127,7 @@ const integrationsAt = (directory: string) =>
 
 export const doctorCommand = (opts: { readonly json?: boolean }) =>
   Effect.gen(function* () {
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const config = yield* ConfigRepo;
     const fs = yield* FileSystem;
     const path = yield* Path;
@@ -136,10 +136,10 @@ export const doctorCommand = (opts: { readonly json?: boolean }) =>
     const scopes = [
       yield* scopeHealth(
         "project",
-        root ? projectEngramsDir(root) : undefined,
+        root ? projectNotesDir(root) : undefined,
         Result.isFailure(discovery) ? problem(discovery.failure) : "No initialized project found.",
       ),
-      yield* scopeHealth("personal", globalEngramsDir()),
+      yield* scopeHealth("personal", globalNotesDir()),
     ];
 
     const personalConfig = yield* Effect.result(config.validateGlobal());

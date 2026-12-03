@@ -50,13 +50,13 @@ re-imported by explicitly applying again.
 
 ## Local template packs
 
-Set `ENGRAM_PACK_DIR` to an absolute path containing named pack directories.
-Foretext looks for `$ENGRAM_PACK_DIR/<name>/pack.json` using the directory you
+Set `FORETEXT_PACK_DIR` to an absolute path containing named pack directories.
+Foretext looks for `$FORETEXT_PACK_DIR/<name>/pack.json` using the directory you
 explicitly configured. It never looks for packs in the current project or on
 the network. The package currently ships without built-in packs.
 
 ```sh
-export ENGRAM_PACK_DIR="$HOME/memory-packs"
+export FORETEXT_PACK_DIR="$HOME/memory-packs"
 foretext import --pack team-conventions
 foretext import --pack team-conventions --apply
 foretext pending list --scope project
@@ -163,8 +163,8 @@ project-relative `.md` files. A missing file is created if its parent exists.
 Export refuses symlink targets and parents, Foretext and Git storage paths,
 invalid UTF-8, ambiguous markers, and targets over the 256 KiB limit.
 
-The digest uses `<!-- BEGIN: engram-memory-digest -->` and
-`<!-- END: engram-memory-digest -->` markers. Export adds or replaces only
+The digest uses `<!-- BEGIN: foretext-memory-digest -->` and
+`<!-- END: foretext-memory-digest -->` markers. Export adds or replaces only
 the managed block and preserves bytes outside it, including CRLF and existing
 unterminated text. Repeating an export with the same digest leaves the file
 unchanged.

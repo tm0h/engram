@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { computeMetrics } from "../../src/benchmark/metrics.js";
 import { buildBenchmarkJson } from "../../src/benchmark/run.js";
 import type { BenchmarkResult, QueryOutcome } from "../../src/benchmark/types.js";
-import { engram, queryCase } from "./helpers.js";
+import { note, queryCase } from "./helpers.js";
 
 const outcome = (over: Partial<QueryOutcome> & { queryId: string }): QueryOutcome => ({
   rankedIds: [],
@@ -28,7 +28,7 @@ describe("buildBenchmarkJson JSON contract", () => {
         renderedChars: 3,
       }),
     ];
-    const metrics = computeMetrics(queries, outcomes, [1], new Map([["e1", engram({ id: "e1" })]]));
+    const metrics = computeMetrics(queries, outcomes, [1], new Map([["e1", note({ id: "e1" })]]));
     const result: BenchmarkResult = {
       corpus: { name: "fixture", corpusVersion: "0.0.0-test", schemaVersion: 1 },
       config: { kValues: [1], abstainThreshold: 0 },

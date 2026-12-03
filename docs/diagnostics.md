@@ -30,13 +30,14 @@ support `--json` for one versioned report on stdout.
 | Latency                       | Average and maximum wall-clock milliseconds for recorded searches and load attempts. Timing covers retrieval and rendering where applicable and excludes statistics storage.                                                                                                                                         |
 | Candidate decisions           | Automatic recall counts ranked matches, weak matches, bootstrap duplicates, selected entries, and entries skipped by the result limit or payload budget. Startup digests count selections, applicable policy exclusions, and entries skipped by limit or budget.                                                     |
 
-Statistics stay in `~/.engram/stats/events.json`, separate from project memory.
+Statistics stay in `stats/events.json` inside the personal store. Run
+`foretext where` to locate that store.
 The file retains the newest 1,000 events in recording order, without a time
 expiry. Records contain only a local timestamp, operation category, counts, sizes,
 durations, and outcomes. All collection and reporting happen on the machine.
 
 Use `foretext stats --disable` to stop collecting for the local account and
-`foretext stats --enable` to resume. Set `ENGRAM_STATS=off` in a CLI or host
+`foretext stats --enable` to resume. Set `FORETEXT_STATS=off` in a CLI or host
 environment to opt out for those processes regardless of the saved setting.
 `foretext stats --clear` removes recorded events and preserves the collection
 setting. Use `foretext stats --disable --clear` to stop collection and remove
@@ -45,12 +46,12 @@ proceed if the statistics directory is slow or the write lock stays busy.
 Collection also skips writes to an invalid or inaccessible statistics file.
 Use `--clear` to reset an invalid file. If a terminated writer leaves a stale lock and `--clear` reports
 that statistics are locked, stop active Foretext CLI and harness processes,
-remove `~/.engram/stats/.lock`, then retry.
+remove `stats/.lock` from the personal store, then retry.
 
 ## Secret and prompt-injection scanning
 
 Every write through `foretext add` and `foretext edit` (and the Pi/OpenCode
-`engram_add`/`engram_edit` tools) scans the complete serialized entry for
+`foretext_add`/`foretext_edit` tools) scans the complete serialized entry for
 credentials, high-entropy tokens, private-key markers, invisible Unicode,
 prompt-injection instructions, and credential-exfiltration instructions.
 Findings are deterministic and redacted: diagnostics name a rule id, line,

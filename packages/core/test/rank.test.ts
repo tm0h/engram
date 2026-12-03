@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { Engram } from "../src/domain.js";
+import type { Note } from "../src/domain.js";
 import { parseQuery } from "../src/query.js";
 import { rankEntries } from "../src/rank.js";
 
-const mem = (over: Partial<Engram> & { id: string; title: string }): Engram => ({
+const mem = (over: Partial<Note> & { id: string; title: string }): Note => ({
   type: "note",
   tags: [],
   scope: "project",
@@ -18,7 +18,7 @@ const mem = (over: Partial<Engram> & { id: string; title: string }): Engram => (
   ...over,
 });
 
-const ids = (rs: { engram: Engram }[]): string[] => rs.map((r) => r.engram.id);
+const ids = (rs: { note: Note }[]): string[] => rs.map((r) => r.note.id);
 
 describe("rankEntries: call-form identifier ranking (ENG-60)", () => {
   // The corpus case-code-identifiers-27 shape, with fresh identifiers: a
@@ -54,7 +54,7 @@ describe("rankEntries: call-form identifier ranking (ENG-60)", () => {
     const r = rankEntries([competitor, target], parseQuery("fetchBundle(outPath)"), {
       explain: true,
     });
-    const t1 = r.find((e) => e.engram.id === "t1");
+    const t1 = r.find((e) => e.note.id === "t1");
     const derived = t1?.explanation?.contributions.filter((c) => c.token === "fetchbundle");
     expect(derived?.length).toBeGreaterThan(0);
     expect(derived?.every((c) => c.score > 0)).toBe(true);
@@ -146,7 +146,7 @@ describe("rankEntries (BM25-style)", () => {
     const r = rankEntries(entries, parseQuery("common rare"), {
       explain: true,
     });
-    const x = r.find((e) => e.engram.id === "x");
+    const x = r.find((e) => e.note.id === "x");
     const contributions = x?.explanation?.contributions ?? [];
     const common = contributions.find((c) => c.token === "common");
     const rare = contributions.find((c) => c.token === "rare");
@@ -543,11 +543,11 @@ describe("rankEntries: alias field scoring (ENG-47)", () => {
   });
 
   it("treats a missing aliases key as an empty alias field (HIGH-1 regression)", () => {
-    // Benchmark fixtures cast JSON into Engram, so the aliases key can be
+    // Benchmark fixtures cast JSON into Note, so the aliases key can be
     // absent in memory even though store reads default it to []. Scoring
     // must not throw and must be indistinguishable from aliases: [].
     const { aliases: _omitted, ...withoutKey } = mem({ id: "twin", title: "alpha" });
-    const absent = withoutKey as unknown as Engram;
+    const absent = withoutKey as unknown as Note;
     const twin = mem({ id: "twin", title: "alpha" });
     expect(() => rankEntries([absent], parseQuery("alpha"), { explain: true })).not.toThrow();
     // scoring is identical; only the input payload differs (key absent vs [])

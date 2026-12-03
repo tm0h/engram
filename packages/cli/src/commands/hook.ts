@@ -1,16 +1,16 @@
 /**
- * `engram hook <host> <event>` — lifecycle hook entry point (ENG-58).
+ * `foretext hook <host> <event>` — lifecycle hook entry point (ENG-58).
  *
  * Fail-open contract (leader ruling A2; bounds in the shared constants
- * module at @engram/harnesses/installer):
+ * module at @foretext/harnesses/installer):
  * - Valid invocations ALWAYS exit 0; any failure produces empty output.
  * - Injected stdout is capped at HOOK_STDOUT_CAP_BYTES with TRUNCATION_MARKER.
  * - Context loading is bounded by HOOK_TIMEOUT_MS wall clock.
- * - stderr is suppressed unless HOOK_DEBUG_ENV (ENGRAM_DEBUG) is set.
+ * - stderr is suppressed unless HOOK_DEBUG_ENV (FORETEXT_DEBUG) is set.
  *   Console output from the digest pipeline is buffered and only flushed in
  *   debug mode, so injected stdout is exactly the digest.
  *
- * A5: installed hook entries invoke `engram` bare; the host shell resolves
+ * A5: installed hook entries invoke `note` bare; the host shell resolves
  * PATH at hook runtime. Nothing here depends on install-time paths.
  */
 import { Console, Duration, Effect, Option } from "effect";
@@ -19,17 +19,18 @@ import { spawn } from "node:child_process";
 import process from "node:process";
 import chalk from "chalk";
 import {
-  HOOK_DEBUG_ENV,
+  hookDebugEnabled,
   HOOK_STDOUT_CAP_BYTES,
   HOOK_TIMEOUT_MS,
   TRUNCATION_MARKER,
-} from "@engram/harnesses/installer";
+} from "@foretext/harnesses/installer";
 import {
   autoContextOp,
   elapsedUsageMs,
   recordBootstrapUsage,
   recordUsage,
-} from "@engram/harnesses/shared";
+  statsDisabledByEnvironment,
+} from "@foretext/harnesses/shared";
 
 export const HOOK_HOSTS = ["claude-code", "codex"] as const;
 export const HOOK_EVENTS = ["startup", "resume", "compact"] as const;
@@ -43,7 +44,7 @@ const recordInChild: typeof recordUsage = (usage) =>
   Effect.tryPromise(
     () =>
       new Promise<void>((resolve) => {
-        if (process.env.ENGRAM_STATS === "off" || !process.argv[1]) {
+        if (statsDisabledByEnvironment() || !process.argv[1]) {
           resolve();
           return;
         }
@@ -122,12 +123,12 @@ export const hookCommand = ({ host, event, timeoutMs = HOOK_TIMEOUT_MS }: HookOp
       // Usage errors are command errors, not hook runtime errors: they may
       // fail loudly. Valid hook invocations never reach this branch.
       return yield* Effect.fail(
-        new Error(`usage: engram hook <${HOOK_HOSTS.join("|")}> <${HOOK_EVENTS.join("|")}>`),
+        new Error(`usage: foretext hook <${HOOK_HOSTS.join("|")}> <${HOOK_EVENTS.join("|")}>`),
       );
     }
     // Hook output is context injection -> force plain text.
     chalk.level = 0;
-    const debug = Boolean(process.env[HOOK_DEBUG_ENV]);
+    const debug = hookDebugEnabled();
     const buffered = bufferedConsole();
     let failure: string | null = null;
     const started = performance.now();
@@ -163,8 +164,8 @@ export const hookCommand = ({ host, event, timeoutMs = HOOK_TIMEOUT_MS }: HookOp
         const reason = failure !== null ? failure : "no result";
         process.stderr.write(
           failure !== null
-            ? `engram hook: context load failed: ${reason}\n`
-            : `engram hook: context load timed out after ${timeoutMs}ms\n`,
+            ? `foretext hook: context load failed: ${reason}\n`
+            : `foretext hook: context load timed out after ${timeoutMs}ms\n`,
         );
       }
     }

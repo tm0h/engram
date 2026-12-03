@@ -1,5 +1,5 @@
 /**
- * Minimal YAML frontmatter parse/stringify/validate — the engram file format.
+ * Minimal YAML frontmatter parse/stringify/validate — the note file format.
  *
  * Format:
  *   ---
@@ -18,7 +18,7 @@
  *
  * `parseFrontmatter` stays a low-level parser; `validateEntry` adds the pure
  * staged entry validation (syntax + required fields + field semantics +
- * lifecycle consistency) used by `EngramStore.scan`. This module never
+ * lifecycle consistency) used by `NoteStore.scan`. This module never
  * touches filesystem paths or scope discovery: diagnostics here are
  * file-free and the store attaches the location.
  */
@@ -26,13 +26,13 @@ import { Result } from "effect";
 import yaml from "js-yaml";
 import { metadataErrors } from "./retrieval-metadata.js";
 import {
-  ENGRAM_STATUSES,
-  ENGRAM_TYPES,
+  NOTE_STATUSES,
+  NOTE_TYPES,
   FrontmatterSchema,
   SOURCE_TYPES,
   SUPPORTED_ENTRY_SCHEMA_VERSION,
 } from "./domain.js";
-import type { EngramType, Frontmatter, Scope, SourceType, Status } from "./domain.js";
+import type { NoteType, Frontmatter, Scope, SourceType, Status } from "./domain.js";
 import { isValidId, parseTimestamp, validateAliases } from "./util.js";
 
 export interface ParsedFrontmatter {
@@ -74,7 +74,7 @@ const parseBlock = (raw: string): Block => {
   }
 };
 
-/** Parse a raw engram file. Fails only when the YAML block itself is
+/** Parse a raw note file. Fails only when the YAML block itself is
  * malformed; anything else is data or content. */
 export const parseFrontmatter = (raw: string): Result.Result<ParsedFrontmatter, string> => {
   const b = parseBlock(raw);
@@ -236,7 +236,7 @@ export const mergeUnknownFields = (
 type RequiredField = (typeof REQUIRED_FIELDS)[number];
 
 const REQUIRED_HINTS: Record<RequiredField, string> = {
-  id: 'Add an "id" line: four digits (legacy, e.g. 0001) or 26 lowercase base32 characters, as written by `engram add`.',
+  id: 'Add an "id" line: four digits (legacy, e.g. 0001) or 26 lowercase base32 characters, as written by `foretext add`.',
   title: 'Add a non-empty "title" line.',
   type: 'Add a "type" line: decision, fact, preference, note, issue, or context.',
   tags: "Add a `tags` list of strings, e.g. `tags: [deps, auth]`.",
@@ -280,7 +280,7 @@ const timestampIssue = (
           ? "review_after_invalid"
           : "expires_invalid",
   message: `"${name}" is not an ISO 8601 timestamp with zone: ${quote(value)}`,
-  hint: `Use the UTC form engram writes, e.g. \`${name}: 2026-01-01T00:00:00.000Z\`.`,
+  hint: `Use the UTC form note writes, e.g. \`${name}: 2026-01-01T00:00:00.000Z\`.`,
 });
 
 const NO_PARTIAL: PartialFrontmatter = {
@@ -373,8 +373,8 @@ export const validateEntry = (raw: string): ValidatedEntry => {
       if (!isValidId(id)) {
         issues.push({
           code: "id_invalid",
-          message: `id ${quote(id)} is not a valid engram id`,
-          hint: "Ids are four digits (legacy, e.g. 0001) or 26 lowercase base32 characters, as written by `engram add`.",
+          message: `id ${quote(id)} is not a valid note id`,
+          hint: "Ids are four digits (legacy, e.g. 0001) or 26 lowercase base32 characters, as written by `foretext add`.",
         });
       }
     } else {
@@ -401,11 +401,11 @@ export const validateEntry = (raw: string): ValidatedEntry => {
   }
 
   const type = field("type");
-  if (type !== undefined && !ENGRAM_TYPES.includes(type as EngramType)) {
+  if (type !== undefined && !NOTE_TYPES.includes(type as NoteType)) {
     issues.push({
       code: "type_invalid",
       message: `unknown type ${quote(type)}`,
-      hint: `Use one of: ${ENGRAM_TYPES.join(", ")}.`,
+      hint: `Use one of: ${NOTE_TYPES.join(", ")}.`,
     });
   }
 
@@ -508,19 +508,19 @@ export const validateEntry = (raw: string): ValidatedEntry => {
       issues.push({
         code: "schema_version_unsupported",
         message: `unsupported entry schema version ${rawSchemaVersion} (supported: ${SUPPORTED_ENTRY_SCHEMA_VERSION})`,
-        hint: "Upgrade engram to a release that supports this entry format. Avoid editing this file unless you accept forward-compatibility risk.",
+        hint: "Upgrade note to a release that supports this entry format. Avoid editing this file unless you accept forward-compatibility risk.",
       });
     }
   }
 
   /* ENG-13 lifecycle metadata. All defects here are entry-preventing: a
-   * value that fails its contract must not silently become an Engram. */
+   * value that fails its contract must not silently become an Note. */
   const status = field("status");
-  if (status !== undefined && !ENGRAM_STATUSES.includes(status as Status)) {
+  if (status !== undefined && !NOTE_STATUSES.includes(status as Status)) {
     issues.push({
       code: "status_invalid",
       message: `unknown status ${quote(status)}`,
-      hint: `Use one of: ${ENGRAM_STATUSES.join(", ")}.`,
+      hint: `Use one of: ${NOTE_STATUSES.join(", ")}.`,
     });
   }
 
@@ -539,8 +539,8 @@ export const validateEntry = (raw: string): ValidatedEntry => {
     } else {
       issues.push({
         code: "supersedes_invalid",
-        message: `supersedes ${quote(supersedes)} is not a valid engram id`,
-        hint: "Ids are four digits (legacy, e.g. 0001) or 26 lowercase base32 characters, as written by `engram add`.",
+        message: `supersedes ${quote(supersedes)} is not a valid note id`,
+        hint: "Ids are four digits (legacy, e.g. 0001) or 26 lowercase base32 characters, as written by `foretext add`.",
       });
     }
   }
@@ -603,9 +603,9 @@ export const validateEntry = (raw: string): ValidatedEntry => {
             code: "related_invalid",
             message:
               typeof member === "string"
-                ? `related ${quote(member)} (position ${position + 1}) is not a valid engram id`
+                ? `related ${quote(member)} (position ${position + 1}) is not a valid note id`
                 : `related (position ${position + 1}) must be an id string, got ${describeValue(member)}`,
-            hint: "Related takes exact engram ids: four digits (legacy, e.g. 0001) or 26 lowercase base32 characters. Prefixes are not ids.",
+            hint: "Related takes exact note ids: four digits (legacy, e.g. 0001) or 26 lowercase base32 characters. Prefixes are not ids.",
           });
         }
       }
@@ -634,7 +634,7 @@ export const validateEntry = (raw: string): ValidatedEntry => {
     } else {
       issues.push({
         code: "related_invalid",
-        message: `"related" must be a list of engram ids, got ${describeValue(rawRelated)}`,
+        message: `"related" must be a list of note ids, got ${describeValue(rawRelated)}`,
         hint: 'Write related as a YAML list of exact ids, e.g. related: ["0002", "0003"], or remove the line.',
       });
     }
@@ -683,7 +683,7 @@ export const validateEntry = (raw: string): ValidatedEntry => {
     : {
         id: id as string,
         title: title as string,
-        type: type as EngramType,
+        type: type as NoteType,
         tags: tags as ReadonlyArray<string>,
         scope: scope as Scope,
         created: created as string,

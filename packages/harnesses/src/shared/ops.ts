@@ -5,7 +5,7 @@ import {
 } from "./automatic-compaction.js";
 import { RECALL_PREFIX, RECALL_SUFFIX, recallData, frameRecall } from "./recall-frame.js";
 /**
- * Harness-agnostic engram operations. Every op returns an infallible
+ * Harness-agnostic note operations. Every op returns an infallible
  * `OpResult` Effect: domain errors are captured into `isError` results so any
  * harness adapter (pi tools, future MCP/JSON surfaces) gets uniform,
  * serializable output.
@@ -16,16 +16,19 @@ import { bootstrapCandidates } from "./bootstrap.js";
 import { contextTokenError, prioritizeContext, renderBudgetedContext } from "./context-budget.js";
 import { elapsedUsageMs, recordUsage } from "./stats.js";
 import { Effect, Exit, Option, Result } from "effect";
+import { basename } from "node:path";
 import { FileSystem } from "effect/FileSystem";
 import { Path } from "effect/Path";
 import {
   ConfigRepo,
-  EngramStore,
+  DEFAULT_NOTES_NAME,
+  LEGACY_NOTES_NAME,
+  NoteStore,
   DEFAULT_AUTO_CONTEXT_LIMIT,
   DEFAULT_AUTO_CONTEXT_MAX_CHARS,
   DEFAULT_AUTO_CONTEXT_SCOPE,
-  ENGRAM_STATUSES,
-  ENGRAM_TYPES,
+  NOTE_STATUSES,
+  NOTE_TYPES,
   SOURCE_TYPES,
   computeLinkAdjacency,
   linkRows,
@@ -38,25 +41,28 @@ import {
   formatWriteAdvisory,
   incompleteMemoryWarning,
   normalizeAliases,
-  projectEngramsDir,
+  personalStoreName,
+  projectDir,
+  projectNotesDir,
+  projectStoreName,
   projectReadmeContent,
   projectReadmePath,
   removeGitignoreLine,
   renderLinks,
   resolveSecretPolicy,
-  searchEngrams,
+  searchNotes,
   searchReport,
   searchPaginationError,
   validateAliases,
   type ConfigErrorUnion,
   type ConfigRepoShape,
-  type Engram,
-  type EngramPatch,
+  type Note,
+  type NotePatch,
   type LinksPage,
   type LinksRow,
   type Scope,
   type ScanOptions,
-} from "@engram/core";
+} from "@foretext/core";
 import { PERSONAL_ONLY_NOTE, projectUninitialized } from "./degraded.js";
 import {
   MAX_LINKS_LIMIT,
@@ -97,7 +103,7 @@ const err = (text: string, details: Record<string, unknown> = {}): OpResult => (
 
 const KNOWN_DOMAIN_ERRORS = new Set([
   "ProjectNotInitializedError",
-  "EngramNotFoundError",
+  "NoteNotFoundError",
   "AmbiguousIdError",
   "DuplicateIdError",
   "InvalidTypeError",
@@ -195,13 +201,13 @@ const isSecretScanBlocked = (
   (e as { _tag?: unknown })._tag === "SecretScanBlockedError";
 
 /** One digest line: `★ 0012 decision Title #tags` (two-space indent when not pinned). */
-const lineOf = (m: Engram, markScope = false): string =>
+const lineOf = (m: Note, markScope = false): string =>
   `${m.pinned ? "★" : " "} ${m.id} ${m.type} ${m.title}${tagsSuffix(m.tags)}${
     markScope ? ` (${m.scope})` : ""
   }`;
 
-/** Decisions & pinned first, then the rest (mirrors `engram context`). */
-const ordered = (list: ReadonlyArray<Engram>): Engram[] => {
+/** Decisions & pinned first, then the rest (mirrors `foretext context`). */
+const ordered = (list: ReadonlyArray<Note>): Note[] => {
   const head = list.filter((m) => m.type === "decision" || m.pinned);
   const tail = list.filter((m) => !(m.type === "decision" || m.pinned));
   return [...head, ...tail];
@@ -214,9 +220,9 @@ const ordered = (list: ReadonlyArray<Engram>): Engram[] => {
  * headers) before injection; the tool-facing rendering stays untouched.
  */
 const digestLines = (
-  sections: ReadonlyArray<{ scope: Scope; items: Engram[] }>,
-  flat: ReadonlyArray<Engram>,
-  page: { items: ReadonlyArray<Engram> },
+  sections: ReadonlyArray<{ scope: Scope; items: Note[] }>,
+  flat: ReadonlyArray<Note>,
+  page: { items: ReadonlyArray<Note> },
   root: Option.Option<string>,
   personalOnly: boolean,
 ): string[] => {
@@ -227,11 +233,11 @@ const digestLines = (
   const where =
     sections.length === 1
       ? sections[0].scope === "personal"
-        ? "personal engram (~/.engram)"
-        : `project engram (${Option.getOrUndefined(root)})`
-      : "project + personal engram";
-  lines.push(`# Engram context - ${where}`);
-  lines.push(`${flat.length} engram${flat.length === 1 ? "" : "s"}.`);
+        ? `personal note (~/${personalStoreName()})`
+        : `project note (${Option.getOrUndefined(root)})`
+      : "project + personal note";
+  lines.push(`# Foretext context - ${where}`);
+  lines.push(`${flat.length} note${flat.length === 1 ? "" : "s"}.`);
 
   for (const section of sections) {
     const inPage = page.items.filter((m) => m.scope === section.scope);
@@ -241,7 +247,7 @@ const digestLines = (
       lines.push(
         section.scope === "project"
           ? `## Project (${Option.getOrUndefined(root)})`
-          : "## Personal (~/.engram)",
+          : `## Personal (~/${personalStoreName()})`,
       );
     }
     const head = inPage.filter((m) => m.type === "decision" || m.pinned);
@@ -314,14 +320,14 @@ const LINKS_RESULT_MARKER = "(result truncated)";
  * `details.diagnosticCount` / `details.omittedFiles`. */
 const diagnosticSummary = (count: number): string =>
   `${count} store diagnostic${count === 1 ? "" : "s"} on sibling files; valid links above. ` +
-  "Run `engram check --scope all` for exact paths.";
+  "Run `foretext check --scope all` for exact paths.";
 
 /* ------------------------------ ops ------------------------------ */
 
-/** Digest of recorded engrams, decisions & pinned first, paginated. */
+/** Digest of recorded notes, decisions & pinned first, paginated. */
 export const contextDigest = (
   opts: ContextOptions = {},
-): Effect.Effect<OpResult, never, EngramStore> =>
+): Effect.Effect<OpResult, never, NoteStore> =>
   capture(
     Effect.gen(function* () {
       const started = performance.now();
@@ -331,12 +337,12 @@ export const contextDigest = (
           contextTokenError(tokens) ?? searchPaginationError(opts.offset ?? 0, opts.limit);
         if (invalid) return err(invalid);
       }
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const root = yield* store.projectRoot();
       const resolved = resolveScopes(opts.scope ?? "both", root);
       if (resolved === null) return err(projectUninitialized("read"));
 
-      const sections: Array<{ scope: Scope; items: Engram[] }> = [];
+      const sections: Array<{ scope: Scope; items: Note[] }> = [];
       // Full scans: malformed candidates must not vanish silently. The
       // aggregate warning is prepended to the text (before any cap, which
       // only cuts the tail) and mirrored in structured details.
@@ -370,7 +376,7 @@ export const contextDigest = (
         if (opts.scope !== undefined) nextParams.scope = opts.scope;
         if (opts.limit !== undefined) nextParams.limit = opts.limit;
         if (tokens !== undefined) nextParams.tokens = tokens;
-        return `engram_context(${JSON.stringify(nextParams)})`;
+        return `foretext_context(${JSON.stringify(nextParams)})`;
       };
       const bounded =
         tokens === undefined
@@ -389,7 +395,7 @@ export const contextDigest = (
         text = bounded.text;
       } else {
         const lines = digestLines(sections, flat, page, root, resolved.personalOnly);
-        if (!flat.length) lines.push("No engrams in scope yet.");
+        if (!flat.length) lines.push("No notes in scope yet.");
         if (omittedFiles > 0) lines.unshift(incompleteMemoryWarning(omittedFiles));
 
         const body = lines.join("\n");
@@ -404,7 +410,7 @@ export const contextDigest = (
                   total: page.total,
                   nextOffset: page.nextOffset,
                   nextCall: nextCall(page.nextOffset),
-                })}; use engram_show({"id":"…"}) to read one`,
+                })}; use foretext_show({"id":"…"}) to read one`,
               ).text;
       }
       const bytes =
@@ -433,30 +439,30 @@ export const contextDigest = (
   );
 
 /** Relevance search across scopes, paginated digest lines. */
-export const searchOp = (opts: SearchOptions): Effect.Effect<OpResult, never, EngramStore> =>
+export const searchOp = (opts: SearchOptions): Effect.Effect<OpResult, never, NoteStore> =>
   capture(
     Effect.gen(function* () {
       const started = performance.now();
       const invalid = searchPaginationError(opts.offset ?? 0, opts.limit ?? DEFAULT_SEARCH_LIMIT);
       if (invalid) return err(invalid);
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const root = yield* store.projectRoot();
       const resolved = resolveScopes(opts.scope ?? "both", root);
       if (resolved === null) return err(projectUninitialized("read"));
 
       // Rank once across the combined candidates so relevance (not scope
       // grouping) decides the order.
-      const candidates: Engram[] = [];
+      const candidates: Note[] = [];
       for (const scope of resolved.scopes) {
         candidates.push(...(yield* store.list(scope)));
       }
-      const ranked = searchEngrams(candidates, opts.query, undefined, {
+      const ranked = searchNotes(candidates, opts.query, undefined, {
         explain: opts.explain === true,
       });
       const offset = opts.offset ?? 0;
       const limit = opts.limit ?? DEFAULT_SEARCH_LIMIT;
       const header = [
-        `# Engram search: ${recallData(JSON.stringify(opts.query.slice(0, 256)))} - ${ranked.length} matches.`,
+        `# Foretext search: ${recallData(JSON.stringify(opts.query.slice(0, 256)))} - ${ranked.length} matches.`,
         ...(resolved.personalOnly ? [`(${PERSONAL_ONLY_NOTE})`] : []),
       ].join("\n");
       const rows: string[] = [];
@@ -468,7 +474,7 @@ export const searchOp = (opts: SearchOptions): Effect.Effect<OpResult, never, En
         if (opts.scope !== undefined) params.scope = opts.scope;
         if (opts.limit !== undefined) params.limit = opts.limit;
         if (opts.explain) params.explain = true;
-        const call = recallData(`engram_search(${JSON.stringify(params)})`);
+        const call = recallData(`foretext_search(${JSON.stringify(params)})`);
         return call.length <= 1024
           ? pageFooter({
               from: offset + 1,
@@ -477,7 +483,7 @@ export const searchOp = (opts: SearchOptions): Effect.Effect<OpResult, never, En
               nextOffset: next,
               nextCall: call,
             })
-          : `(repeat engram_search with the same query, scope and limit; offset ${next})`;
+          : `(repeat foretext_search with the same query, scope and limit; offset ${next})`;
       };
       const compose = (count: number) =>
         [header, ...rows.slice(0, count), footerFor(count)].filter(Boolean).join("\n");
@@ -507,7 +513,7 @@ export const searchOp = (opts: SearchOptions): Effect.Effect<OpResult, never, En
       const nextOffset = count > 0 && offset + count < ranked.length ? offset + count : null;
       const body = count
         ? compose(count)
-        : `${header}\n${ranked.length ? "(no matches on this page)" : "No matches. Broaden the query, or call engram_context for the digest."}`;
+        : `${header}\n${ranked.length ? "(no matches on this page)" : "No matches. Broaden the query, or call foretext_context for the digest."}`;
       const text = frameRecall(body);
       yield* recordUsage({
         kind: "search",
@@ -618,11 +624,11 @@ const titleHeaderLine = (id: string, title: string): string => {
   return `# [${id}] ${title.slice(0, keep)} \u2026 (+${elided} chars)`;
 };
 
-/** Full view of one engram; body sliced by char offset/limit. */
-export const showOp = (opts: ShowOptions): Effect.Effect<OpResult, never, EngramStore> =>
+/** Full view of one note; body sliced by char offset/limit. */
+export const showOp = (opts: ShowOptions): Effect.Effect<OpResult, never, NoteStore> =>
   capture(
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const root = yield* store.projectRoot();
       // Explicit project scope outside a project gets the friendly hint
       // (same contract as contextDigest/searchOp) instead of a raw store error.
@@ -687,7 +693,7 @@ export const showOp = (opts: ShowOptions): Effect.Effect<OpResult, never, Engram
           nextOffset = consumed;
           nextParams.offset = nextOffset;
           if (opts.limit !== undefined) nextParams.limit = opts.limit;
-          const nextCall = `engram_show(${JSON.stringify(nextParams)})`;
+          const nextCall = `foretext_show(${JSON.stringify(nextParams)})`;
           text += `\n\n(body truncated - call ${nextCall} for the rest)`;
         }
       } else {
@@ -723,7 +729,7 @@ export const showOp = (opts: ShowOptions): Effect.Effect<OpResult, never, Engram
 const graphOp = (
   opts: LinksOptions,
   includeLifecycle = false,
-): Effect.Effect<OpResult, never, EngramStore> =>
+): Effect.Effect<OpResult, never, NoteStore> =>
   capture(
     Effect.gen(function* () {
       const resultBudget =
@@ -741,7 +747,7 @@ const graphOp = (
         return err(`limit must be at most ${MAX_LINKS_LIMIT}`);
       }
 
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const root = yield* store.projectRoot();
       // Explicit project scope outside a project gets the friendly hint (same
       // contract as showOp); the default never re-targets the other scope.
@@ -770,7 +776,7 @@ const graphOp = (
         const next = page.offset + emitted;
         if (emitted === 0 || next >= page.total) return null;
         // The footer names the slash form: this operation has no LLM tool.
-        const parts = [`/engram ${includeLifecycle ? "related" : "links"} ${opts.id}`];
+        const parts = [`/foretext ${includeLifecycle ? "related" : "links"} ${opts.id}`];
         if (opts.scope !== undefined) parts.push(`--scope ${opts.scope}`);
         parts.push(`--offset ${next}`);
         if (opts.limit !== undefined) parts.push(`--limit ${opts.limit}`);
@@ -908,14 +914,14 @@ const graphOp = (
 export const linksOp = (opts: LinksOptions) => graphOp(opts);
 export const relatedOp = (opts: LinksOptions) => graphOp(opts, true);
 
-/** Record a new engram. Defaults mirror the CLI: project scope, config type/author. */
+/** Record a new note. Defaults mirror the CLI: project scope, config type/author. */
 export const addOp = (
   opts: AddOptions,
   confirmation = "confirmWrite: true",
-): Effect.Effect<OpResult, never, EngramStore | ConfigRepo> =>
+): Effect.Effect<OpResult, never, NoteStore | ConfigRepo> =>
   capture(
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const cfg = yield* ConfigRepo;
       const root = yield* store.projectRoot();
 
@@ -927,9 +933,7 @@ export const addOp = (
       // Closed enums fail fast before anything is written; every other
       // lifecycle value is validated by the store write boundary below.
       const statusError =
-        opts.status === undefined
-          ? null
-          : lifecycleEnumError("status", opts.status, ENGRAM_STATUSES);
+        opts.status === undefined ? null : lifecycleEnumError("status", opts.status, NOTE_STATUSES);
       if (statusError !== null) return err(statusError);
       const sourceTypeError =
         opts.sourceType === undefined
@@ -1018,7 +1022,7 @@ export const addOp = (
         `Added [${m.id}] ${m.title}`,
         `  ${m.path}`,
         tracked
-          ? "  scope: project (git-tracked - commit .engram/ to share with the team)"
+          ? "  scope: project (git-tracked - commit the memory store to share with the team)"
           : `  scope: ${m.scope}`,
         ...scanLines(m.scan),
       ];
@@ -1036,12 +1040,12 @@ export const addOp = (
     }),
   );
 
-/** A writable view of EngramPatch for constructing patch objects. */
-type PatchDraft = { -readonly [K in keyof EngramPatch]?: EngramPatch[K] };
+/** A writable view of NotePatch for constructing patch objects. */
+type PatchDraft = { -readonly [K in keyof NotePatch]?: NotePatch[K] };
 
-/** Edit an existing engram. Scope follows the show/edit lookup default:
+/** Edit an existing note. Scope follows the show/edit lookup default:
  * explicit value wins, else project when the store has a project root, else
- * personal. One EngramPatch goes to the store; ordinary fields are
+ * personal. One NotePatch goes to the store; ordinary fields are
  * unchanged when omitted, lifecycle fields are three-state (undefined
  * preserves, null clears, a concrete value replaces). Only closed enums
  * fail fast here: timestamp, id, and sourceRef semantics stay at the store
@@ -1050,10 +1054,10 @@ type PatchDraft = { -readonly [K in keyof EngramPatch]?: EngramPatch[K] };
 export const editOp = (
   opts: EditOptions,
   confirmation = "confirmWrite: true",
-): Effect.Effect<OpResult, never, EngramStore | ConfigRepo> =>
+): Effect.Effect<OpResult, never, NoteStore | ConfigRepo> =>
   capture(
     Effect.gen(function* () {
-      const store = yield* EngramStore;
+      const store = yield* NoteStore;
       const cfg = yield* ConfigRepo;
       const root = yield* store.projectRoot();
       if (opts.scope === "project" && Option.isNone(root)) {
@@ -1067,7 +1071,7 @@ export const editOp = (
       const statusError =
         opts.status === undefined || opts.status === null
           ? null
-          : lifecycleEnumError("status", opts.status, ENGRAM_STATUSES);
+          : lifecycleEnumError("status", opts.status, NOTE_STATUSES);
       if (statusError !== null) return err(statusError);
       const sourceTypeError =
         opts.sourceType === undefined || opts.sourceType === null
@@ -1075,13 +1079,13 @@ export const editOp = (
           : lifecycleEnumError("sourceType", opts.sourceType, SOURCE_TYPES);
       if (sourceTypeError !== null) return err(sourceTypeError);
       const typeError =
-        opts.type === undefined ? null : lifecycleEnumError("type", opts.type, ENGRAM_TYPES);
+        opts.type === undefined ? null : lifecycleEnumError("type", opts.type, NOTE_TYPES);
       if (typeError !== null) return err(typeError);
 
       // Ordinary fields: omitted means unchanged. Title is trimmed and an
       // explicitly empty one is rejected before the store sees it; tags are
       // normalized like every other write surface; body trimming stays in
-      // EngramStore.update.
+      // NoteStore.update.
       const patch: PatchDraft = {};
       if (opts.title !== undefined) {
         const title = opts.title.trim();
@@ -1155,7 +1159,7 @@ export const editOp = (
     }),
   );
 
-/** Non-interactive `engram init`. Creates .engram/, config, README, gitignore line. */
+/** Non-interactive `foretext init`. Creates a project store, config, README, gitignore line. */
 export const initOp = (
   opts: InitOptions,
 ): Effect.Effect<OpResult, never, FileSystem | Path | ConfigRepo> =>
@@ -1167,15 +1171,20 @@ export const initOp = (
 
       const existing = yield* findProjectRoot(fs, path, process.cwd());
       if (existing !== null) {
-        return ok(`Already initialized: ${existing}/.engram`, { root: existing });
+        return ok(`Already initialized: ${projectDir(existing)}`, { root: existing });
       }
 
       const gitRoot = yield* findGitRoot(fs, path, process.cwd());
       const root = gitRoot ?? process.cwd();
 
-      yield* fs.makeDirectory(projectEngramsDir(root), { recursive: true });
+      const storeName = projectStoreName(root);
+      const notesDir = projectNotesDir(root);
+      yield* fs.makeDirectory(notesDir, { recursive: true });
       yield* cfg.saveProject(root, { version: 1, tracked: opts.tracked, defaultType: "note" });
-      yield* fs.writeFileString(projectReadmePath(root), projectReadmeContent(opts.tracked));
+      yield* fs.writeFileString(
+        projectReadmePath(root),
+        projectReadmeContent(opts.tracked, storeName, basename(notesDir)),
+      );
 
       const global = yield* cfg.loadGlobal();
       if (global.author === undefined) {
@@ -1184,16 +1193,17 @@ export const initOp = (
 
       if (gitRoot !== null) {
         if (opts.tracked) {
-          yield* removeGitignoreLine(fs, gitRoot, ".engram/");
-          yield* removeGitignoreLine(fs, gitRoot, ".engram/engrams/");
+          yield* removeGitignoreLine(fs, gitRoot, `${storeName}/`);
+          yield* removeGitignoreLine(fs, gitRoot, `${storeName}/${DEFAULT_NOTES_NAME}/`);
+          yield* removeGitignoreLine(fs, gitRoot, `${storeName}/${LEGACY_NOTES_NAME}/`);
         } else {
-          yield* ensureGitignoreLine(fs, gitRoot, ".engram/");
+          yield* ensureGitignoreLine(fs, gitRoot, `${storeName}/`);
         }
       }
 
       const lines = [
-        "Project engram initialized.",
-        `  location: ${root}/.engram`,
+        "Project memory initialized.",
+        `  location: ${projectDir(root)}`,
         opts.tracked
           ? "  tracking: git-tracked (shared with team)"
           : "  tracking: gitignored (local only)",
@@ -1205,8 +1215,8 @@ export const initOp = (
 /* --------------------------- auto context --------------------------- */
 
 /** Wrapper tags around the automatic startup digest payload. */
-const AUTO_OPEN = "<engram-memory>";
-const AUTO_CLOSE = "</engram-memory>";
+const AUTO_OPEN = "<foretext-memory>";
+const AUTO_CLOSE = "</foretext-memory>";
 
 /** Framing note: background memory, never higher-priority instructions. */
 const AUTO_INTRO =
@@ -1218,16 +1228,16 @@ const AUTO_LINE_CAP = 200;
 
 /** Neutral continuation footer (no tool names — harness-agnostic). */
 const autoFooter = (from: number, to: number, total: number): string =>
-  `(showing ${from}-${to} of ${total}; inspect Engram memory for more)`;
+  `(showing ${from}-${to} of ${total}; inspect Foretext memory for more)`;
 
 const AUTO_TRUNCATED = "(list truncated to fit the size cap)";
 
 /** Neutralize wrapper-tag look-alikes inside untrusted entry text. */
 const neutralizeWrapper = (s: string): string =>
-  s.replace(/<\/?\s*engram-memory/gi, (m) => m.replace("<", "<\\"));
+  s.replace(/<\/?\s*foretext-memory/gi, (m) => m.replace("<", "<\\"));
 
 /**
- * Sanitize one rendered digest line for system-prompt injection. Engram text
+ * Sanitize one rendered digest line for system-prompt injection. Note text
  * AND repository paths (headers interpolate the project root) are untrusted:
  * collapse newlines/tabs to spaces, strip control characters, defuse the
  * wrapper delimiter, and cap the line.
@@ -1244,9 +1254,9 @@ const sanitizeAutoLine = (line: string): string =>
  * `warning` (optional) is a trusted constant line placed first, inside the
  * frame, where result capping can never truncate it. */
 const assembleAutoPayload = (
-  sections: ReadonlyArray<{ scope: Scope; items: Engram[] }>,
-  flat: ReadonlyArray<Engram>,
-  page: Page<Engram>,
+  sections: ReadonlyArray<{ scope: Scope; items: Note[] }>,
+  flat: ReadonlyArray<Note>,
+  page: Page<Note>,
   root: Option.Option<string>,
   personalOnly: boolean,
   warning: string | null,
@@ -1260,15 +1270,15 @@ const assembleAutoPayload = (
     curated
       ? [
           ...(personalOnly ? [`(${PERSONAL_ONLY_NOTE})`] : []),
-          `# Engram bootstrap - ${sections.map((section) => (section.scope === "project" ? `project (${Option.getOrUndefined(root)})` : "personal (~/.engram)")).join(" + ")}`,
-          `${page.items.length} curated of ${page.total} eligible engrams.`,
+          `# Foretext bootstrap - ${sections.map((section) => (section.scope === "project" ? `project (${Option.getOrUndefined(root)})` : `personal (~/${personalStoreName()})`)).join(" + ")}`,
+          `${page.items.length} curated of ${page.total} eligible notes.`,
           ...page.items.map((m) => lineOf(m, sections.length > 1)),
         ]
       : digestLines(sections, flat, page, root, personalOnly)
   ).map(sanitizeAutoLine);
   const lines = [AUTO_OPEN, AUTO_INTRO, ...(warning ? ["", warning] : []), "", ...body];
   if (curated && page.items.length < page.total)
-    lines.push("", "(curated selection; inspect Engram memory for more)");
+    lines.push("", "(curated selection; inspect Foretext memory for more)");
   if (!curated && page.nextOffset !== null && page.items.length > 0) {
     lines.push(
       "",
@@ -1310,9 +1320,9 @@ const assembleAutoPayload = (
 /** Automatic-context core; failures flow to `autoContextOp`'s fail-open exit. */
 const autoContextImpl = (
   automatic: boolean,
-): Effect.Effect<AutomaticContextResult, unknown, EngramStore | ConfigRepo> =>
+): Effect.Effect<AutomaticContextResult, unknown, NoteStore | ConfigRepo> =>
   Effect.gen(function* () {
-    const store = yield* EngramStore;
+    const store = yield* NoteStore;
     const cfg = yield* ConfigRepo;
 
     const global = yield* cfg.loadGlobal();
@@ -1350,7 +1360,7 @@ const autoContextImpl = (
     // for headless consumers that never see UI notifications.
     let omittedFiles = 0;
     let diagnosticCount = 0;
-    const sections: Array<{ scope: Scope; items: Engram[] }> = [];
+    const sections: Array<{ scope: Scope; items: Note[] }> = [];
     for (const scope of scopes) {
       const scanned = yield* store.scan(scope);
       omittedFiles += scanned.omittedFiles;
@@ -1381,7 +1391,7 @@ const autoContextImpl = (
     const flat = policy === "curated" ? plan.candidates.map((c) => c.entry) : all;
     const personalOnly = scopeSetting === "both" && Option.isNone(root);
     const warning = omittedFiles > 0 ? incompleteMemoryWarning(omittedFiles) : null;
-    const selected: Engram[] = [];
+    const selected: Note[] = [];
     let skippedBudget = 0,
       skippedLimit = 0;
     if (policy === "curated") {
@@ -1391,7 +1401,7 @@ const autoContextImpl = (
           continue;
         }
         const trial = [...selected, item];
-        const trialPage: Page<Engram> = {
+        const trialPage: Page<Note> = {
           items: trial,
           total: flat.length,
           offset: 0,
@@ -1435,7 +1445,7 @@ const autoContextImpl = (
       } else {
         for (const item of legacyWindow.items) {
           const trial = [...selected, item];
-          const trialPage: Page<Engram> = {
+          const trialPage: Page<Note> = {
             ...legacyWindow,
             items: trial,
             nextOffset: trial.length < flat.length ? trial.length : null,
@@ -1459,7 +1469,7 @@ const autoContextImpl = (
       }
       skippedBudget = legacyWindow.items.length - selected.length;
     }
-    const page: Page<Engram> = {
+    const page: Page<Note> = {
       items: selected,
       total: flat.length,
       offset: 0,
@@ -1551,13 +1561,13 @@ const autoContextImpl = (
  * omitted when the setting itself could not be read). Adapters inject
  * `text` verbatim when non-empty; nothing here should be logged.
  */
-export function autoContextOp(): Effect.Effect<OpResult, never, EngramStore | ConfigRepo>;
+export function autoContextOp(): Effect.Effect<OpResult, never, NoteStore | ConfigRepo>;
 export function autoContextOp(
   automatic: true,
-): Effect.Effect<AutomaticContextResult, never, EngramStore | ConfigRepo>;
+): Effect.Effect<AutomaticContextResult, never, NoteStore | ConfigRepo>;
 export function autoContextOp(
   automatic = false,
-): Effect.Effect<AutomaticContextResult, never, EngramStore | ConfigRepo> {
+): Effect.Effect<AutomaticContextResult, never, NoteStore | ConfigRepo> {
   return Effect.gen(function* () {
     const exit = yield* Effect.exit(autoContextImpl(automatic));
     if (Exit.isSuccess(exit)) return exit.value;

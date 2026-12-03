@@ -4,9 +4,9 @@
  * defaults; `--allow-secrets` is the explicit per-write override. */
 import { Effect, Option } from "effect";
 import chalk from "chalk";
-import { ConfigRepo, resolveSecretPolicy } from "@engram/core";
-import type { ConfigErrorUnion, ConfigRepoShape } from "@engram/core";
-import type { Scope, ScanEvaluation, ScanOptions } from "@engram/core";
+import { ConfigRepo, resolveSecretPolicy } from "@foretext/core";
+import type { ConfigErrorUnion, ConfigRepoShape } from "@foretext/core";
+import type { Scope, ScanEvaluation, ScanOptions } from "@foretext/core";
 import { out } from "./io.js";
 
 /** Resolve the effective scan options for one write. */

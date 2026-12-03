@@ -13,16 +13,16 @@ import os from "node:os";
 import path from "node:path";
 import {
   ConfigRepo,
-  EngramStore,
+  NoteStore,
   MainLive,
   slugify,
   stringifyFrontmatter,
   projectConfigPath,
-  projectEngramsDir,
-} from "@engram/core";
+  projectNotesDir,
+} from "@foretext/core";
 import { linksCommand } from "../src/commands/links.js";
 
-describe("engram links command", () => {
+describe("foretext links command", () => {
   let origCwd = "";
   let origHome: string | undefined;
   let tmp = "";
@@ -33,14 +33,14 @@ describe("engram links command", () => {
   beforeEach(() => {
     origCwd = process.cwd();
     origHome = process.env.HOME;
-    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-links-"));
-    home = fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-links-home-"));
-    fs.mkdirSync(projectEngramsDir(tmp), { recursive: true });
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-links-"));
+    home = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-links-home-"));
+    fs.mkdirSync(projectNotesDir(tmp), { recursive: true });
     fs.writeFileSync(
       projectConfigPath(tmp),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
     );
-    fs.mkdirSync(path.join(home, ".engram", "engrams"), { recursive: true });
+    fs.mkdirSync(path.join(home, ".foretext", "notes"), { recursive: true });
     process.chdir(tmp);
     process.env.HOME = home;
     outLines = [];
@@ -62,17 +62,17 @@ describe("engram links command", () => {
   });
 
   const output = (): string => outLines.join("\n");
-  const run = (eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo>): Promise<void> =>
+  const run = (eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo>): Promise<void> =>
     Effect.runPromise(Effect.provide(eff as never, MainLive)) as Promise<void>;
   const runFail = (
-    eff: Effect.Effect<unknown, unknown, EngramStore | ConfigRepo>,
+    eff: Effect.Effect<unknown, unknown, NoteStore | ConfigRepo>,
   ): Promise<{ _tag?: string; message?: string }> =>
     Effect.runPromise(Effect.provide(Effect.flip(eff) as never, MainLive)) as Promise<{
       _tag?: string;
       message?: string;
     }>;
 
-  const engramsDir = (): string => projectEngramsDir(tmp);
+  const notesDir = (): string => projectNotesDir(tmp);
 
   const seedEntry = (
     id: string,
@@ -81,7 +81,7 @@ describe("engram links command", () => {
   ): void => {
     const created = over.created ?? "2026-08-16T10:00:00.000Z";
     fs.writeFileSync(
-      path.join(engramsDir(), `${id}-${slugify(title)}.md`),
+      path.join(notesDir(), `${id}-${slugify(title)}.md`),
       stringifyFrontmatter(over.body ?? `Body of ${title}\n`, {
         id,
         title,
@@ -98,9 +98,9 @@ describe("engram links command", () => {
 
   const snapshotAll = (): string =>
     fs
-      .readdirSync(engramsDir())
+      .readdirSync(notesDir())
       .sort()
-      .map((f) => fs.readFileSync(path.join(engramsDir(), f), "utf8"))
+      .map((f) => fs.readFileSync(path.join(notesDir(), f), "utf8"))
       .join("\n%%%\n");
 
   it("related paginates direct lifecycle and explicit relations without changing links", async () => {
@@ -112,7 +112,7 @@ describe("engram links command", () => {
     await run(linksCommand("0001", { limit: 1 }, true));
     expect(output()).toContain("Related for 0001");
     expect(output()).toContain("[supersedes] 0002");
-    expect(output()).toContain("engram related 0001 --offset 1");
+    expect(output()).toContain("foretext related 0001 --offset 1");
     outLines = [];
     await run(linksCommand("0001", { offset: 1 }, true));
     expect(output()).toContain("[related] 0003");
@@ -198,7 +198,7 @@ describe("engram links command", () => {
 
     await run(linksCommand("0001", { scope: "project" }));
     expect(output()).toContain(
-      "(showing 1-10 of 12 - call engram links 0001 --scope project --offset 10 for more)",
+      "(showing 1-10 of 12 - call foretext links 0001 --scope project --offset 10 for more)",
     );
     const page1Rows = output()
       .split("\n")
@@ -211,7 +211,7 @@ describe("engram links command", () => {
       .split("\n")
       .filter((l) => /^  \d{4} note /.test(l));
     expect(page2Rows).toHaveLength(2);
-    expect(output()).not.toContain("call engram links");
+    expect(output()).not.toContain("call foretext links");
     const combined = [
       ...page1Rows.map((l) => l.trimStart().split(" ")[0]),
       ...page2Rows.map((l) => l.trimStart().split(" ")[0]),
@@ -235,7 +235,7 @@ describe("engram links command", () => {
     expect(page1).not.toContain("Outgoing");
     expect(page1).toContain("(list truncated to fit the size cap)");
     expect(page1).toContain(
-      "(showing 2-2 of 4 - call engram links 0001 --scope project --offset 2 --limit 3 for more)",
+      "(showing 2-2 of 4 - call foretext links 0001 --scope project --offset 2 --limit 3 for more)",
     );
 
     outLines = [];
@@ -243,7 +243,7 @@ describe("engram links command", () => {
     expect(output()).toContain("0011 note Backlink 0011");
     expect(output()).toContain("0012 note Backlink 0012");
     expect(output()).not.toContain("Outgoing");
-    expect(output()).not.toContain("call engram links");
+    expect(output()).not.toContain("call foretext links");
   });
 
   it("folds the warnings block into the cap on a near-cap page (F3)", async () => {
@@ -263,17 +263,17 @@ describe("engram links command", () => {
           ? [`related: [${related.map((r) => JSON.stringify(r)).join(", ")}]`]
           : []),
       ].join("\n");
-      fs.writeFileSync(path.join(engramsDir(), `${id}-wrong.md`), `---\n${fm}\n---\nBody\n`);
+      fs.writeFileSync(path.join(notesDir(), `${id}-wrong.md`), `---\n${fm}\n---\nBody\n`);
     };
     const related = Array.from({ length: 54 }, (_, i) => String(i + 2).padStart(4, "0"));
     wrongSlug("0001", "Entry 0001", related);
     for (const id of related) wrongSlug(id, "x".repeat(135));
-    fs.writeFileSync(path.join(engramsDir(), "broken.md"), "not frontmatter at all");
+    fs.writeFileSync(path.join(notesDir(), "broken.md"), "not frontmatter at all");
 
     await run(linksCommand("0001", { scope: "project", limit: 54 }));
     const page1 = output();
     expect(page1.length).toBeLessThanOrEqual(8192);
-    expect(page1).toContain("WARNING: Engram memory is incomplete");
+    expect(page1).toContain("WARNING: Foretext memory is incomplete");
     expect(page1).toContain("store diagnostic");
     expect(page1).toContain("--offset");
 
@@ -282,7 +282,7 @@ describe("engram links command", () => {
     await run(linksCommand("0001", { scope: "project", offset: next, limit: 54 }));
     expect(output().length).toBeLessThanOrEqual(8192);
     expect(output()).toContain("0055 note");
-    expect(output()).not.toContain("call engram links");
+    expect(output()).not.toContain("call foretext links");
   });
 
   it("rejects invalid numeric options before scanning", async () => {
@@ -312,15 +312,15 @@ describe("engram links command", () => {
 
   it("fails uniformly on scan failures and uninitialized project scope", async () => {
     seedEntry("0001", "Root");
-    fs.chmodSync(engramsDir(), 0o000);
+    fs.chmodSync(notesDir(), 0o000);
     try {
       const ioFailure = await runFail(linksCommand("0001", { scope: "project" }));
       expect(ioFailure.message).toBeDefined();
     } finally {
-      fs.chmodSync(engramsDir(), 0o755);
+      fs.chmodSync(notesDir(), 0o755);
     }
 
-    const empty = fs.mkdtempSync(path.join(os.tmpdir(), "engram-cli-links-empty-"));
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-cli-links-empty-"));
     process.chdir(empty);
     try {
       const degraded = await runFail(linksCommand("0001", { scope: "project" }));
@@ -341,13 +341,13 @@ describe("engram links command", () => {
     expect(out.length).toBeLessThanOrEqual(8192);
     expect(out).toContain("(list truncated to fit the size cap)");
     expect(out).toContain(
-      "(showing 1-1 of 2 - call engram links 0001 --scope project --offset 1 --limit 1 for more)",
+      "(showing 1-1 of 2 - call foretext links 0001 --scope project --offset 1 --limit 1 for more)",
     );
 
     outLines = [];
     await run(linksCommand("0001", { scope: "project", offset: 1, limit: 1 }));
     expect(output()).toContain("0003 note Small peer");
-    expect(output()).not.toContain("call engram links");
+    expect(output()).not.toContain("call foretext links");
   });
 
   it("keeps the no-footer truncated output within the hard cap (F1)", async () => {
@@ -367,7 +367,7 @@ describe("engram links command", () => {
     const out = output();
     expect(out.length).toBeLessThanOrEqual(8192);
     expect(out).toContain("(result truncated)");
-    expect(out).not.toContain("call engram links");
+    expect(out).not.toContain("call foretext links");
   });
 
   it("continues at the first hidden row when the cap cuts the page (P1a)", async () => {
@@ -384,7 +384,7 @@ describe("engram links command", () => {
     expect(page1.length).toBeLessThanOrEqual(8192);
     expect(page1).toContain("(list truncated to fit the size cap)");
     expect(page1).toContain(
-      "(showing 1-1 of 3 - call engram links 0001 --scope project --offset 1 --limit 2 for more)",
+      "(showing 1-1 of 3 - call foretext links 0001 --scope project --offset 1 --limit 2 for more)",
     );
 
     // Full reconstruction covers every row: page 2 starts at the hidden row.
@@ -392,7 +392,7 @@ describe("engram links command", () => {
     await run(linksCommand("0001", { scope: "project", offset: 1, limit: 2 }));
     expect(output()).toContain("0003 note Peer 0003");
     expect(output()).toContain("0004 note Peer 0004");
-    expect(output()).not.toContain("call engram links");
+    expect(output()).not.toContain("call foretext links");
   });
 
   it("never writes: files stay byte-identical across reads", async () => {

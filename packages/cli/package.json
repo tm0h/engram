@@ -13,7 +13,6 @@
     "context-engineering",
     "decisions",
     "effect",
-    "engram",
     "git-native",
     "knowledge",
     "llm",
@@ -33,7 +32,6 @@
     "url": "git+https://github.com/tm0h/foretext.git"
   },
   "bin": {
-    "engram": "dist/index.js",
     "foretext": "dist/index.js"
   },
   "files": [
@@ -50,7 +48,7 @@
   },
   "scripts": {
     "build": "vp pack",
-    "prepack": "node -e \"const fs=require('fs');fs.cpSync('../harnesses/src/pi/skills','skills',{recursive:true});fs.mkdirSync('claude-scaffold/bin',{recursive:true});fs.cpSync('../harnesses/claude/scaffold','claude-scaffold',{recursive:true});fs.cpSync('../harnesses/claude/bin/engram','claude-scaffold/bin/engram');fs.cpSync('../../README.md','README.md')\"",
+    "prepack": "node -e \"const fs=require('fs');for(const path of ['skills','claude-scaffold'])fs.rmSync(path,{recursive:true,force:true});fs.cpSync('../harnesses/src/pi/skills','skills',{recursive:true});fs.mkdirSync('claude-scaffold/bin',{recursive:true});fs.cpSync('../harnesses/claude/scaffold','claude-scaffold',{recursive:true});fs.cpSync('../harnesses/claude/bin/foretext','claude-scaffold/bin/foretext');fs.chmodSync('claude-scaffold/bin/foretext',0o755);fs.cpSync('../../README.md','README.md')\"",
     "dev": "tsx src/index.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json"
   },
@@ -62,8 +60,8 @@
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
-    "@engram/core": "workspace:*",
-    "@engram/harnesses": "workspace:*"
+    "@foretext/core": "workspace:*",
+    "@foretext/harnesses": "workspace:*"
   },
   "peerDependencies": {
     "@earendil-works/pi-ai": "*",

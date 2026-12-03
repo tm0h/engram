@@ -1,6 +1,6 @@
 /**
  * Store integrity diagnostics: the machine-facing result contract shared by
- * `EngramStore.scan` and the `engram check` command.
+ * `NoteStore.scan` and the `foretext check` command.
  *
  * Codes are a stable API: they stay concise and independent of the rendered
  * `message`/`hint` prose, so later checks (lifecycle schemas, link
@@ -9,9 +9,9 @@
  * check-failing errors from advisory warnings, and warnings cover more than
  * lifecycle conditions (see `related_not_found` / `related_ambiguous`).
  */
-import type { Engram, Scope } from "./domain.js";
+import type { Note, Scope } from "./domain.js";
 
-/** Every invalid store condition `engram check` can report. */
+/** Every invalid store condition `foretext check` can report. */
 export type StoreDiagnosticCode =
   /* frontmatter parsing and semantic validation (packages/core/src/frontmatter.ts) */
   | "frontmatter_missing"
@@ -114,7 +114,7 @@ export interface StoreScan {
   readonly directory: string;
   readonly filesChecked: number;
   /** Entries whose frontmatter passed validation (the `list()` view). */
-  readonly entries: ReadonlyArray<Engram>;
+  readonly entries: ReadonlyArray<Note>;
   /** Every detected defect, sorted by scope, absolute path, then code. */
   readonly diagnostics: ReadonlyArray<StoreDiagnostic>;
   /** Every id claimed by two or more candidate files, sorted by id. Feeds
@@ -136,9 +136,9 @@ export const compareDiagnostics = (a: StoreDiagnostic, b: StoreDiagnostic): numb
 
 /** The single bounded warning emitted when a read had to skip candidate
  * files: fail-open but loud. Its length is constant apart from the count;
- * no file list, no entry content. `engram list` prints it to stderr, and
+ * no file list, no entry content. `foretext list` prints it to stderr, and
  * context paths prepend it to their captured output. */
 export const incompleteMemoryWarning = (omittedFiles: number): string =>
-  `WARNING: Engram memory is incomplete. Skipped ${omittedFiles} unreadable or invalid ${
+  `WARNING: Foretext memory is incomplete. Skipped ${omittedFiles} unreadable or invalid ${
     omittedFiles === 1 ? "file" : "files"
-  }. Run \`engram check --scope all\` for exact paths and repair guidance.`;
+  }. Run \`foretext check --scope all\` for exact paths and repair guidance.`;

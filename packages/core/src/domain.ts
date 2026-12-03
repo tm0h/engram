@@ -1,11 +1,11 @@
 /**
- * Domain model for engram, defined with `effect/Schema`.
+ * Domain model for note, defined with `effect/Schema`.
  */
 import { Schema } from "effect";
 import { parseTimestamp } from "./util.js";
 
-/** The kind of thing an engram records. */
-export const EngramTypeSchema = Schema.Literals([
+/** The kind of thing a note records. */
+export const NoteTypeSchema = Schema.Literals([
   "decision",
   "fact",
   "preference",
@@ -13,9 +13,9 @@ export const EngramTypeSchema = Schema.Literals([
   "issue",
   "context",
 ]);
-export type EngramType = Schema.Schema.Type<typeof EngramTypeSchema>;
+export type NoteType = Schema.Schema.Type<typeof NoteTypeSchema>;
 
-export const ENGRAM_TYPES: ReadonlyArray<EngramType> = [
+export const NOTE_TYPES: ReadonlyArray<NoteType> = [
   "decision",
   "fact",
   "preference",
@@ -24,7 +24,7 @@ export const ENGRAM_TYPES: ReadonlyArray<EngramType> = [
   "context",
 ];
 
-/** Where an engram lives. */
+/** Where a note lives. */
 export const ScopeSchema = Schema.Literals(["personal", "project"]);
 export type Scope = Schema.Schema.Type<typeof ScopeSchema>;
 
@@ -35,8 +35,8 @@ export type Scope = Schema.Schema.Type<typeof ScopeSchema>;
 export const StatusSchema = Schema.Literals(["active", "superseded", "archived"]);
 export type Status = Schema.Schema.Type<typeof StatusSchema>;
 
-/** Valid `status` values (mirrors the ENGRAM_TYPES pattern). */
-export const ENGRAM_STATUSES: ReadonlyArray<Status> = ["active", "superseded", "archived"];
+/** Valid `status` values (mirrors the NOTE_TYPES pattern). */
+export const NOTE_STATUSES: ReadonlyArray<Status> = ["active", "superseded", "archived"];
 
 /** Shape of the evidence a memory came from. Describes evidence shape only;
  * it never establishes truth or authority. */
@@ -49,7 +49,7 @@ export const SourceTypeSchema = Schema.Literals([
 ]);
 export type SourceType = Schema.Schema.Type<typeof SourceTypeSchema>;
 
-/** Valid `sourceType` values (mirrors the ENGRAM_TYPES pattern). */
+/** Valid `sourceType` values (mirrors the NOTE_TYPES pattern). */
 export const SOURCE_TYPES: ReadonlyArray<SourceType> = [
   "conversation",
   "file",
@@ -58,16 +58,16 @@ export const SOURCE_TYPES: ReadonlyArray<SourceType> = [
   "other",
 ];
 
-/** Raw frontmatter as read from an engram Markdown file.
+/** Raw frontmatter as read from a note Markdown file.
  *
  * `id`: ULID-style (26 lowercase base32 chars — see `newId`) for new
- * engrams; legacy 4-digit numeric ids ("0001") remain valid. Both are
+ * notes; legacy 4-digit numeric ids ("0001") remain valid. Both are
  * unique-per-store by contract; duplicates are a repairable defect
- * (see `EngramStore.dedupe`). */
+ * (see `NoteStore.dedupe`). */
 export const FrontmatterSchema = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
-  type: EngramTypeSchema,
+  type: NoteTypeSchema,
   tags: Schema.Array(Schema.String),
   scope: ScopeSchema,
   created: Schema.String,
@@ -103,11 +103,11 @@ export const FrontmatterSchema = Schema.Struct({
 });
 export type Frontmatter = Schema.Schema.Type<typeof FrontmatterSchema>;
 
-/** A fully-parsed engram entry. */
-export interface Engram {
+/** A fully-parsed note entry. */
+export interface Note {
   readonly id: string;
   readonly title: string;
-  readonly type: EngramType;
+  readonly type: NoteType;
   readonly tags: ReadonlyArray<string>;
   readonly scope: Scope;
   readonly created: string;
@@ -134,9 +134,9 @@ export interface Engram {
   readonly sourceType?: SourceType | undefined;
   readonly sourceRef?: string | undefined;
   /* ENG-41: effective entry format version (1 when the file has no
-   * schemaVersion key). Required: every Engram construction site must
+   * schemaVersion key). Required: every Note construction site must
    * normalize, so no read path can leak an undefined version. Kept out of
-   * EngramInput and EngramPatch: users and harnesses cannot select or
+   * NoteInput and NotePatch: users and harnesses cannot select or
    * mutate format versions through add/edit. */
   readonly schemaVersion: number;
   readonly body: string;
@@ -149,9 +149,9 @@ export interface Engram {
   readonly metadata?: Readonly<Record<string, unknown>> | undefined;
 }
 
-export interface EngramInput {
+export interface NoteInput {
   readonly title: string;
-  readonly type: EngramType;
+  readonly type: NoteType;
   readonly tags: ReadonlyArray<string>;
   readonly body: string;
   readonly pinned: boolean;
@@ -173,7 +173,7 @@ export interface EngramInput {
   readonly sourceRef?: string | undefined;
 }
 
-/** Partial changes to an existing engram (see EngramStore.update).
+/** Partial changes to an existing note (see NoteStore.update).
  * For lifecycle fields there are three states: undefined keeps the current
  * value, null clears the field (it becomes absent, never serialized), and
  * a concrete value replaces it. Non-lifecycle fields keep the simpler
@@ -184,9 +184,9 @@ export interface EngramInput {
  * list, `null` clears it (the YAML key disappears, never serialized), and
  * an array replaces the whole list in its supplied order (an explicitly
  * empty array is a concrete empty list, distinct from clearing). */
-export interface EngramPatch {
+export interface NotePatch {
   readonly title?: string;
-  readonly type?: EngramType;
+  readonly type?: NoteType;
   readonly tags?: ReadonlyArray<string>;
   readonly body?: string;
   readonly pinned?: boolean;
@@ -210,19 +210,16 @@ export interface EngramPatch {
 /* Effective lifecycle status                                          */
 /* ------------------------------------------------------------------ */
 
-/** ENG-17: time-derived activity of one engram. Inactive iff an explicit
+/** ENG-17: time-derived activity of one note. Inactive iff an explicit
  * status says so (`superseded`/`archived`) OR `expires` is set and has
  * passed. The boundary is inclusive (`expires <= nowMs`), matching
  * `lifecycleDiagnostics`. `reviewAfter` is attention-only and never affects
  * activity; a missing or unparseable `expires` never deactivates (entry
  * validation reports bad values). Time-expiry does not change status
  * metadata — `expired` is deliberately not a status. Pure function. */
-export const effectiveStatus = (
-  engram: Engram,
-  nowMs: number = Date.now(),
-): "active" | "inactive" => {
-  if (engram.status === "superseded" || engram.status === "archived") return "inactive";
-  const expiresMs = engram.expires === undefined ? undefined : parseTimestamp(engram.expires);
+export const effectiveStatus = (note: Note, nowMs: number = Date.now()): "active" | "inactive" => {
+  if (note.status === "superseded" || note.status === "archived") return "inactive";
+  const expiresMs = note.expires === undefined ? undefined : parseTimestamp(note.expires);
   if (expiresMs !== undefined && expiresMs <= nowMs) return "inactive";
   return "active";
 };
@@ -253,7 +250,7 @@ export const DEFAULT_PERSONAL_SECRET_SCAN: SecretPolicy = "warn";
 export const ProjectConfigSchema = Schema.Struct({
   version: Schema.Number,
   tracked: Schema.Boolean,
-  defaultType: EngramTypeSchema,
+  defaultType: NoteTypeSchema,
   author: Schema.optional(Schema.String),
   /** ENG-15: scan policy for project writes. Defaults to block. */
   secretScan: Schema.optional(SecretPolicySchema),
@@ -268,7 +265,7 @@ export type AutoContextToggle = Schema.Schema.Type<typeof AutoContextToggleSchem
 export const AutoContextScopeSchema = Schema.Literals(["project", "personal", "both"]);
 export type AutoContextScope = Schema.Schema.Type<typeof AutoContextScopeSchema>;
 
-/** Valid `autoContextScope` values (mirrors the ENGRAM_TYPES pattern). */
+/** Valid `autoContextScope` values (mirrors the NOTE_TYPES pattern). */
 export const AUTO_CONTEXT_SCOPES: ReadonlyArray<AutoContextScope> = ["project", "personal", "both"];
 
 /** How many entries the automatic startup digest includes (global user setting). */

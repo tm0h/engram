@@ -7,7 +7,7 @@
  *
  *   <corpusDir>/
  *     manifest.json      corpus-level versioning and defaults
- *     engrams/*.md       fixture engrams (same format as store entries)
+ *     notes/*.md       fixture notes (same format as store entries)
  *     cases/*.json       labeled retrieval cases
  *
  * Design constraints:
@@ -18,20 +18,20 @@
  *   Temporal cases carry a fixed `now`; the manifest carries `defaultNow`.
  * - The loader takes an explicit corpus directory argument. No cwd
  *   dependence, no project-root discovery.
- * - Consumed through the `@engram/core/corpus` subpath export so nothing
+ * - Consumed through the `@foretext/core/corpus` subpath export so nothing
  *   here can land in the CLI bundle.
  *
- * Evaluation is pinned by `evaluateCase`: filter fixture engrams to the
- * case scope, then call `searchEngrams` with the case's fixed parameters.
+ * Evaluation is pinned by `evaluateCase`: filter fixture notes to the
+ * case scope, then call `searchNotes` with the case's fixed parameters.
  * The README states the same procedure in prose; this function is the
  * executable form.
  */
 import * as fs from "node:fs";
 import * as path from "node:path";
-import type { Engram, Scope } from "./domain.js";
+import type { Note, Scope } from "./domain.js";
 import { SUPPORTED_ENTRY_SCHEMA_VERSION } from "./domain.js";
 import { validateEntry } from "./frontmatter.js";
-import { searchEngrams, type SearchResult } from "./search.js";
+import { searchNotes, type SearchResult } from "./search.js";
 import { isValidId, parseEntryFilename, parseTimestamp, slugify } from "./util.js";
 
 /** The only corpus `schemaVersion` this loader understands. Manifests with
@@ -75,7 +75,7 @@ export const CORPUS_QUOTAS: Readonly<Record<CorpusCategory, number>> = {
 /** Sum of the binding per-category quotas: the corpus total floor. */
 export const CORPUS_QUOTA_TOTAL = CORPUS_CATEGORIES.reduce((sum, c) => sum + CORPUS_QUOTAS[c], 0);
 
-/** Case scopes mirror engram scopes. */
+/** Case scopes mirror note scopes. */
 export type CorpusScope = Scope;
 
 /** Corpus-level versioning and defaults (see `corpus/manifest.json`). */
@@ -133,10 +133,10 @@ export interface CorpusIssue {
   readonly message: string;
 }
 
-/** A fixture engram plus the file it came from. */
-export interface CorpusEngramRecord {
-  readonly engram: Engram;
-  /** Fixture file name relative to the corpus `engrams/` directory. */
+/** A fixture note plus the file it came from. */
+export interface CorpusNoteRecord {
+  readonly note: Note;
+  /** Fixture file name relative to the corpus `notes/` directory. */
   readonly file: string;
 }
 
@@ -146,8 +146,8 @@ export interface CorpusEngramRecord {
 export interface LoadedCorpus {
   /** Undefined only when manifest.json is missing or unparsable. */
   readonly manifest: CorpusManifest | undefined;
-  /** Sorted by engram id. */
-  readonly engrams: ReadonlyArray<CorpusEngramRecord>;
+  /** Sorted by note id. */
+  readonly notes: ReadonlyArray<CorpusNoteRecord>;
   /** Sorted by case id. */
   readonly cases: ReadonlyArray<CorpusCase>;
   /** Every defect found, in stable order. */
@@ -427,17 +427,17 @@ export const loadCorpus = (corpusDir: string): LoadedCorpus => {
     }
   }
 
-  /* Engram fixtures: same entry validation the store scan uses
+  /* Note fixtures: same entry validation the store scan uses
    * (validateEntry), plus the store's cross-file checks: filename shape,
    * filename-id agreement, slug agreement, duplicate ids, dangling
    * supersedes. Per-file I/O errors land in `issues` like every other
    * defect instead of aborting the load. */
-  const engramsDir = path.join(corpusDir, "engrams");
-  const engramNames = sortedNames(engramsDir, ".md", (message) => issue("engrams/", message));
-  const byId = new Map<string, CorpusEngramRecord[]>();
-  const engrams: CorpusEngramRecord[] = [];
-  for (const name of engramNames) {
-    const file = path.join(engramsDir, name);
+  const notesDir = path.join(corpusDir, "notes");
+  const noteNames = sortedNames(notesDir, ".md", (message) => issue("notes/", message));
+  const byId = new Map<string, CorpusNoteRecord[]>();
+  const notes: CorpusNoteRecord[] = [];
+  for (const name of noteNames) {
+    const file = path.join(notesDir, name);
     let raw: string;
     try {
       raw = fs.readFileSync(file, "utf8");
@@ -469,7 +469,7 @@ export const loadCorpus = (corpusDir: string): LoadedCorpus => {
 
     if (validated.frontmatter === undefined) continue;
     const fm = validated.frontmatter;
-    const engram: Engram = {
+    const note: Note = {
       id: fm.id,
       title: fm.title,
       type: fm.type,
@@ -493,8 +493,8 @@ export const loadCorpus = (corpusDir: string): LoadedCorpus => {
       body: validated.content,
       path: file,
     };
-    const record: CorpusEngramRecord = { engram, file: name };
-    engrams.push(record);
+    const record: CorpusNoteRecord = { note, file: name };
+    notes.push(record);
     const claimants = byId.get(fm.id) ?? [];
     claimants.push(record);
     byId.set(fm.id, claimants);
@@ -507,15 +507,12 @@ export const loadCorpus = (corpusDir: string): LoadedCorpus => {
       );
     }
   }
-  for (const { engram } of engrams) {
-    if (engram.supersedes !== undefined && !byId.has(engram.supersedes)) {
-      issue(
-        engram.id,
-        `dangling_supersedes: ${engram.id} supersedes missing id ${engram.supersedes}`,
-      );
+  for (const { note } of notes) {
+    if (note.supersedes !== undefined && !byId.has(note.supersedes)) {
+      issue(note.id, `dangling_supersedes: ${note.id} supersedes missing id ${note.supersedes}`);
     }
   }
-  engrams.sort((a, b) => a.engram.id.localeCompare(b.engram.id));
+  notes.sort((a, b) => a.note.id.localeCompare(b.note.id));
 
   /* Cases. */
   const casesDir = path.join(corpusDir, "cases");
@@ -589,11 +586,11 @@ export const loadCorpus = (corpusDir: string): LoadedCorpus => {
   }
 
   /* Every referenced id must resolve to a fixture in the same scope. */
-  const scopeById = new Map(engrams.map((e) => [e.engram.id, e.engram.scope]));
+  const scopeById = new Map(notes.map((e) => [e.note.id, e.note.scope]));
   for (const c of cases) {
     for (const id of [...c.requiredIds, ...c.supportingIds, ...c.forbiddenIds]) {
       if (!byId.has(id)) {
-        issue(c.id, `unresolved id: ${id} does not match any fixture engram`);
+        issue(c.id, `unresolved id: ${id} does not match any fixture note`);
       } else if (scopeById.get(id) !== c.scope) {
         issue(
           c.id,
@@ -617,7 +614,7 @@ export const loadCorpus = (corpusDir: string): LoadedCorpus => {
   }
 
   issues.sort((a, b) => a.file.localeCompare(b.file) || a.message.localeCompare(b.message));
-  return { manifest, engrams, cases, issues };
+  return { manifest, notes, cases, issues };
 };
 
 /* ------------------------------------------------------------------ */
@@ -643,8 +640,8 @@ export const resolveCaseNowMs = (
  * The pinned evaluation procedure, executable form (see
  * `corpus/README.md`, "Evaluation procedure"):
  *
- *   1. filter the corpus engrams to the case's scope;
- *   2. call searchEngrams(scoped, case.query, case.limit (default: no
+ *   1. filter the corpus notes to the case's scope;
+ *   2. call searchNotes(scoped, case.query, case.limit (default: no
  *      limit), { includeInactive: case.includeInactive (default: false),
  *      now: epochMs(case.now || manifest.defaultNow) }).
  *
@@ -658,21 +655,21 @@ export const resolveCaseNowMs = (
  * results at all.
  */
 export const evaluateCase = (
-  engrams: ReadonlyArray<Engram>,
+  notes: ReadonlyArray<Note>,
   c: CorpusCase,
   defaultNowMs?: number,
 ): SearchResult[] => {
-  const scoped = engrams.filter((e) => e.scope === c.scope);
+  const scoped = notes.filter((e) => e.scope === c.scope);
   const nowMs = resolveCaseNowMs(c, undefined) ?? defaultNowMs;
   if (nowMs === undefined) {
     throw new Error(`case ${c.id} has no fixed timestamp; refusing to read the wall clock`);
   }
-  return searchEngrams(scoped, c.query, c.limit, {
+  return searchNotes(scoped, c.query, c.limit, {
     includeInactive: c.includeInactive ?? false,
     now: nowMs,
   });
 };
 
-/** True when the id shape matches an engram id (legacy 4-digit or 26-char
+/** True when the id shape matches a note id (legacy 4-digit or 26-char
  * base32). Re-exported shape check used by fixture filename rules. */
-export const isEngramId = isValidId;
+export const isNoteId = isValidId;

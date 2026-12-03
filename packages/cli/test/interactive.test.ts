@@ -1,6 +1,6 @@
 /**
- * Pure editor-document helpers used by the $EDITOR flow of `engram add`
- * and `engram edit` (ENG-13): template rendering and parsing are tested
+ * Pure editor-document helpers used by the $EDITOR flow of `foretext add`
+ * and `foretext edit` (ENG-13): template rendering and parsing are tested
  * here without spawning a real editor.
  */
 import { describe, it, expect } from "vite-plus/test";

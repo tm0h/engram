@@ -1,5 +1,5 @@
 /**
- * Process-level `engram check` behavior: command Effect tests cannot prove
+ * Process-level `foretext check` behavior: command Effect tests cannot prove
  * process exit codes, so this suite shells out to the CLI entry point via
  * tsx (no dist build needed, so it cannot race the packaging suite's build).
  * Skips when spawning is blocked, like packaging.test.ts.
@@ -50,14 +50,14 @@ const runCli = (args: ReadonlyArray<string>, cwd: string, home: string): CliResu
   }
 };
 
-describe("engram check (process level)", () => {
+describe("foretext check (process level)", () => {
   let tmp = "";
   let home = "";
 
   beforeAll(() => {
     if (!spawnOk) return;
-    tmp = mkdtempSync(join(tmpdir(), "engram-proc-"));
-    home = mkdtempSync(join(tmpdir(), "engram-proc-home-"));
+    tmp = mkdtempSync(join(tmpdir(), "foretext-proc-"));
+    home = mkdtempSync(join(tmpdir(), "foretext-proc-home-"));
   });
   afterAll(() => {
     if (tmp) rmSync(tmp, { recursive: true, force: true });
@@ -66,9 +66,9 @@ describe("engram check (process level)", () => {
 
   const freshProject = (name = "proj"): string => {
     const proj = join(tmp, name);
-    mkdirSync(join(proj, ".engram", "engrams"), { recursive: true });
+    mkdirSync(join(proj, ".foretext", "notes"), { recursive: true });
     writeFileSync(
-      join(proj, ".engram", "config.json"),
+      join(proj, ".foretext", "config.json"),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
     );
     return proj;
@@ -92,7 +92,7 @@ describe("engram check (process level)", () => {
   it("search dispatches JSON/explain flags and validates complete numeric arguments", (ctx) => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject("search-proj");
-    writeFileSync(join(proj, ".engram", "engrams", "0001-auth.md"), fm("0001", "Auth"));
+    writeFileSync(join(proj, ".foretext", "notes", "0001-auth.md"), fm("0001", "Auth"));
     const result = runCli(
       ["search", "auth", "--json", "--explain", "--limit", "1", "--offset", "0"],
       proj,
@@ -120,7 +120,7 @@ describe("engram check (process level)", () => {
   it("a clean store exits 0", (ctx) => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject();
-    writeFileSync(join(proj, ".engram", "engrams", "0001-fine.md"), fm("0001", "Fine"));
+    writeFileSync(join(proj, ".foretext", "notes", "0001-fine.md"), fm("0001", "Fine"));
     const r = runCli(["check"], proj, home);
     expect(r.status).toBe(0);
     expect(r.stdout).toContain("no problems found");
@@ -130,7 +130,7 @@ describe("engram check (process level)", () => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject();
     writeFileSync(
-      join(proj, ".engram", "engrams", "0002-broken.md"),
+      join(proj, ".foretext", "notes", "0002-broken.md"),
       "---\ntitle: [unclosed\n---\n",
     );
     const r = runCli(["check"], proj, home);
@@ -142,7 +142,7 @@ describe("engram check (process level)", () => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject();
     writeFileSync(
-      join(proj, ".engram", "engrams", "0002-broken.md"),
+      join(proj, ".foretext", "notes", "0002-broken.md"),
       "---\ntitle: [unclosed\n---\n",
     );
     const r = runCli(["check", "--json"], proj, home);
@@ -162,7 +162,7 @@ describe("engram check (process level)", () => {
     expect(r.status).toBe(1);
     // human report on stdout carries the exact reason and init guidance...
     expect(r.stdout).toContain("project: could not be checked");
-    expect(r.stdout).toContain("engram init");
+    expect(r.stdout).toContain("foretext init");
     // ...and the concise summary goes to stderr
     expect(r.stderr).toContain("project scope could not be checked");
   });
@@ -182,7 +182,7 @@ describe("engram check (process level)", () => {
     expect(doc.scopes).toEqual([]);
     expect(doc.uncheckableScopes).toHaveLength(1);
     expect(doc.uncheckableScopes[0].scope).toBe("project");
-    expect(doc.uncheckableScopes[0].hint).toContain("engram init");
+    expect(doc.uncheckableScopes[0].hint).toContain("foretext init");
   });
 
   it("all outside a project exits 1 with the unchecked scope structured in json", (ctx) => {
@@ -204,7 +204,7 @@ describe("engram check (process level)", () => {
   it("an unlistable store directory exits 1 with parseable json stdout", (ctx) => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject();
-    const dir = join(proj, ".engram", "engrams");
+    const dir = join(proj, ".foretext", "notes");
     chmodSync(dir, 0o000);
     try {
       // chmod is unreliable under elevated permissions: probe and skip if it
@@ -235,14 +235,14 @@ describe("engram check (process level)", () => {
   it("a project discovery failure exits 1 with parseable json stdout", (ctx) => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject();
-    const engramDir = join(proj, ".engram");
-    chmodSync(engramDir, 0o000);
+    const noteDir = join(proj, ".foretext");
+    chmodSync(noteDir, 0o000);
     try {
       // stat through the blocked directory is the discovery probe: skip when
       // elevated permissions made the chmod ineffective
       try {
-        readdirSync(engramDir);
-        chmodSync(engramDir, 0o755);
+        readdirSync(noteDir);
+        chmodSync(noteDir, 0o755);
         ctx.skip();
         return;
       } catch {
@@ -259,21 +259,21 @@ describe("engram check (process level)", () => {
       expect(doc.uncheckableScopes[0].scope).toBe("project");
       expect(doc.uncheckableScopes[0].message).toContain("could not locate the project root");
     } finally {
-      chmodSync(engramDir, 0o755);
+      chmodSync(noteDir, 0o755);
     }
   });
 });
 
 /* ---------------- ENG-13 lifecycle flag wiring (process level) ---------------- */
 
-describe("engram add/edit lifecycle flags (process level)", () => {
+describe("foretext add/edit lifecycle flags (process level)", () => {
   let tmp = "";
   let home = "";
 
   beforeAll(() => {
     if (!spawnOk) return;
-    tmp = mkdtempSync(join(tmpdir(), "engram-proc-life-"));
-    home = mkdtempSync(join(tmpdir(), "engram-proc-life-home-"));
+    tmp = mkdtempSync(join(tmpdir(), "foretext-proc-life-"));
+    home = mkdtempSync(join(tmpdir(), "foretext-proc-life-home-"));
   });
   afterAll(() => {
     if (tmp) rmSync(tmp, { recursive: true, force: true });
@@ -284,15 +284,15 @@ describe("engram add/edit lifecycle flags (process level)", () => {
   const freshProject = (): string => {
     projSeq += 1;
     const proj = join(tmp, `proj-${projSeq}`);
-    mkdirSync(join(proj, ".engram", "engrams"), { recursive: true });
+    mkdirSync(join(proj, ".foretext", "notes"), { recursive: true });
     writeFileSync(
-      join(proj, ".engram", "config.json"),
+      join(proj, ".foretext", "config.json"),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
     );
     return proj;
   };
   const entryFile = (proj: string, needle?: string): string => {
-    const dir = join(proj, ".engram", "engrams");
+    const dir = join(proj, ".foretext", "notes");
     const name = readdirSync(dir)
       .filter((f) => f.endsWith(".md"))
       .find((f) => {
@@ -308,7 +308,7 @@ describe("engram add/edit lifecycle flags (process level)", () => {
     const proj = freshProject();
     // a legacy entry to supersede
     writeFileSync(
-      join(proj, ".engram", "engrams", "0001-legacy.md"),
+      join(proj, ".foretext", "notes", "0001-legacy.md"),
       '---\nid: "0001"\ntitle: Legacy\ntype: note\ntags: []\nscope: project\ncreated: 2025-08-15T10:00:00.000Z\nupdated: 2025-08-15T11:00:00.000Z\n---\nB\n',
     );
     const r = runCli(
@@ -347,12 +347,12 @@ describe("engram add/edit lifecycle flags (process level)", () => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject();
     writeFileSync(
-      join(proj, ".engram", "engrams", "0001-edit-me.md"),
+      join(proj, ".foretext", "notes", "0001-edit-me.md"),
       '---\nid: "0001"\ntitle: Edit me\ntype: note\ntags: []\nscope: project\ncreated: 2025-08-15T10:00:00.000Z\nupdated: 2025-08-15T11:00:00.000Z\n---\nB\n',
     );
     // ENG-17 R5: the supersedes target must exist and be active
     writeFileSync(
-      join(proj, ".engram", "engrams", "0002-target.md"),
+      join(proj, ".foretext", "notes", "0002-target.md"),
       '---\nid: "0002"\ntitle: Target\ntype: note\ntags: []\nscope: project\ncreated: 2025-08-15T10:00:00.000Z\nupdated: 2025-08-15T11:00:00.000Z\n---\nB\n',
     );
     // set all six via kebab-case flags
@@ -420,7 +420,7 @@ describe("engram add/edit lifecycle flags (process level)", () => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject();
     writeFileSync(
-      join(proj, ".engram", "engrams", "0001-conflict.md"),
+      join(proj, ".foretext", "notes", "0001-conflict.md"),
       '---\nid: "0001"\ntitle: Conflict\ntype: note\ntags: []\nscope: project\ncreated: 2025-08-15T10:00:00.000Z\nupdated: 2025-08-15T11:00:00.000Z\n---\nB\n',
     );
     const file = entryFile(proj);
@@ -432,14 +432,14 @@ describe("engram add/edit lifecycle flags (process level)", () => {
   });
 });
 
-describe("engram add/edit secret scan (process level, ENG-15)", () => {
+describe("foretext add/edit secret scan (process level, ENG-15)", () => {
   let tmp = "";
   let home = "";
 
   beforeAll(() => {
     if (!spawnOk) return;
-    tmp = mkdtempSync(join(tmpdir(), "engram-proc-scan-"));
-    home = mkdtempSync(join(tmpdir(), "engram-proc-scan-home-"));
+    tmp = mkdtempSync(join(tmpdir(), "foretext-proc-scan-"));
+    home = mkdtempSync(join(tmpdir(), "foretext-proc-scan-home-"));
   });
   afterAll(() => {
     if (tmp) rmSync(tmp, { recursive: true, force: true });
@@ -450,9 +450,9 @@ describe("engram add/edit secret scan (process level, ENG-15)", () => {
   const freshProject = (): string => {
     projSeq += 1;
     const proj = join(tmp, `proj-${projSeq}`);
-    mkdirSync(join(proj, ".engram", "engrams"), { recursive: true });
+    mkdirSync(join(proj, ".foretext", "notes"), { recursive: true });
     writeFileSync(
-      join(proj, ".engram", "config.json"),
+      join(proj, ".foretext", "config.json"),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
     );
     return proj;
@@ -470,7 +470,7 @@ describe("engram add/edit secret scan (process level, ENG-15)", () => {
     expect(r.stderr).toContain("secret scanner");
     expect(r.stderr).toContain("SEC-CRED-ASSIGNMENT");
     expect(r.stderr).not.toContain(SECRET);
-    expect(readdirSync(join(proj, ".engram", "engrams"))).toEqual([]);
+    expect(readdirSync(join(proj, ".foretext", "notes"))).toEqual([]);
   });
 
   it("add --allow-secrets exits 0, writes the entry, and prints the bypass notice on stdout", (ctx) => {
@@ -482,7 +482,7 @@ describe("engram add/edit secret scan (process level, ENG-15)", () => {
     expect(r.stdout).toContain("SEC-CRED-ASSIGNMENT");
     expect(r.stdout).not.toContain(SECRET);
     expect(r.stderr).toBe("");
-    expect(readdirSync(join(proj, ".engram", "engrams"))).toHaveLength(1);
+    expect(readdirSync(join(proj, ".foretext", "notes"))).toHaveLength(1);
   });
 
   it("personal add warns by default and exits 0", (ctx) => {
@@ -508,10 +508,10 @@ describe("engram add/edit secret scan (process level, ENG-15)", () => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject();
     writeFileSync(
-      join(proj, ".engram", "engrams", "0001-clean.md"),
+      join(proj, ".foretext", "notes", "0001-clean.md"),
       '---\nid: "0001"\ntitle: Clean\ntype: note\ntags: []\nscope: project\ncreated: 2025-08-15T10:00:00.000Z\nupdated: 2025-08-15T11:00:00.000Z\n---\nB\n',
     );
-    const file = join(proj, ".engram", "engrams", "0001-clean.md");
+    const file = join(proj, ".foretext", "notes", "0001-clean.md");
     const before = readFileSync(file, "utf8");
     const r = runCli(["edit", "0001", SECRET_BODY], proj, home);
     expect(r.status).toBe(1);
@@ -521,14 +521,14 @@ describe("engram add/edit secret scan (process level, ENG-15)", () => {
   });
 });
 
-describe("engram add/edit related flags (process level, ENG-42)", () => {
+describe("foretext add/edit related flags (process level, ENG-42)", () => {
   let tmp = "";
   let home = "";
 
   beforeAll(() => {
     if (!spawnOk) return;
-    tmp = mkdtempSync(join(tmpdir(), "engram-proc-related-"));
-    home = mkdtempSync(join(tmpdir(), "engram-proc-related-home-"));
+    tmp = mkdtempSync(join(tmpdir(), "foretext-proc-related-"));
+    home = mkdtempSync(join(tmpdir(), "foretext-proc-related-home-"));
   });
   afterAll(() => {
     if (tmp) rmSync(tmp, { recursive: true, force: true });
@@ -539,9 +539,9 @@ describe("engram add/edit related flags (process level, ENG-42)", () => {
   const freshProject = (): string => {
     projSeq += 1;
     const proj = join(tmp, `proj-${projSeq}`);
-    mkdirSync(join(proj, ".engram", "engrams"), { recursive: true });
+    mkdirSync(join(proj, ".foretext", "notes"), { recursive: true });
     writeFileSync(
-      join(proj, ".engram", "config.json"),
+      join(proj, ".foretext", "config.json"),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
     );
     return proj;
@@ -561,7 +561,7 @@ describe("engram add/edit related flags (process level, ENG-42)", () => {
       "",
     ].join("\n");
   const entryRaw = (proj: string, needle: string): string => {
-    const dir = join(proj, ".engram", "engrams");
+    const dir = join(proj, ".foretext", "notes");
     const name = readdirSync(dir)
       .filter((f) => f.endsWith(".md"))
       .find((f) => readFileSync(join(dir, f), "utf8").includes(needle));
@@ -591,15 +591,15 @@ describe("engram add/edit related flags (process level, ENG-42)", () => {
     const r = runCli(["add", "--title", "Bad", "--related", "0001,,0002", "body"], proj, home);
     expect(r.status).not.toBe(0);
     expect(`${r.stderr}${r.stdout}`).toContain("--related");
-    expect(readdirSync(join(proj, ".engram", "engrams"))).toHaveLength(0);
+    expect(readdirSync(join(proj, ".foretext", "notes"))).toHaveLength(0);
   });
 
   it("edit --related replaces, omission preserves, and --clear-related omits the key", (ctx) => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject();
-    writeFileSync(join(proj, ".engram", "engrams", "0001-linked.md"), fm("0001", "Linked"));
-    writeFileSync(join(proj, ".engram", "engrams", "0002-target.md"), fm("0002", "Target"));
-    writeFileSync(join(proj, ".engram", "engrams", "0003-other.md"), fm("0003", "Other"));
+    writeFileSync(join(proj, ".foretext", "notes", "0001-linked.md"), fm("0001", "Linked"));
+    writeFileSync(join(proj, ".foretext", "notes", "0002-target.md"), fm("0002", "Target"));
+    writeFileSync(join(proj, ".foretext", "notes", "0003-other.md"), fm("0003", "Other"));
 
     const set = runCli(["edit", "0001", "--related", "0002"], proj, home);
     expect(set.status).toBe(0);
@@ -622,7 +622,7 @@ describe("engram add/edit related flags (process level, ENG-42)", () => {
   it("edit --related rejects a bare prefix and a self-link without mutation", (ctx) => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject();
-    writeFileSync(join(proj, ".engram", "engrams", "0001-linked.md"), fm("0001", "Linked"));
+    writeFileSync(join(proj, ".foretext", "notes", "0001-linked.md"), fm("0001", "Linked"));
     const before = entryRaw(proj, "Linked");
 
     const prefix = runCli(["edit", "0001", "--related", "00"], proj, home);
@@ -648,7 +648,7 @@ describe("engram add/edit related flags (process level, ENG-42)", () => {
   it("a dangling relation is a warning-only check: --json exits 0 with related_not_found", (ctx) => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject();
-    writeFileSync(join(proj, ".engram", "engrams", "0001-linked.md"), fm("0001", "Linked"));
+    writeFileSync(join(proj, ".foretext", "notes", "0001-linked.md"), fm("0001", "Linked"));
     const set = runCli(["edit", "0001", "--related", "0099"], proj, home);
     expect(set.status).toBe(0);
 
@@ -665,14 +665,14 @@ describe("engram add/edit related flags (process level, ENG-42)", () => {
   });
 });
 
-describe("engram check relation exit codes (process level, ENG-44)", () => {
+describe("foretext check relation exit codes (process level, ENG-44)", () => {
   let tmp = "";
   let home = "";
 
   beforeAll(() => {
     if (!spawnOk) return;
-    tmp = mkdtempSync(join(tmpdir(), "engram-proc-eng44-"));
-    home = mkdtempSync(join(tmpdir(), "engram-proc-eng44-home-"));
+    tmp = mkdtempSync(join(tmpdir(), "foretext-proc-eng44-"));
+    home = mkdtempSync(join(tmpdir(), "foretext-proc-eng44-home-"));
   });
   afterAll(() => {
     if (tmp) rmSync(tmp, { recursive: true, force: true });
@@ -683,9 +683,9 @@ describe("engram check relation exit codes (process level, ENG-44)", () => {
   const freshProject = (): string => {
     projSeq += 1;
     const proj = join(tmp, "proj-" + String(projSeq));
-    mkdirSync(join(proj, ".engram", "engrams"), { recursive: true });
+    mkdirSync(join(proj, ".foretext", "notes"), { recursive: true });
     writeFileSync(
-      join(proj, ".engram", "config.json"),
+      join(proj, ".foretext", "config.json"),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
     );
     return proj;
@@ -693,7 +693,7 @@ describe("engram check relation exit codes (process level, ENG-44)", () => {
   /* Hand-edited raw frontmatter: ENG-42 rejects invalid relation writes at
    * the boundary, so these files are seeded directly (appendix step 7). */
   const seedRaw = (proj: string, name: string, lines: ReadonlyArray<string>): string => {
-    const file = join(proj, ".engram", "engrams", name);
+    const file = join(proj, ".foretext", "notes", name);
     writeFileSync(file, lines.join("\n"));
     return file;
   };
@@ -832,14 +832,14 @@ describe("engram check relation exit codes (process level, ENG-44)", () => {
   });
 });
 
-describe("engram links (process level, ENG-45)", () => {
+describe("foretext links (process level, ENG-45)", () => {
   let tmp = "";
   let home = "";
 
   beforeAll(() => {
     if (!spawnOk) return;
-    tmp = mkdtempSync(join(tmpdir(), "engram-proc-links-"));
-    home = mkdtempSync(join(tmpdir(), "engram-proc-links-home-"));
+    tmp = mkdtempSync(join(tmpdir(), "foretext-proc-links-"));
+    home = mkdtempSync(join(tmpdir(), "foretext-proc-links-home-"));
   });
   afterAll(() => {
     if (tmp) rmSync(tmp, { recursive: true, force: true });
@@ -851,9 +851,9 @@ describe("engram links (process level, ENG-45)", () => {
     // Unique directory per call: tests in this describe share `tmp`, and
     // leftover seeds from one test must never leak into another's scan.
     const proj = join(tmp, `${name}-${(projectCounter += 1)}`);
-    mkdirSync(join(proj, ".engram", "engrams"), { recursive: true });
+    mkdirSync(join(proj, ".foretext", "notes"), { recursive: true });
     writeFileSync(
-      join(proj, ".engram", "config.json"),
+      join(proj, ".foretext", "config.json"),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
     );
     return proj;
@@ -873,8 +873,8 @@ describe("engram links (process level, ENG-45)", () => {
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "")
-        .slice(0, 60) || "engram";
-    const file = join(proj, ".engram", "engrams", `${id}-${slug}.md`);
+        .slice(0, 60) || "note";
+    const file = join(proj, ".foretext", "notes", `${id}-${slug}.md`);
     const fm = [
       `id: "${id}"`,
       `title: ${JSON.stringify(title)}`,
@@ -893,9 +893,9 @@ describe("engram links (process level, ENG-45)", () => {
   };
 
   const snapshot = (proj: string): string =>
-    readdirSync(join(proj, ".engram", "engrams"))
+    readdirSync(join(proj, ".foretext", "notes"))
       .sort()
-      .map((f) => readFileSync(join(proj, ".engram", "engrams", f), "utf8"))
+      .map((f) => readFileSync(join(proj, ".foretext", "notes", f), "utf8"))
       .join("\n%%%\n");
 
   it("related dispatches lifecycle rows and pagination through the CLI", () => {
@@ -912,7 +912,7 @@ describe("engram links (process level, ENG-45)", () => {
     const first = runCli(["related", "0001", "--limit", "1"], proj, home);
     expect(first.status).toBe(0);
     expect(first.stdout).toContain("[supersedes] 0002");
-    expect(first.stdout).toContain("engram related 0001 --offset 1");
+    expect(first.stdout).toContain("foretext related 0001 --offset 1");
     const next = runCli(["related", "0001", "--offset", "1"], proj, home);
     expect(next.stdout).toContain("[related] 0003");
     expect(runCli(["related", "0001", "--limit", "101"], proj, home).status).not.toBe(0);
@@ -944,9 +944,9 @@ describe("engram links (process level, ENG-45)", () => {
     const proj = freshProject();
     const bare = join(tmp, "links-bare");
     mkdirSync(bare, { recursive: true });
-    mkdirSync(join(home, ".engram", "engrams"), { recursive: true });
+    mkdirSync(join(home, ".foretext", "notes"), { recursive: true });
     writeFileSync(
-      join(home, ".engram", "engrams", "9001-personal-entry.md"),
+      join(home, ".foretext", "notes", "9001-personal-entry.md"),
       [
         "---",
         'id: "9001"',
@@ -1014,14 +1014,14 @@ describe("engram links (process level, ENG-45)", () => {
     const page1 = runCli(["links", "0001"], proj, home);
     expect(page1.status).toBe(0);
     expect(page1.stdout).toContain(
-      "(showing 1-10 of 12 - call engram links 0001 --offset 10 for more)",
+      "(showing 1-10 of 12 - call foretext links 0001 --offset 10 for more)",
     );
     expect(page1.stdout.length).toBeLessThanOrEqual(8192);
 
     const page2 = runCli(["links", "0001", "--offset", "10"], proj, home);
     expect(page2.status).toBe(0);
     expect(page2.stdout).toContain("0003 note Peer 0003");
-    expect(page2.stdout).not.toContain("call engram links");
+    expect(page2.stdout).not.toContain("call foretext links");
   });
 
   it("renders a warning summary for damaged sibling stores without failing", () => {
@@ -1029,13 +1029,13 @@ describe("engram links (process level, ENG-45)", () => {
     const proj = freshProject();
     seedLink(proj, "0001", "Root entry", { related: ["0002"] });
     seedLink(proj, "0002", "Peer 0002");
-    writeFileSync(join(proj, ".engram", "engrams", "broken.md"), "not frontmatter at all");
+    writeFileSync(join(proj, ".foretext", "notes", "broken.md"), "not frontmatter at all");
     const before = snapshot(proj);
 
     const res = runCli(["links", "0001"], proj, home);
     expect(res.status).toBe(0);
     expect(res.stdout).toContain("0002 note Peer 0002");
-    expect(res.stdout).toContain("WARNING: Engram memory is incomplete");
+    expect(res.stdout).toContain("WARNING: Foretext memory is incomplete");
     expect(res.stdout).toContain("store diagnostic");
     expect(res.stdout).not.toContain("broken.md");
     expect(snapshot(proj)).toBe(before);
@@ -1076,20 +1076,20 @@ describe("engram links (process level, ENG-45)", () => {
       expect(res.status).toBe(0);
     }
 
-    const names = readdirSync(join(proj, ".engram", "engrams")).sort();
-    expect(names).toEqual(readdirSync(join(proj, ".engram", "engrams")).sort());
+    const names = readdirSync(join(proj, ".foretext", "notes")).sort();
+    expect(names).toEqual(readdirSync(join(proj, ".foretext", "notes")).sort());
     expect(snapshot(proj)).toBe(before);
   });
 });
 
-describe("engram add/edit aliases flags (process level, ENG-46)", () => {
+describe("foretext add/edit aliases flags (process level, ENG-46)", () => {
   let tmp = "";
   let home = "";
 
   beforeAll(() => {
     if (!spawnOk) return;
-    tmp = mkdtempSync(join(tmpdir(), "engram-proc-aliases-"));
-    home = mkdtempSync(join(tmpdir(), "engram-proc-aliases-home-"));
+    tmp = mkdtempSync(join(tmpdir(), "foretext-proc-aliases-"));
+    home = mkdtempSync(join(tmpdir(), "foretext-proc-aliases-home-"));
   });
   afterAll(() => {
     if (tmp) rmSync(tmp, { recursive: true, force: true });
@@ -1100,9 +1100,9 @@ describe("engram add/edit aliases flags (process level, ENG-46)", () => {
   const freshProject = (): string => {
     projSeq += 1;
     const proj = join(tmp, `proj-${projSeq}`);
-    mkdirSync(join(proj, ".engram", "engrams"), { recursive: true });
+    mkdirSync(join(proj, ".foretext", "notes"), { recursive: true });
     writeFileSync(
-      join(proj, ".engram", "config.json"),
+      join(proj, ".foretext", "config.json"),
       JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
     );
     return proj;
@@ -1122,7 +1122,7 @@ describe("engram add/edit aliases flags (process level, ENG-46)", () => {
       "",
     ].join("\n");
   const entryRaw = (proj: string, needle: string): string => {
-    const dir = join(proj, ".engram", "engrams");
+    const dir = join(proj, ".foretext", "notes");
     const name = readdirSync(dir)
       .filter((f) => f.endsWith(".md"))
       .find((f) => readFileSync(join(dir, f), "utf8").includes(needle));
@@ -1152,7 +1152,7 @@ describe("engram add/edit aliases flags (process level, ENG-46)", () => {
     const r = runCli(["add", "--title", "Bad", "--aliases", "pg,,x", "body"], proj, home);
     expect(r.status).not.toBe(0);
     expect(`${r.stderr}${r.stdout}`).toContain("aliases (position 2) is empty after trimming");
-    expect(readdirSync(join(proj, ".engram", "engrams"))).toHaveLength(0);
+    expect(readdirSync(join(proj, ".foretext", "notes"))).toHaveLength(0);
   });
 
   it("add --aliases whitespace-only fails instead of recording nothing (R14a)", (ctx) => {
@@ -1161,13 +1161,13 @@ describe("engram add/edit aliases flags (process level, ENG-46)", () => {
     const r = runCli(["add", "--title", "Bad", "--aliases", "   ", "body"], proj, home);
     expect(r.status).not.toBe(0);
     expect(`${r.stderr}${r.stdout}`).toContain("aliases (position 1) is empty after trimming");
-    expect(readdirSync(join(proj, ".engram", "engrams"))).toHaveLength(0);
+    expect(readdirSync(join(proj, ".foretext", "notes"))).toHaveLength(0);
   });
 
   it("edit --aliases replaces, omission preserves, --clear-aliases removes", (ctx) => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject();
-    writeFileSync(join(proj, ".engram", "engrams", "0001-aliased.md"), fm("0001", "Aliased"));
+    writeFileSync(join(proj, ".foretext", "notes", "0001-aliased.md"), fm("0001", "Aliased"));
 
     expect(runCli(["edit", "0001", "--aliases", " PG ,New One", "Set"], proj, home).status).toBe(0);
     expect(entryRaw(proj, "Aliased")).toMatch(/^aliases:\n  - pg\n  - new one$/m);
@@ -1182,7 +1182,7 @@ describe("engram add/edit aliases flags (process level, ENG-46)", () => {
   it("edit --aliases with --clear-aliases is a usage error before any read or write", (ctx) => {
     if (!spawnOk) ctx.skip();
     const proj = freshProject();
-    writeFileSync(join(proj, ".engram", "engrams", "0001-aliased.md"), fm("0001", "Aliased"));
+    writeFileSync(join(proj, ".foretext", "notes", "0001-aliased.md"), fm("0001", "Aliased"));
     const r = runCli(["edit", "0001", "--aliases", "pg", "--clear-aliases"], proj, home);
     expect(r.status).not.toBe(0);
     expect(`${r.stderr}${r.stdout}`).toContain("not both");

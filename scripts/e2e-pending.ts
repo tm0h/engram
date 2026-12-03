@@ -12,7 +12,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 const [scenario, root, fixture] = process.argv.slice(2);
-const bin = process.env.ENGRAM_E2E_BIN;
+const bin = process.env.FORETEXT_E2E_BIN;
 assert.ok(scenario && root && fixture && bin);
 mkdirSync(root);
 process.chdir(root);
@@ -96,10 +96,10 @@ function seed(title: string, scope: Seed["scope"] = "project"): Seed {
 
 function pendingPath(candidate: Seed) {
   const base = candidate.scope === "project" ? root : homedir();
-  return join(base, ".engram", "pending", candidate.id + ".json");
+  return join(base, ".foretext", "pending", candidate.id + ".json");
 }
 
-const storeDir = join(root, ".engram", "engrams");
+const storeDir = join(root, ".foretext", "notes");
 const publishedFiles = () => readdirSync(storeDir).filter((file) => file.endsWith(".md"));
 function save(candidate: Seed) {
   // Emulate locally edited or malformed queue files that bypass intake.
@@ -166,7 +166,7 @@ switch (scenario) {
       review(["approve", personal.id, "--scope", "personal", "--yes"])[0].status,
       "approved",
     );
-    const personalDir = join(homedir(), ".engram", "engrams");
+    const personalDir = join(homedir(), ".foretext", "notes");
     const personalFiles = readdirSync(personalDir);
     assert.equal(personalFiles.length, 1);
     assert.equal(
@@ -360,7 +360,7 @@ switch (scenario) {
       1,
     );
     assert.equal(edit.status, "failed");
-    assert.match(edit.message ?? "", /already published.*retry approval.*engram edit/i);
+    assert.match(edit.message ?? "", /already published.*retry approval.*foretext edit/i);
     assert.equal(readFileSync(file, "utf8"), before);
     assert.equal(readFileSync(canonical, "utf8"), bytes);
     assert.equal(review(["approve", proposal.id, "--yes"])[0].status, "already_approved");

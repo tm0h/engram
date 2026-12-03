@@ -54,8 +54,8 @@ if [[ -n "$(git status --porcelain --untracked-files=normal)" ]]; then
 fi
 
 candidate_sha=$(git rev-parse --verify "${candidate_ref}^{commit}")
-image_name="engram-e2e:${candidate_sha:0:12}"
-container_name="engram-e2e-${candidate_sha:0:12}-$$"
+image_name="foretext-e2e:${candidate_sha:0:12}"
+container_name="foretext-e2e-${candidate_sha:0:12}-$$"
 
 printf 'Building %s from %s\n' "$image_name" "$candidate_sha"
 git archive --format=tar "$candidate_sha" |
@@ -85,5 +85,5 @@ if [[ "$mode" == "shell" ]]; then
   printf 'Opening isolated shell for %s\n' "$candidate_sha"
   docker run "${run_args[@]}" --entrypoint bash "$image_name"
 else
-  docker run "${run_args[@]}" --env ENGRAM_E2E_SKIP_REPOSITORY_CHECKS "$image_name"
+  docker run "${run_args[@]}" --env FORETEXT_E2E_SKIP_REPOSITORY_CHECKS "$image_name"
 fi

@@ -3,7 +3,7 @@ import { constants } from "node:fs";
 import { lstat, mkdir, open, rename, rm, rmdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout } from "node:timers/promises";
-import { globalRoot } from "@engram/core";
+import { globalRoot } from "@foretext/core";
 import type { AutomaticContextDiagnostics } from "./automatic-compaction.js";
 import type { OpResult } from "./types.js";
 
@@ -104,7 +104,8 @@ async function checkDirectory(files: Paths) {
   }
 }
 
-const blockedByEnvironment = () => process.env.ENGRAM_STATS === "off";
+export const statsDisabledByEnvironment = () =>
+  (process.env.FORETEXT_STATS ?? process.env.ENGRAM_STATS) === "off";
 
 async function readHistory(file: string, signal?: AbortSignal): Promise<History["events"] | null> {
   signal?.throwIfAborted();
@@ -178,7 +179,7 @@ async function withLock<A>(files: Paths, run: () => Promise<A>, signal?: AbortSi
 
 export const recordUsage = (usage: Usage) =>
   Effect.tryPromise(async (signal) => {
-    if (blockedByEnvironment()) return;
+    if (statsDisabledByEnvironment()) return;
     const files = paths();
     await checkDirectory(files);
     signal.throwIfAborted();
@@ -426,7 +427,7 @@ function summarize(state: DataState, collection: Collection, events: History["ev
 export const readStats = () =>
   Effect.promise(async () => {
     const files = paths();
-    let collection: Collection = blockedByEnvironment() ? "disabled" : "unavailable";
+    let collection: Collection = statsDisabledByEnvironment() ? "disabled" : "unavailable";
     try {
       await checkDirectory(files);
       if (collection !== "disabled") {

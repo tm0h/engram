@@ -82,7 +82,7 @@ const validateFile = (
           scope,
           file,
           message: `config file not found: ${file}`,
-          hint: `Recreate it with \`engram init\`; its presence is what marks this as an initialized store.`,
+          hint: `Recreate it with \`foretext init\`; its presence is what marks this as an initialized store.`,
         },
       ];
     }
@@ -125,7 +125,7 @@ const validateFile = (
           scope,
           file,
           message: `unsupported config version ${version} (supported: ${SUPPORTED_CONFIG_VERSION})`,
-          hint: `This config was written by a different engram release. Upgrade the engram CLI, or reset the file to version ${SUPPORTED_CONFIG_VERSION}.`,
+          hint: `This config was written by a different note release. Upgrade the foretext CLI, or reset the file to version ${SUPPORTED_CONFIG_VERSION}.`,
         },
       ];
     }

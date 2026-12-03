@@ -2,7 +2,7 @@ import { it, expect } from "vite-plus/test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { projectConfigPath, projectEngramsDir } from "@engram/core";
+import { projectConfigPath, projectNotesDir } from "@foretext/core";
 import {
   autoContextOp,
   contextualRecallOp,
@@ -11,25 +11,25 @@ import {
 } from "../src/shared/index.js";
 
 it("binds real read-only recall and actual bootstrap identities to the supplied workspace", async () => {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "engram-recall-"));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "foretext-recall-"));
   const originalHome = process.env.HOME;
   const originalCwd = process.cwd();
   const home = path.join(tmp, "home");
   const a = path.join(tmp, "a");
   const b = path.join(tmp, "b");
   const seed = (root: string, title: string) => {
-    fs.mkdirSync(projectEngramsDir(root), { recursive: true });
+    fs.mkdirSync(projectNotesDir(root), { recursive: true });
     fs.writeFileSync(projectConfigPath(root), JSON.stringify({ version: 1, tracked: true }));
     fs.writeFileSync(
-      path.join(projectEngramsDir(root), `0001-${title.replaceAll(" ", "-")}.md`),
+      path.join(projectNotesDir(root), `0001-${title.replaceAll(" ", "-")}.md`),
       `---\nid: "0001"\ntitle: ${title}\ntype: fact\ntags: []\nscope: project\npinned: true\ncreated: 2020-01-01T00:00:00.000Z\nupdated: 2020-01-01T00:00:00.000Z\n---\n${title}\n`,
     );
   };
   try {
     process.env.HOME = home;
-    fs.mkdirSync(path.join(home, ".engram"), { recursive: true });
+    fs.mkdirSync(path.join(home, ".foretext"), { recursive: true });
     fs.writeFileSync(
-      path.join(home, ".engram/config.json"),
+      path.join(home, ".foretext/config.json"),
       JSON.stringify({ version: 1, autoContext: "on", autoContextScope: "project" }),
     );
     seed(a, "sqlite migration");

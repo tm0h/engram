@@ -8,9 +8,10 @@ Foretext gives AI agents durable memory across sessions. Save decisions,
 preferences, and lessons as plain Markdown with YAML frontmatter so you and
 your agents can read them with or without the CLI.
 
-Project memory lives in `.engram/` and can be shared through Git. Personal
-memory lives in `~/.engram/` and stays local. Check recalled memory against
-current evidence before acting on it.
+New project notes live in `.foretext/notes/` and can be shared through Git.
+New personal notes live in `~/.foretext/notes/` and stay local. Existing
+stores keep working in place. Check recalled memory against current evidence
+before acting on it.
 
 ## Install
 
@@ -36,7 +37,8 @@ foretext search "tag:tooling"
 ```
 
 Use the ID from the result with `foretext show <id>` to read the full entry.
-To share tracked memory, review the files under `.engram/` and commit them.
+To share tracked memory, run `foretext where` to locate the project store, then
+review and commit its files.
 
 ## Agent / harness integration
 

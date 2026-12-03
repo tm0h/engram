@@ -1,25 +1,25 @@
 /**
- * The engram opencode plugin.
+ * The note opencode plugin.
  *
- * Registers the engram_* tools over the @engram/harnesses shared ops plus the
+ * Registers the foretext_* tools over the @foretext/harnesses shared ops plus the
  * experimental chat.system.transform hook that injects memory into the active
- * model request. Retrieval runs in-process against @engram/core.
+ * model request. Retrieval runs in-process against @foretext/core.
  *
- * Loaded by opencode through the engram-cli package's exports["./server"]
+ * Loaded by opencode through the foretext package's exports["./server"]
  * entry (bundled as dist/opencode-plugin.js).
  */
 import type { Hooks, Plugin } from "@opencode-ai/plugin";
 import { createCaptureCommand } from "./capture-command.js";
 import { createContextTransform, resolveActiveRequest } from "./context-transform.js";
 import {
-  engramAddTool,
-  engramContextTool,
-  engramEditTool,
-  engramSearchTool,
-  engramShowTool,
+  noteAddTool,
+  noteContextTool,
+  noteEditTool,
+  noteSearchTool,
+  noteShowTool,
 } from "./tools.js";
 
-const engramPlugin: Plugin = async (input) => {
+const notePlugin: Plugin = async (input) => {
   const autoContext = createContextTransform(resolveActiveRequest(input.client));
   const capture = createCaptureCommand(input, autoContext.invalidate);
 
@@ -46,11 +46,11 @@ const engramPlugin: Plugin = async (input) => {
   // z.ZodObject, so the tool map needs this one cast. Everything else in the
   // returned Hooks object is checked against the installed SDK contract.
   const tool = {
-    engram_context: engramContextTool,
-    engram_search: engramSearchTool,
-    engram_show: engramShowTool,
-    engram_add: writeToolWithRefresh(engramAddTool),
-    engram_edit: writeToolWithRefresh(engramEditTool),
+    foretext_context: noteContextTool,
+    foretext_search: noteSearchTool,
+    foretext_show: noteShowTool,
+    foretext_add: writeToolWithRefresh(noteAddTool),
+    foretext_edit: writeToolWithRefresh(noteEditTool),
   } as unknown as NonNullable<Hooks["tool"]>;
 
   const hooks: Hooks = {
@@ -72,4 +72,4 @@ const engramPlugin: Plugin = async (input) => {
   return hooks;
 };
 
-export default engramPlugin;
+export default notePlugin;

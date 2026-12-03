@@ -13,7 +13,7 @@
  * - `applyPlan` interprets a plan with one atomic publish step per file
  *   (temp file in the target directory plus rename). Interruptions leave
  *   either the old or the new bytes, never partial content, and leftover
- *   `.engram-tmp` files are reported by the next scan with exact paths.
+ *   `.foretext-tmp` files are reported by the next scan with exact paths.
  *
  * Ownership models (all keyed by a stable, unversioned asset id):
  * - `text`: one managed block delimited by host-supplied BEGIN/END marker
@@ -23,9 +23,9 @@
  *   and their order survive install, update, and uninstall. Invalid JSON is
  *   never forced. (JSONC comments are out of scope for the core.)
  * - `jsonEntries` (ENG-58): entry-level ownership inside a JSON hook config.
- *   Engram-owned group objects carry a per-entry marker key (value = stable
+ *   Note-owned group objects carry a per-entry marker key (value = stable
  *   identity) and one root key lists all owned identities. Unmarked entries
- *   referencing engram are foreign and left alone; user entries, their
+ *   referencing note are foreign and left alone; user entries, their
  *   order, and unknown root keys survive install and uninstall. Invalid
  *   JSON is never forced.
  * - `file`: a wholly owned file. Optional markers enable drift detection and
@@ -36,7 +36,7 @@
  * - One planned write per path: specs that point two assets at the same file
  *   are rejected up front, so the preview can never promise a composition
  *   that apply would not produce.
- * - applyPlan stages each write as `<target>.engram-tmp` in the target
+ * - applyPlan stages each write as `<target>.foretext-tmp` in the target
  *   directory and renames it over the target. Any pre-existing file at the
  *   exact staged path is overwritten and consumed by the rename; scan
  *   reports such files as leftovers first so nothing is lost silently.
@@ -56,7 +56,7 @@ import { FileSystem } from "effect/FileSystem";
 import { Path } from "effect/Path";
 
 /** Suffix of the staging file used for the atomic publish step. */
-export const TEMP_SUFFIX = ".engram-tmp";
+export const TEMP_SUFFIX = ".foretext-tmp";
 
 /* ------------------------------- types ------------------------------- */
 
@@ -99,7 +99,7 @@ export type AssetSpec =
       readonly kind: "json";
       readonly id: string;
       readonly path: string;
-      /** Owned key subtree, e.g. ["integrations", "engram"]. */
+      /** Owned key subtree, e.g. ["integrations", "foretext"]. */
       readonly keyPath: ReadonlyArray<string>;
       readonly value: JsonValue;
     }
@@ -111,15 +111,15 @@ export type AssetSpec =
       readonly mapPath: ReadonlyArray<string>;
       /**
        * Marker mode (A3 in-file marking): root key listing the identities of
-       * all engram-owned entries. Omit BOTH this and entryMarker for hosts
+       * all foretext-owned entries. Omit BOTH this and entryMarker for hosts
        * whose hook schema rejects unknown keys: ownership then falls to
        * canonical content equality with the spec groups, and the ownership
        * ledger lives in a separate wholly-owned sidecar asset.
        */
       readonly registryKey?: string;
-      /** Marker mode: marker key written onto each engram-owned entry. */
+      /** Marker mode: marker key written onto each foretext-owned entry. */
       readonly entryMarker?: string;
-      /** Event key -> engram-owned entries. Groups must not pre-set the marker. */
+      /** Event key -> foretext-owned entries. Groups must not pre-set the marker. */
       readonly entries: ReadonlyArray<{
         readonly key: string;
         readonly groups: ReadonlyArray<{
@@ -928,8 +928,8 @@ const uninstallAfterFor = (spec: AssetSpec, current: string): string => {
     const map = node as Record<string, JsonValue>;
     if (entryMarker === undefined || spec.registryKey === undefined) {
       // Content-addressed removal with ledger-counted ownership (review
-      // P1b): at most ONE group per spec entry is engram's, so a foreign
-      // hook identical to an engram hook survives uninstall. Matches are
+      // P1b): at most ONE group per spec entry is note's, so a foreign
+      // hook identical to a Foretext hook survives uninstall. Matches are
       // scoped to the spec's event keys; anything else is left untouched.
       const pending = new Map<string, number>();
       for (const ref of entriesRefs(spec)) pending.set(canonical(ref.group), 1);
@@ -1130,10 +1130,46 @@ export const planUninstall = (
   options: { readonly force?: boolean } = {},
 ): InstallPlan => purePlan(states, "uninstall", options);
 
+/** Plan legacy cleanup and the new integration together, with one write per file. */
+export function planIntegrationUpgrade(
+  current: ScanResult,
+  legacy: ScanResult,
+  uninstall: boolean,
+): InstallPlan {
+  const cleanup = planUninstall(legacy);
+  const removals = new Map(
+    cleanup.actions.flatMap((action) =>
+      action.op === "mkdir" ? [] : [[action.path, action] as const],
+    ),
+  );
+  const updated: ScanResult = {
+    ...current,
+    states: current.states.map((state) => {
+      const action = removals.get(state.spec.path);
+      return action === undefined
+        ? state
+        : classifyInstall(state.spec, action.op === "write" ? action.after : null);
+    }),
+  };
+  const plan = uninstall ? planUninstall(updated) : planInstall(updated);
+  const actions = plan.actions.map((action) => {
+    if (action.op === "mkdir") return action;
+    const cleanupAction = removals.get(action.path);
+    removals.delete(action.path);
+    if (cleanupAction === undefined) return action;
+    if (action.op === "remove") return { ...action, before: cleanupAction.before ?? action.before };
+    return { ...action, before: cleanupAction.before };
+  });
+  return {
+    actions: [...actions, ...removals.values()],
+    blocked: [...cleanup.blocked, ...plan.blocked],
+  };
+}
+
 /* ------------------------------- apply ------------------------------- */
 
 /** Interpret a plan. Every write publishes atomically: stage in the target
- * directory as `<name>.engram-tmp`, then rename over the target. A failure
+ * directory as `<name>.foretext-tmp`, then rename over the target. A failure
  * reports what was completed and what remains (actionable diagnostics). */
 export const applyPlan = (
   root: string,

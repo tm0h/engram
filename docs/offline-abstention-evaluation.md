@@ -61,14 +61,14 @@ Automatic contextual recall ranks with literal search and applies its own per-en
 
 ## Reproduce
 
-From a clean checkout, install the pinned workspace dependencies and run the following. In an environment where the `tsx` launcher cannot bind its IPC socket, invoke the same benchmark entry point with `node --import tsx packages/core/src/benchmark/run.ts --out /tmp/engram-main.json`.
+From a clean checkout, install the pinned workspace dependencies and run the following. In an environment where the `tsx` launcher cannot bind its IPC socket, invoke the same benchmark entry point with `node --import tsx packages/core/src/benchmark/run.ts --out /tmp/foretext-main.json`.
 
 ```sh
-pnpm --filter @engram/core benchmark --out /tmp/engram-main.json
-node --import tsx packages/core/src/benchmark/experiments/run-abstention.ts > /tmp/engram-abstention-shadow.json
+pnpm --filter @foretext/core benchmark --out /tmp/foretext-main.json
+node --import tsx packages/core/src/benchmark/experiments/run-abstention.ts > /tmp/foretext-abstention-shadow.json
 pnpm --filter foretext build
 node --import tsx scripts/memory-application/evaluate.ts \
-  --bin packages/cli/dist/index.js --output /tmp/engram-maple-delivery.json \
+  --bin packages/cli/dist/index.js --output /tmp/foretext-maple-delivery.json \
   --task location-near-match --offline
 ```
 

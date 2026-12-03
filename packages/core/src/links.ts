@@ -9,7 +9,7 @@
  * returned value, never on disk.
  *
  * Matching is exact and complete-string only. No prefix resolver exists
- * here (unlike `EngramStore.get`, whose prefix behavior stays unchanged):
+ * here (unlike `NoteStore.get`, whose prefix behavior stays unchanged):
  * an id resolves found iff a valid entry carries exactly that id, and
  * ambiguous iff `StoreScan.duplicateIds` claims exactly that id. A strict
  * prefix of any id — including a duplicate-claimed one — is missing.
@@ -22,7 +22,7 @@
  * every valid entry whose `related` contains the exact target id appears,
  * one row per source entry.
  */
-import type { Engram } from "./domain.js";
+import type { Note } from "./domain.js";
 import type { DuplicateIdClaim, StoreScan } from "./integrity.js";
 
 /** Resolution of one exact id against one scan's entries and duplicate
@@ -30,7 +30,7 @@ import type { DuplicateIdClaim, StoreScan } from "./integrity.js";
  * claim resolves ambiguous even when exactly one claimant file is a valid
  * entry (mirroring the store's `get` refusal, but as data, not an error). */
 export type LinkTargetResolution =
-  | { readonly status: "found"; readonly id: string; readonly entry: Engram }
+  | { readonly status: "found"; readonly id: string; readonly entry: Note }
   | { readonly status: "missing"; readonly id: string }
   | {
       readonly status: "ambiguous";
@@ -48,7 +48,7 @@ export interface LinkAdjacency {
   /** The requested target's resolution (found, missing, or ambiguous). */
   readonly target: LinkTargetResolution;
   readonly supersedes?: LinkTargetResolution;
-  readonly supersededBy?: ReadonlyArray<Engram>;
+  readonly supersededBy?: ReadonlyArray<Note>;
   readonly includeLifecycle?: boolean;
   /** The found target's `related` ids resolved in authored order, one
    * discriminated result per slot; dangling and duplicate-claimed ids stay
@@ -58,13 +58,13 @@ export interface LinkAdjacency {
    * contains the exact target id, complete strings only, ordered by
    * `created` then `id` (the store's list order). One row per source
    * entry; reciprocity is never inferred and nothing is written. */
-  readonly incoming: ReadonlyArray<Engram>;
+  readonly incoming: ReadonlyArray<Note>;
 }
 
 /** Same order as the store's list view: creation time, then id. Kept local
  * (instead of imported) so this module stays free of store imports and of
  * Effect. */
-const chronological = (a: Engram, b: Engram): number =>
+const chronological = (a: Note, b: Note): number =>
   a.created.localeCompare(b.created) || a.id.localeCompare(b.id);
 
 /** Compute the same-scope link adjacency for one exact target id from one
@@ -103,7 +103,7 @@ export const computeLinkAdjacency = (
   for (const c of scan.duplicateIds) {
     if (!claimById.has(c.id)) claimById.set(c.id, c);
   }
-  const entryById = new Map<string, Engram>();
+  const entryById = new Map<string, Note>();
   for (const m of scan.entries) {
     if (!entryById.has(m.id)) entryById.set(m.id, m);
   }

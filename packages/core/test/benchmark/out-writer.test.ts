@@ -13,7 +13,7 @@ import {
   type RepoBenchmarkJson,
 } from "../../src/benchmark/run.js";
 import type { BenchmarkResult, QueryOutcome } from "../../src/benchmark/types.js";
-import { engram, queryCase } from "./helpers.js";
+import { note, queryCase } from "./helpers.js";
 
 const baselinePath = fileURLToPath(new URL("./baseline-v0.3.2.json", import.meta.url));
 
@@ -38,7 +38,7 @@ const fixtureResult = (): BenchmarkResult => {
       renderedChars: 3,
     }),
   ];
-  const metrics = computeMetrics(queries, outcomes, [1], new Map([["e1", engram({ id: "e1" })]]));
+  const metrics = computeMetrics(queries, outcomes, [1], new Map([["e1", note({ id: "e1" })]]));
   return {
     corpus: { name: "fixture", corpusVersion: "0.0.0-test", schemaVersion: 1 },
     config: { kValues: [1], abstainThreshold: 0 },
