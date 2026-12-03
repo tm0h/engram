@@ -1381,7 +1381,7 @@ if foretext show "$decision_id" >"$run_root/duplicate.out" 2>"$run_root/duplicat
   fail "show silently selected one duplicate-id claimant"
 fi
 grep -F "Duplicate id" "$run_root/duplicate.err"
-foretext dedupe --scope project | grep -F "Renumbered 1 foretext"
+foretext dedupe --scope project | grep -F "Renumbered 1 note"
 foretext show "$decision_id" | grep -F "Use the release database"
 foretext check --json |
   parse_json 'value.ok === true && value.scopes.includes("project")'
