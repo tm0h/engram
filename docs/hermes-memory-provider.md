@@ -1,7 +1,7 @@
 # Hermes native memory provider feasibility
 
-Defer a native Engram provider. Hermes Agent v0.23.3 can load a provider for a
-profile, but selecting Engram would displace any selected external provider.
+Defer a native Foretext provider. Hermes Agent v0.23.3 can load a provider for a
+profile, but selecting Foretext would displace any selected external provider.
 A provider also receives model-facing query and conversation data, and its
 recall can reach the inference provider. The profile skill takes a separate
 user-run route.
@@ -11,7 +11,7 @@ user-run route.
 The disposable, in-process prototype used the loader, memory manager, and
 agent teardown from [v0.23.3 at `caafe5389ae585ef77387a962aee05b1bcf17029`](https://github.com/NousResearch/hermes-agent/tree/caafe5389ae585ef77387a962aee05b1bcf17029).
 Two local synthetic providers recorded their calls and returned synthetic
-strings. They made no inference requests and wrote no Engram records.
+strings. They made no inference requests and wrote no Foretext records.
 
 | Hook                              | Host input and timing                                                                                                                                                                                | Observed behavior                                                                                                                                                                                                                   |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -47,5 +47,5 @@ model request, including when the callback itself only uses local storage.
 Viable support would require a reliable local-inference gate, stable checkout
 binding across session changes, bounded callbacks, and versioned compatibility
 tests for hook payloads, checkpoint behavior, and plugin isolation. Any capture
-experiment should pass supported evidence through Engram's admission gates and
+experiment should pass supported evidence through Foretext's admission gates and
 write eligible candidates only to the pending queue. The profile skill performs no automatic capture.

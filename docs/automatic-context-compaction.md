@@ -1,6 +1,6 @@
 # Automatic context compaction
 
-Pi and OpenCode fit a single Engram block against the system content and active
+Pi and OpenCode fit a single Foretext block against the system content and active
 user text visible to their hooks. Both use the conservative
 [`utf8-nfkd-bytes-v1` estimator](context-token-budget.md), with no provider
 tokenizer dependency. The configured `autoContextMaxChars` value also caps
@@ -40,7 +40,7 @@ When full rows exceed the allowance, the fallback retains provenance and as
 much original title and excerpt as fits on grapheme boundaries. An ellipsis
 marks a cut within quoted text. The trust instruction stays intact whenever a
 block is injected. A tight budget can omit entries or facts beyond an excerpt.
-Use the manual Engram tools to read the full entries.
+Use the manual Foretext tools to read the full entries.
 
 The renderer checks the visible system text and active user text for
 matching evidence on each invocation. Already-present rows and standalone
@@ -53,7 +53,7 @@ independently of compaction and recalculate fit against the live prompt.
 the method, headroom source, effective and used units, selected, deduplicated,
 omitted and truncated scoped IDs, and counts for skipped files and candidate
 windows. These records contain no titles, excerpts, or prompt text.
-`engram stats` counts fitted deliveries and their UTF-8 payload sizes.
+`foretext stats` counts fitted deliveries and their UTF-8 payload sizes.
 
 ## Paired evaluation
 

@@ -98,18 +98,18 @@ const LOCATIONS: VersionedLocation[] = [
   },
   {
     label: "packages/harnesses/claude/bin/engram",
-    versions: (c) => regexVersions(c, /engram-cli@(\d+\.\d+\.\d+)/g, "bin/engram"),
-    bump: (c, v) => replaceAll(c, /(engram-cli@)\d+\.\d+\.\d+/g, `$1${v}`, "bin/engram"),
+    versions: (c) => regexVersions(c, /foretext@(\d+\.\d+\.\d+)/g, "bin/engram"),
+    bump: (c, v) => replaceAll(c, /(foretext@)\d+\.\d+\.\d+/g, `$1${v}`, "bin/engram"),
   },
   {
     label: "packages/harnesses/src/pi/README.md (npm pin)",
-    versions: (c) => regexVersions(c, /engram-cli@(\d+\.\d+\.\d+)/g, "pi README npm pin"),
-    bump: (c, v) => replaceAll(c, /(engram-cli@)\d+\.\d+\.\d+/g, `$1${v}`, "pi README npm pin"),
+    versions: (c) => regexVersions(c, /foretext@(\d+\.\d+\.\d+)/g, "pi README npm pin"),
+    bump: (c, v) => replaceAll(c, /(foretext@)\d+\.\d+\.\d+/g, `$1${v}`, "pi README npm pin"),
   },
   {
     label: "packages/harnesses/src/pi/README.md (git pin)",
-    versions: (c) => regexVersions(c, /engram@v(\d+\.\d+\.\d+)/g, "pi README git pin"),
-    bump: (c, v) => replaceAll(c, /(engram@v)\d+\.\d+\.\d+/g, `$1${v}`, "pi README git pin"),
+    versions: (c) => regexVersions(c, /foretext@v(\d+\.\d+\.\d+)/g, "pi README git pin"),
+    bump: (c, v) => replaceAll(c, /(foretext@v)\d+\.\d+\.\d+/g, `$1${v}`, "pi README git pin"),
   },
 ];
 

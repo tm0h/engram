@@ -1,13 +1,13 @@
-# Engram documentation
+# Foretext documentation
 
-Follow the [quick start](../README.md#quick-start) to install Engram and record
+Follow the [quick start](../README.md#quick-start) to install Foretext and record
 your first memory.
 
-## Use Engram
+## Use Foretext
 
 - [Set up a store and record memory](using-memory.md)
 - [Search memory and follow related entries](search.md)
-- [Connect Engram to an agent](integrations.md)
+- [Connect Foretext to an agent](integrations.md)
 - [Review pending memory and configure automatic capture](review-and-capture.md)
 - [Compare changes to project memory in Git](project-memory-diff.md)
 - [Import Markdown or template packs and export memory](migration.md)

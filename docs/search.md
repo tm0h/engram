@@ -1,6 +1,6 @@
 # Search memory
 
-Use `engram search <query>` to find entries by topic, or follow entry relationships with `engram links` and `engram related`.
+Use `foretext search <query>` to find entries by topic, or follow entry relationships with `engram links` and `foretext related`.
 
 ## Structured search
 
@@ -15,10 +15,10 @@ The query language supports quoted phrases, bounded prefixes, field filters,
 and explicit Boolean groups:
 
 ```sh
-engram search '"release checklist"'                    # boost a contiguous phrase
-engram search 'kuber*'                                 # match a token prefix
-engram search 'tag:auth AND body:rotation'             # require both terms
-engram search 'title:deploy OR type:decision'          # match either term
+foretext search '"release checklist"'                    # boost a contiguous phrase
+foretext search 'kuber*'                                 # match a token prefix
+foretext search 'tag:auth AND body:rotation'             # require both terms
+foretext search 'title:deploy OR type:decision'          # match either term
 ```
 
 Whitespace has the same meaning as `OR`. Uppercase `AND` binds more tightly
@@ -26,7 +26,7 @@ than `OR`; lowercase `and` and `or` remain ordinary terms. Filters accept
 `tag:`, `title:`, `type:`, and `body:`. Quoted phrases add a contiguous-match
 boost rather than excluding results that match only part of the phrase.
 
-`engram search "auth" --json --explain --limit 10 --offset 0` emits one JSON
+`foretext search "auth" --json --explain --limit 10 --offset 0` emits one JSON
 document. `--json` alone omits explanations. `--explain` alone emits plain-text
 score contributions instead of snippets.
 
@@ -86,19 +86,19 @@ partial JSON. Use `--all` to include inactive entries in CLI search.
 
 ## Retrieval triggers and path applicability
 
-`engram add --triggers "fix login,auth troubleshooting" --applies-to "packages/api/**"`
+`foretext add --triggers "fix login,auth troubleshooting" --applies-to "packages/api/**"`
 records exact whole-query trigger phrases and repository-relative path patterns.
 Triggers use the alias normalization and limits (20 unique phrases, 80 code points),
 but match the entire query and add a fixed +4 contribution labeled `trigger` in
 `search --explain`. They do not bypass explicit field filters or AND queries.
 Aliases remain the general BM25 vocabulary field.
 
-`engram search "fix login" --path packages/api/auth.ts --explain` filters out
+`foretext search "fix login" --path packages/api/auth.ts --explain` filters out
 memories whose nonempty `appliesTo` patterns do not match. Unscoped memories stay
 eligible. Without `--path`, applicability does not filter. Paths are case-sensitive
 and repository-relative with forward slashes; absolute paths and `..` are rejected.
 Patterns support `*` within a segment and `**` across segments; no other glob syntax.
-At most 20 patterns, 256 characters each. `engram edit <id> --triggers ""` or
+At most 20 patterns, 256 characters each. `foretext edit <id> --triggers ""` or
 `--applies-to ""` clears that field; omitting the flags preserves it. Fields also
 round-trip through Markdown. These flags belong to the CLI; use the CLI to manage
 them from harnesses.
@@ -114,8 +114,8 @@ update times receive no freshness bonus. Decisions, facts, preferences, and cont
 have no age-based adjustment. Pinning and trigger contributions remain separately
 visible. These new adjustments never admit an otherwise unmatched memory.
 
-Use `engram add --importance 5` or `engram edit <id> --importance 3` to set author
-importance; `engram edit <id> --importance ""` clears it. The optional Markdown
+Use `foretext add --importance 5` or `foretext edit <id> --importance 3` to set author
+importance; `foretext edit <id> --importance ""` clears it. The optional Markdown
 `importance` key round-trips through edits and appears in `show`. Use the CLI to
 manage importance from harnesses.
 
@@ -140,7 +140,7 @@ match. Original Unicode graphemes are retained; whitespace is collapsed.
 Metadata-only matches have `snippet: null`, rather than an unrelated body preview.
 Detailed score contributions remain opt-in with `--explain`.
 
-`engram related <id> [--scope project|personal] [--offset n] [--limit n]`
+`foretext related <id> [--scope project|personal] [--offset n] [--limit n]`
 shows direct `supersedes` and `superseded by` lineage plus authored `related`
 links and computed `related by` backlinks, including inactive entries. It uses
 one same-scope scan, exact ids, and the existing missing/ambiguous resolution
@@ -172,4 +172,4 @@ engram links 0012 --offset 10 --limit 20 # continue past the first page
 ```
 
 The continuation footer names the next call. Related links themselves are
-written with `engram add --related` / `engram edit --related`.
+written with `foretext add --related` / `foretext edit --related`.

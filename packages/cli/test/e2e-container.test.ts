@@ -24,8 +24,8 @@ describe("Docker E2E runner", () => {
     expect(dockerfile).toContain("PNPM_CONFIG_STORE_DIR=/opt/pnpm-store");
     expect(dockerfile).toContain("corepack install --global pnpm@11.21.0");
     expect(dockerfile).toContain("pnpm install --frozen-lockfile");
-    expect(dockerfile).toContain("pnpm --filter engram-cli build");
-    expect(dockerfile).toContain("pnpm --filter engram-cli pack");
+    expect(dockerfile).toContain("pnpm --filter foretext build");
+    expect(dockerfile).toContain("pnpm --filter foretext pack");
     expect(dockerfile).toContain("install --ignore-scripts");
     expect(dockerfile).toContain("npm install --global --prefix /opt/engram");
     expect(dockerfile).toContain("USER node");

@@ -77,7 +77,7 @@ describe("claude plugin shim dispatch", () => {
   it("npx fallback pins the CLI version (syntax only, no network)", () => {
     const shim = readFileSync(join(pluginRoot, "bin", "engram"), "utf8");
     const cli = JSON.parse(readFileSync(join(repoRoot, "packages", "cli", "package.json"), "utf8"));
-    expect(shim).toContain(`npx -y engram-cli@${cli.version}`);
+    expect(shim).toContain(`npx -y foretext@${cli.version}`);
   });
 
   it("skips itself when the plugin bin dir is first on PATH (no recursion)", () => {
@@ -119,7 +119,7 @@ describe("claude plugin shim dispatch", () => {
     const cliVersion = JSON.parse(
       readFileSync(join(repoRoot, "packages", "cli", "package.json"), "utf8"),
     ).version;
-    expect(res.stdout.trim()).toBe(`npx-stub:-y engram-cli@${cliVersion} --version`);
+    expect(res.stdout.trim()).toBe(`npx-stub:-y foretext@${cliVersion} --version`);
 
     rmSync(dir, { recursive: true, force: true });
   });

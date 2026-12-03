@@ -59,7 +59,7 @@ async function pi(sessionID: string, statements: string[], settleEach = false) {
 
 async function opencode(sessionID: string, statements: string[]) {
   const installed = createRequire(join(dist, "index.js"));
-  const shipped = await import(pathToFileURL(installed.resolve("engram-cli/server")).href);
+  const shipped = await import(pathToFileURL(installed.resolve("foretext/server")).href);
   const history = statements.map((text, index) => {
     const id = "msg_" + index;
     return {

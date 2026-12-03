@@ -8,7 +8,7 @@
     {
       "name": "engram",
       "source": "./packages/harnesses/claude",
-      "description": "Git-native memory for AI agents: record and recall decisions, gotchas, and conventions via the engram CLI. Project memory is committed and shared; personal memory stays local."
+      "description": "Git-native memory for AI agents: record and recall decisions, gotchas, and conventions via Foretext. Project memory is committed and shared; personal memory stays local."
     }
   ]
 }

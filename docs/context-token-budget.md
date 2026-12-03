@@ -4,8 +4,8 @@ Use this budget for a digest you request from the CLI or a harness tool. For
 startup hooks and automatic recall, see [automatic startup context](startup-context.md).
 
 ```sh
-engram context --tokens 4000
-engram context --tokens 4000 --scope all --query "tag:release" --limit 5
+foretext context --tokens 4000
+foretext context --tokens 4000 --scope all --query "tag:release" --limit 5
 ```
 
 ## Counting contract
@@ -24,7 +24,7 @@ the running Node.js version. Stored text is emitted without normalization.
 If a stored string contains an unpaired UTF-16 surrogate, it is emitted and
 counted as U+FFFD.
 
-This exactly bounds the complete digest under Engram's method, including
+This exactly bounds the complete digest under Foretext's method, including
 headings, separators, warnings, truncation markers, continuation text, and
 the CLI's final newline. The byte allowance is conservative for byte-based
 tokenizers. The additional decomposition allowance accounts for Unicode
@@ -51,7 +51,7 @@ will use a new method identifier.
   in order. The CLI can emit a Unicode-safe prefix of the first entry
   that overflows if its identity and marker fit, then stops. The footer
   counts entries omitted by the budget, entries truncated, and entries
-  excluded by the CLI limit. Use `engram show <id>` to read an entire entry.
+  excluded by the CLI limit. Use `foretext show <id>` to read an entire entry.
 - Without `--tokens`, the CLI uses its regular context format and selection.
 
 ## Pi and OpenCode

@@ -29,7 +29,7 @@ function adapter(
         import { createRequire } from "node:module";
         import { pathToFileURL } from "node:url";
         const require = createRequire(process.argv[1]);
-        const { stageCapture } = await import(pathToFileURL(require.resolve("engram-cli/capture")).href);
+        const { stageCapture } = await import(pathToFileURL(require.resolve("foretext/capture")).href);
         const result = await stageCapture(JSON.parse(process.argv[2]), process.cwd());
         console.log(JSON.stringify(result));
         process.exitCode = result.status === "pending" ? 0 : 1;

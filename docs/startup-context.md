@@ -1,6 +1,6 @@
 # Automatic startup context
 
-Install startup hooks with `engram install claude-code` or `engram install codex`. See [harness setup](integrations.md) for installer options and the Claude Code project skill.
+Install startup hooks with `foretext install claude-code` or `foretext install codex`. See [harness setup](integrations.md) for installer options and the Claude Code project skill.
 
 ## Curated selection and settings
 
@@ -35,8 +35,8 @@ Global settings:
 | `autoContextIncludeScoped`   | `off`     | Explicitly allow path-specific entries       |
 | `autoContextIncludeInactive` | `off`     | Explicitly allow historical/inactive entries |
 
-Use `engram config set autoContextMaxChars 6000` to change the budget, or
-`engram config set autoContextSelection legacy` for the former selection order.
+Use `foretext config set autoContextMaxChars 6000` to change the budget, or
+`foretext config set autoContextSelection legacy` for the former selection order.
 Existing enable/scope/limit values are retained without rewriting configuration
 files; missing new settings use the defaults above. Both selection modes obey
 the eligibility toggles and output caps. For a manually requested digest, see the [context token budget](context-token-budget.md).

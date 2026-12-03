@@ -5,7 +5,7 @@
  * experimental chat.system.transform hook that injects memory into the active
  * model request. Retrieval runs in-process against @engram/core.
  *
- * Loaded by opencode through the engram-cli package's exports["./server"]
+ * Loaded by opencode through the foretext package's exports["./server"]
  * entry (bundled as dist/opencode-plugin.js).
  */
 import type { Hooks, Plugin } from "@opencode-ai/plugin";

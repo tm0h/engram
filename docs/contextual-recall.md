@@ -40,7 +40,7 @@ prompt is ranked afresh. Adapters own session delivery state.
 ## Preview from the CLI
 
 ```sh
-engram recall "How do we package the Pi extension?" --path packages/cli/package.json --explain
+foretext recall "How do we package the Pi extension?" --path packages/cli/package.json --explain
 ```
 
 The preview uses the current workspace and the configured automatic recall

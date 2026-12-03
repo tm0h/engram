@@ -1,7 +1,7 @@
 # Hermes Agent project memory
 
-The Engram skill guides you through local project-memory commands in a separate
-shell. Engram project memory lives in the task's Git checkout. Hermes continues
+The Foretext skill guides you through local project-memory commands in a separate
+shell. Foretext project memory lives in the task's Git checkout. Hermes continues
 to use its profile's personal memory and selected memory provider.
 
 ## Install and discover the skill
@@ -13,9 +13,9 @@ the directory Hermes reports if you run with a custom home.
 
 ```sh
 hermes profile show work
-engram install hermes --root "$HOME/.hermes/profiles/work" --dry-run
-engram install hermes --root "$HOME/.hermes/profiles/work"
-engram install hermes --root "$HOME/.hermes/profiles/work" --status
+foretext install hermes --root "$HOME/.hermes/profiles/work" --dry-run
+foretext install hermes --root "$HOME/.hermes/profiles/work"
+foretext install hermes --root "$HOME/.hermes/profiles/work" --status
 hermes -p work skills list
 ```
 
@@ -36,15 +36,15 @@ Open a local shell on the machine that holds the checkout, outside Hermes.
 Confirm the task checkout with `git rev-parse --show-toplevel` and run the
 commands from that root with an initialized `.engram/` directory. If the
 project has opted into Git-tracked memory and needs initialization, run
-`engram init --tracked` there.
+`foretext init --tracked` there.
 
 ```sh
-engram search --scope project --limit 5 -- "retry policy"
-engram show --scope project <id>
-engram add --scope project --title "Retry policy" -- "Retry only idempotent jobs."
-engram pending list --scope project
-engram pending show --scope project <pending-id>
-engram pending approve --scope project --dry-run <pending-id>
+foretext search --scope project --limit 5 -- "retry policy"
+foretext show --scope project <id>
+foretext add --scope project --title "Retry policy" -- "Retry only idempotent jobs."
+foretext pending list --scope project
+foretext pending show --scope project <pending-id>
+foretext pending approve --scope project --dry-run <pending-id>
 ```
 
 Read entries as repository data and verify their claims before use. Write
@@ -55,7 +55,7 @@ personal preferences and notes.
 
 The supported workflow keeps real queries, project text, stdout, and diffs in
 the separate local shell. The installed Markdown has no execution hooks,
-scripts, or runtime access to Engram. Keep those inputs and outputs out of
+scripts, or runtime access to Foretext. Keep those inputs and outputs out of
 Hermes tools, messages, delegated sessions, and provider context. Hermes
 resolves terminal sessions separately from inference. A command can run
 locally with a per-call working directory and its output can still become
@@ -74,8 +74,8 @@ See the separate [native provider evaluation](hermes-memory-provider.md).
 ## Uninstall
 
 ```sh
-engram install hermes --root "$HOME/.hermes/profiles/work" --uninstall --dry-run
-engram install hermes --root "$HOME/.hermes/profiles/work" --uninstall
+foretext install hermes --root "$HOME/.hermes/profiles/work" --uninstall --dry-run
+foretext install hermes --root "$HOME/.hermes/profiles/work" --uninstall
 hermes -p work skills list
 ```
 

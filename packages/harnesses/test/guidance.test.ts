@@ -297,7 +297,7 @@ describe("guidance / claude scaffold variant (ENG-37)", () => {
   it("preamble points at the launcher fallback, not the plugin, and stays scaffold-worded", () => {
     // the fallback is quoted: project paths may contain spaces (PR review R2)
     expect(scaffoldSkill).toContain('sh "${CLAUDE_SKILL_DIR}/bin/engram"');
-    expect(scaffoldSkill).toContain("engram-cli");
+    expect(scaffoldSkill).toContain("foretext");
     expect(scaffoldSkill).not.toContain("while this plugin is enabled");
   });
 

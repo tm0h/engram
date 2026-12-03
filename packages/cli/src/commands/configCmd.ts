@@ -91,7 +91,7 @@ export const configCommand = (action?: string, key?: string, value?: string) =>
     if (action === "get") {
       if (!key) {
         return yield* Effect.fail(
-          new ValidationError({ message: "Usage: engram config get <key>" }),
+          new ValidationError({ message: "Usage: foretext config get <key>" }),
         );
       }
       if (isProjectKey(key)) {
@@ -135,7 +135,7 @@ export const configCommand = (action?: string, key?: string, value?: string) =>
     if (action === "set") {
       if (!key || value === undefined) {
         return yield* Effect.fail(
-          new ValidationError({ message: "Usage: engram config set <key> <value>" }),
+          new ValidationError({ message: "Usage: foretext config set <key> <value>" }),
         );
       }
 

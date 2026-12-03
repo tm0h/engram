@@ -81,11 +81,11 @@ jobs:
           check_all_pins packages/cli/src/index.ts \
             '(?<=\.version\(")[0-9]+\.[0-9]+\.[0-9]+(?="\))' "packages/cli/src/index.ts"
           check_all_pins packages/harnesses/claude/bin/engram \
-            '(?<=engram-cli@)[0-9]+\.[0-9]+\.[0-9]+' "packages/harnesses/claude/bin/engram"
+            '(?<=foretext@)[0-9]+\.[0-9]+\.[0-9]+' "packages/harnesses/claude/bin/engram"
           check_all_pins packages/harnesses/src/pi/README.md \
-            '(?<=engram-cli@)[0-9]+\.[0-9]+\.[0-9]+' "Pi README npm pins"
+            '(?<=foretext@)[0-9]+\.[0-9]+\.[0-9]+' "Pi README npm pins"
           check_all_pins packages/harnesses/src/pi/README.md \
-            '(?<=engram@v)[0-9]+\.[0-9]+\.[0-9]+' "Pi README git pins"
+            '(?<=foretext@v)[0-9]+\.[0-9]+\.[0-9]+' "Pi README git pins"
 
           release_dates="$(awk -v prefix="## [$VERSION] - " \
             'index($0, prefix) == 1 { print substr($0, length(prefix) + 1) }' CHANGELOG.md)"
@@ -98,7 +98,7 @@ jobs:
             || fail "CHANGELOG.md: $release_date is not a real calendar date"
           [[ "$normalized_date" == "$release_date" ]] \
             || fail "CHANGELOG.md: $release_date is not a real calendar date"
-          grep -Fxq "[$VERSION]: https://github.com/tm0h/engram/releases/tag/v$VERSION" CHANGELOG.md \
+          grep -Fxq "[$VERSION]: https://github.com/tm0h/foretext/releases/tag/v$VERSION" CHANGELOG.md \
             || fail "CHANGELOG.md: [$VERSION] tag link reference is missing or incorrect"
 
           echo "all version locations and the changelog agree on $VERSION"
@@ -126,7 +126,7 @@ jobs:
 
       - name: Build CLI
         # The canonical CLI build command (AGENTS.md).
-        run: pnpm --filter engram-cli build
+        run: pnpm --filter foretext build
 
   publish:
     needs: validate
@@ -176,10 +176,10 @@ jobs:
 
       - name: Build CLI
         # The canonical CLI build command (AGENTS.md).
-        run: pnpm --filter engram-cli build
+        run: pnpm --filter foretext build
 
       - name: Publish to npm (trusted publishing, no token)
-        run: pnpm --filter engram-cli publish --no-git-checks --access public
+        run: pnpm --filter foretext publish --no-git-checks --access public
 
   github-release:
     needs: publish

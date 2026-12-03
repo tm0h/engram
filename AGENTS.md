@@ -1,17 +1,17 @@
 # Repository Guidelines
 
-Engram is a git-native memory tool for AI agents. It stores personal or project knowledge as Markdown with YAML frontmatter. This repository is a pnpm workspace and requires Node.js 20 or newer.
+Foretext is a git-native memory tool for AI agents. It stores personal or project knowledge as Markdown with YAML frontmatter. This repository is a pnpm workspace and requires Node.js 20 or newer.
 
 ## Project Structure and Module Organization
 
 - `packages/core/` contains the Effect-based engine: storage, lifecycle and integrity checks, secret scanning, BM25 search, structured output, and retrieval benchmarks.
-- `packages/cli/` contains the published `engram-cli` command surface. Commands live in `src/commands/`; Pi and OpenCode bundle entry points live beside `src/index.ts`.
+- `packages/cli/` contains the published `foretext` command surface. Commands live in `src/commands/`; Pi and OpenCode bundle entry points live beside `src/index.ts`.
 - `packages/harnesses/` contains shared serializable operations, the host-neutral installer, and Pi, OpenCode, and Claude Code integrations. Keep the Pi and Claude `SKILL.md` guidance synchronized. Update the relevant skills and guidance tests when adding user-facing CLI features. Follow the [skill authoring guide](docs/skill-authoring.md) for entrypoints and bundled references.
 - Tests are colocated under each package's `test/` directory. `corpus/` holds synthetic retrieval fixtures and labeled cases. Follow `corpus/README.md` when changing them.
 
 ## README and Documentation
 
-- Keep the root `README.md` focused on what Engram does, the project and personal
+- Keep the root `README.md` focused on what Foretext does, the project and personal
   storage boundary, the minimum install and first-run example, generic agent
   setup, and links to documentation, help, and project resources.
 - For feature changes, update the existing guide or reference that owns the
@@ -33,7 +33,7 @@ pnpm check                                # format, lint, and typecheck
 TMPDIR=/var/tmp pnpm test                 # run all Vitest suites in isolation
 pnpm exec vp test run packages/core/test/search.test.ts
 pnpm --filter @engram/core benchmark      # evaluate the retrieval corpus
-pnpm --filter engram-cli build            # canonical CLI build
+pnpm --filter foretext build            # canonical CLI build
 pnpm test:e2e:docker                       # isolated release and CLI audit
 ```
 

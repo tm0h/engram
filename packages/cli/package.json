@@ -1,5 +1,5 @@
 {
-  "name": "engram-cli",
+  "name": "foretext",
   "version": "0.7.0",
   "description": "Persistent memory for Pi and AI coding agents. Remember project decisions, preferences, and lessons across sessions with local, Git-native Markdown storage.",
   "keywords": [
@@ -23,17 +23,18 @@
     "pi-package",
     "project-memory"
   ],
-  "homepage": "https://github.com/tm0h/engram#readme",
+  "homepage": "https://github.com/tm0h/foretext#readme",
   "bugs": {
-    "url": "https://github.com/tm0h/engram/issues"
+    "url": "https://github.com/tm0h/foretext/issues"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/tm0h/engram.git"
+    "url": "git+https://github.com/tm0h/foretext.git"
   },
   "bin": {
-    "engram": "dist/index.js"
+    "engram": "dist/index.js",
+    "foretext": "dist/index.js"
   },
   "files": [
     "dist",
@@ -90,6 +91,6 @@
     "skills": [
       "./skills"
     ],
-    "image": "https://raw.githubusercontent.com/tm0h/engram/main/docs/assets/pi-preview.webp"
+    "image": "https://raw.githubusercontent.com/tm0h/foretext/main/docs/assets/pi-preview.webp"
   }
 }

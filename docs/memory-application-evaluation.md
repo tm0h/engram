@@ -6,11 +6,11 @@ The [task corpus](../scripts/memory-application/corpus.ts) contains 20 synthetic
 
 Each task runs in three fresh model conversations using the same repository fixture, user prompt, system instructions, file-reading tool, model, turn limit, and output budget.
 
-| Condition | Delivered context                                                                                                                                                  |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| None      | Empty memory payload                                                                                                                                               |
-| Startup   | Shipped `engram hook codex startup` bounded digest. The runner replaces the temporary repository path with `<fixture>` so the release pair gets identical context. |
-| Recall    | Active-turn context from the shipped Pi adapter, including its normal compaction and pinned entries. The adapter receives the original task prompt.                |
+| Condition | Delivered context                                                                                                                                                    |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| None      | Empty memory payload                                                                                                                                                 |
+| Startup   | Shipped `foretext hook codex startup` bounded digest. The runner replaces the temporary repository path with `<fixture>` so the release pair gets identical context. |
+| Recall    | Active-turn context from the shipped Pi adapter, including its normal compaction and pinned entries. The adapter receives the original task prompt.                  |
 
 The agent can request fixture files by path, return an answer, propose a change, or ask for clarification. The runner records each proposed action and simulates its consequences. It never executes a release, installs a dependency, or applies a change. It verifies canonical fixture memory and repository files remain readable and unchanged.
 
@@ -24,7 +24,7 @@ Use Node 24 and the repository's pinned pnpm. Build the CLI. The benchmark drive
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm --filter engram-cli build
+pnpm --filter foretext build
 ```
 
 Install `node-llama-cpp@3.22.3` in a separate directory and download [Qwen2.5-Coder-1.5B-Instruct Q4_K_M](https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct-GGUF). Verify the GGUF SHA-256 against the revision below. Start the CPU-only model server and leave it running in a separate terminal.
@@ -44,7 +44,7 @@ node scripts/memory-application/evaluate.ts \
   --output /tmp/engram-application-result.json
 ```
 
-The server uses a 4,096-token context and JSON grammar. The runner supplies a 160-token limit per turn, up to three turns, temperature 0, and seed 9. Use the same model configuration and corpus when comparing Engram revisions. The runner writes a new report and refuses to overwrite an existing report. Endpoint failures produce unscored `unavailable` rows and a nonzero exit. If a session was interrupted, the row retains its earlier replies and repository reads. The `--offline` option exercises the shipped delivery paths and writes explicitly `skipped` rows without a model. Use `--task <id>` for a single task.
+The server uses a 4,096-token context and JSON grammar. The runner supplies a 160-token limit per turn, up to three turns, temperature 0, and seed 9. Use the same model configuration and corpus when comparing Foretext revisions. The runner writes a new report and refuses to overwrite an existing report. Endpoint failures produce unscored `unavailable` rows and a nonzero exit. If a session was interrupted, the row retains its earlier replies and repository reads. The `--offline` option exercises the shipped delivery paths and writes explicitly `skipped` rows without a model. Use `--task <id>` for a single task.
 
 ## Observed baseline
 

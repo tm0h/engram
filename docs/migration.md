@@ -1,19 +1,19 @@
 # Import and export memory
 
-Initialize project memory with `engram init` before a project import or
+Initialize project memory with `foretext init` before a project import or
 export. Pass explicit filenames. Paths in outcomes and provenance are
 relative to the project root for project imports and the current directory
 for personal imports.
 
 ```sh
-engram import AGENTS.md CLAUDE.md README.md .cursor/rules/testing.mdc
-engram import AGENTS.md CLAUDE.md README.md .cursor/rules/testing.mdc --apply
-engram import ~/.hermes/memories/MEMORY.md --format hermes --scope personal
-engram import ~/.openclaw/workspace/MEMORY.md --format openclaw --scope personal
-engram pending list --scope project
-engram pending show <pending-id> --scope project
-engram pending approve <pending-id> --scope project --dry-run
-engram export AGENTS.md CLAUDE.md
+foretext import AGENTS.md CLAUDE.md README.md .cursor/rules/testing.mdc
+foretext import AGENTS.md CLAUDE.md README.md .cursor/rules/testing.mdc --apply
+foretext import ~/.hermes/memories/MEMORY.md --format hermes --scope personal
+foretext import ~/.openclaw/workspace/MEMORY.md --format openclaw --scope personal
+foretext pending list --scope project
+foretext pending show <pending-id> --scope project
+foretext pending approve <pending-id> --scope project --dry-run
+foretext export AGENTS.md CLAUDE.md
 ```
 
 ## Supported import files
@@ -21,13 +21,13 @@ engram export AGENTS.md CLAUDE.md
 | File                           | Candidate boundaries                                                                                                                                                                                                                                                                             |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `AGENTS.md`, `CLAUDE.md`       | Markdown ATX heading sections and any introductory body. Included files and links are left as text.                                                                                                                                                                                              |
-| Cursor                         | `.cursor/rules/**/*.mdc` with delimited frontmatter and legacy `.cursorrules`. MDC activation metadata stays in the preview for review. Engram does not activate the rule or translate Cursor activation settings. See [Cursor rules](https://cursor.com/docs/rules).                            |
+| Cursor                         | `.cursor/rules/**/*.mdc` with delimited frontmatter and legacy `.cursorrules`. MDC activation metadata stays in the preview for review. Foretext does not activate the rule or translate Cursor activation settings. See [Cursor rules](https://cursor.com/docs/rules).                          |
 | `README.md`                    | ATX sections named Conventions, Coding Style, Coding Standards, Coding Conventions, Style Guide, Development Conventions, Project Conventions, Repository Guidelines, or Guidelines, including descendant sections.                                                                              |
 | Hermes (`--format hermes`)     | `MEMORY.md` and `USER.md`. Each entry is split on the on-disk `\n§\n` delimiter after newline normalization. An inline section sign stays in its entry. See the [Hermes memory store](https://github.com/NousResearch/hermes-agent/blob/main/tools/memory_tool_store.py).                        |
 | OpenClaw (`--format openclaw`) | Workspace `MEMORY.md`, `USER.md`, and explicit `memory/YYYY-MM-DD.md` or `memory/YYYY-MM-DD-<slug>.md` files. Markdown portions become review candidates. Review dated entries for relevance before approval. See [OpenClaw workspace files](https://docs.openclaw.ai/concepts/agent-workspace). |
 
 Imports support UTF-8. Markdown heading extraction respects fenced code.
-Engram-managed Markdown sections are ignored when extracting Markdown
+Foretext-managed Markdown sections are ignored when extracting Markdown
 candidates. The command takes up to 50 files, 256 KiB per file, and 250
 proposals per batch, with an 8 KiB limit per candidate. Pass scope explicitly
 for Hermes or OpenClaw. The latter two formats can contain personal data, so
@@ -51,17 +51,17 @@ re-imported by explicitly applying again.
 ## Local template packs
 
 Set `ENGRAM_PACK_DIR` to an absolute path containing named pack directories.
-Engram looks for `$ENGRAM_PACK_DIR/<name>/pack.json` using the directory you
+Foretext looks for `$ENGRAM_PACK_DIR/<name>/pack.json` using the directory you
 explicitly configured. It never looks for packs in the current project or on
 the network. The package currently ships without built-in packs.
 
 ```sh
 export ENGRAM_PACK_DIR="$HOME/memory-packs"
-engram import --pack team-conventions
-engram import --pack team-conventions --apply
-engram pending list --scope project
-engram pending show <pending-id> --scope project
-engram pending approve <pending-id> --scope project --dry-run
+foretext import --pack team-conventions
+foretext import --pack team-conventions --apply
+foretext pending list --scope project
+foretext pending show <pending-id> --scope project
+foretext pending approve <pending-id> --scope project --dry-run
 ```
 
 Use `--scope personal` to work in the personal queue and store. A pack import
@@ -73,7 +73,7 @@ review each proposed entry. A pending edit can replace `reviewAfter` or
 `expires` with an ISO 8601 timestamp or clear either with `null`:
 
 ```sh
-engram pending edit <pending-id> --patch '{"reviewAfter":"2090-02-01T00:00:00Z","expires":null}'
+foretext pending edit <pending-id> --patch '{"reviewAfter":"2090-02-01T00:00:00Z","expires":null}'
 ```
 
 ### Authoring a pack
@@ -95,7 +95,7 @@ match the directory and the argument to `--pack`. Use a positive integer
 version up to 999,999,999 and keep entry IDs stable across versions. Include
 1–50 entries with unique IDs. Entry files must be relative `.json` paths. Each
 component before the extension uses ASCII letters, digits, underscores, or
-hyphens. Engram rejects symlinked pack directories, manifests, and entry
+hyphens. Foretext rejects symlinked pack directories, manifests, and entry
 paths, including symlinked intermediate directories. Files are limited to
 256 KiB each and the combined title and body to 8 KiB.
 
@@ -114,7 +114,7 @@ An entry requires a nonblank title and Markdown body and a supported
 `status: "active"`, `reviewAfter`, and `expires`. Dates must have an explicit
 ISO 8601 time zone, expiry must be in the future at import, and review must
 be due by expiry when both are set. Schema version 1 rejects unknown fields,
-including hooks, provenance overrides, and supersession instructions. Engram
+including hooks, provenance overrides, and supersession instructions. Foretext
 reads data files only and never executes pack content or follows Markdown
 references. Secret and prompt-injection findings reject a proposal and report
 rule codes without including the flagged text.
@@ -127,7 +127,7 @@ identity and digest in `sourceRef: pack:<name>@<version>/<entry-id>#<digest>`.
 Edits in the pending-review flow keep that original provenance. Rejection
 removes the candidate and keeps an identity-only marker in the local queue.
 
-Engram skips a version already pending, approved, or rejected. Changing the
+Foretext skips a version already pending, approved, or rejected. Changing the
 content of a recorded entry requires a new version. On upgrade, unchanged
 proposals and revisions older than a recorded revision of that entry are
 skipped. Exact and likely duplicates are skipped. Changed entries can be
@@ -160,7 +160,7 @@ entries. Personal entries, pending entries, and entries flagged by the
 content scanner are excluded. The shared context renderer bounds the digest
 body to 2,048 UTF-8/NFKD byte units. Export can target up to 50 explicit
 project-relative `.md` files. A missing file is created if its parent exists.
-Export refuses symlink targets and parents, Engram and Git storage paths,
+Export refuses symlink targets and parents, Foretext and Git storage paths,
 invalid UTF-8, ambiguous markers, and targets over the 256 KiB limit.
 
 The digest uses `<!-- BEGIN: engram-memory-digest -->` and

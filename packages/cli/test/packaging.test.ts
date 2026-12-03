@@ -40,7 +40,7 @@ const run = (args: string[], cwd: string): string => {
   }
 };
 
-describe("engram-cli packaging (pi extension)", () => {
+describe("foretext packaging (pi extension)", () => {
   const tmp = mkdtempSync(join(tmpdir(), "engram-pack-"));
 
   afterAll(() => {
@@ -50,7 +50,7 @@ describe("engram-cli packaging (pi extension)", () => {
   it("packs a tarball containing the pi extension, skill, and manifest", (ctx) => {
     if (!spawnOk) ctx.skip();
 
-    run(["--filter", "engram-cli", "build"], repoRoot);
+    run(["--filter", "foretext", "build"], repoRoot);
     const parsed = JSON.parse(run(["pack", "--json", "--pack-destination", tmp], pkgDir));
     const filename = (Array.isArray(parsed) ? parsed[0].filename : parsed.filename) as string;
     const tarball = join(tmp, basename(filename));
@@ -59,7 +59,7 @@ describe("engram-cli packaging (pi extension)", () => {
     mkdirSync(installed, { recursive: true });
     run(["install", "--ignore-scripts", tarball], installed);
 
-    const pkgRoot = join(installed, "node_modules", "engram-cli");
+    const pkgRoot = join(installed, "node_modules", "foretext");
     // bundle + skill survived into the installed package
     expect(existsSync(join(pkgRoot, "dist", "pi-extension.js"))).toBe(true);
     expect(existsSync(join(pkgRoot, "dist", "index.js"))).toBe(true);
@@ -70,11 +70,19 @@ describe("engram-cli packaging (pi extension)", () => {
 
     // manifest declares the extension, skill, and gallery metadata
     const manifest = JSON.parse(readFileSync(join(pkgRoot, "package.json"), "utf8"));
+    expect(manifest.name).toBe("foretext");
+    expect(manifest.bin).toEqual({ foretext: "dist/index.js", engram: "dist/index.js" });
+    for (const command of ["foretext", "engram"]) {
+      const help = execFileSync(join(installed, "node_modules", ".bin", command), ["--help"], {
+        encoding: "utf8",
+      });
+      expect(help).toContain("Usage: foretext");
+    }
     expect(manifest.keywords).toContain("pi-package");
     expect(manifest.pi).toEqual({
       extensions: ["./dist/pi-extension.js"],
       skills: ["./skills"],
-      image: "https://raw.githubusercontent.com/tm0h/engram/main/docs/assets/pi-preview.webp",
+      image: "https://raw.githubusercontent.com/tm0h/foretext/main/docs/assets/pi-preview.webp",
     });
 
     // typebox is host-provided: Pi maps it into extensions at runtime. It
@@ -136,7 +144,7 @@ describe("engram-cli packaging (pi extension)", () => {
   it("shipped CLI installs and runs ENG-58 hooks from a fresh tarball (ENG-58)", (ctx) => {
     if (!spawnOk) ctx.skip();
 
-    run(["--filter", "engram-cli", "build"], repoRoot);
+    run(["--filter", "foretext", "build"], repoRoot);
     const parsed = JSON.parse(run(["pack", "--json", "--pack-destination", tmp], pkgDir));
     const filename = (Array.isArray(parsed) ? parsed[0].filename : parsed.filename) as string;
     const tarball = join(tmp, basename(filename));
@@ -144,7 +152,7 @@ describe("engram-cli packaging (pi extension)", () => {
     const installed = join(tmp, "eng58-install-check");
     mkdirSync(installed, { recursive: true });
     run(["install", "--ignore-scripts", tarball], installed);
-    const pkgRoot = join(installed, "node_modules", "engram-cli");
+    const pkgRoot = join(installed, "node_modules", "foretext");
     const bin = join(pkgRoot, "dist", "index.js");
 
     const home = mkdtempSync(join(tmpdir(), "engram-eng58-home-"));
@@ -240,7 +248,7 @@ describe("engram-cli packaging (pi extension)", () => {
   it("shipped CLI scaffolds the claude project skill from a fresh tarball (ENG-37)", (ctx) => {
     if (!spawnOk) ctx.skip();
 
-    run(["--filter", "engram-cli", "build"], repoRoot);
+    run(["--filter", "foretext", "build"], repoRoot);
     const parsed = JSON.parse(run(["pack", "--json", "--pack-destination", tmp], pkgDir));
     const filename = (Array.isArray(parsed) ? parsed[0].filename : parsed.filename) as string;
     const tarball = join(tmp, basename(filename));
@@ -248,7 +256,7 @@ describe("engram-cli packaging (pi extension)", () => {
     const installed = join(tmp, "eng37-install-check");
     mkdirSync(installed, { recursive: true });
     run(["install", "--ignore-scripts", tarball], installed);
-    const pkgRoot = join(installed, "node_modules", "engram-cli");
+    const pkgRoot = join(installed, "node_modules", "foretext");
     const bin = join(pkgRoot, "dist", "index.js");
 
     const proj = mkdtempSync(join(tmpdir(), "engram-eng37-proj-"));
@@ -272,12 +280,12 @@ describe("engram-cli packaging (pi extension)", () => {
       );
       expect(launcher.startsWith("#!/bin/sh\n")).toBe(true);
       expect(launcher).toContain("# BEGIN: engram-claude-launcher");
-      expect(launcher).toMatch(/engram-cli@\d+\.\d+\.\d+/);
+      expect(launcher).toMatch(/foretext@\d+\.\d+\.\d+/);
 
       // repair after a simulated older release pin
       writeFileSync(
         join(proj, ".claude", "skills", "engram", "bin", "engram"),
-        launcher.replace(/engram-cli@\d+\.\d+\.\d+/, "engram-cli@0.0.1"),
+        launcher.replace(/foretext@\d+\.\d+\.\d+/, "foretext@0.0.1"),
       );
       execFileSync(process.execPath, [bin, "install", "claude", "--yes", "--root", proj], {
         cwd: pkgRoot,
@@ -294,7 +302,7 @@ describe("engram-cli packaging (pi extension)", () => {
   it("shipped opencode plugin delivers recall for the active turn and refreshes after writes", (ctx) => {
     if (!spawnOk) ctx.skip();
 
-    run(["--filter", "engram-cli", "build"], repoRoot);
+    run(["--filter", "foretext", "build"], repoRoot);
     const parsed = JSON.parse(run(["pack", "--json", "--pack-destination", tmp], pkgDir));
     const filename = (Array.isArray(parsed) ? parsed[0].filename : parsed.filename) as string;
     const tarball = join(tmp, basename(filename));
@@ -311,7 +319,7 @@ describe("engram-cli packaging (pi extension)", () => {
       import assert from "node:assert/strict";
       import { mkdirSync, writeFileSync } from "node:fs";
       import { join } from "node:path";
-      const mod = await import("engram-cli/server");
+      const mod = await import("foretext/server");
       const init = process.cwd();
       const active = join(init, "worktree");
       const fixture = (directory) => {
@@ -404,7 +412,7 @@ describe("engram-cli packaging (pi extension)", () => {
   it("shipped pi extension imports and registers tools, command, and lifecycle hooks", (ctx) => {
     if (!spawnOk) ctx.skip();
 
-    run(["--filter", "engram-cli", "build"], repoRoot);
+    run(["--filter", "foretext", "build"], repoRoot);
     const parsed = JSON.parse(run(["pack", "--json", "--pack-destination", tmp], pkgDir));
     const filename = (Array.isArray(parsed) ? parsed[0].filename : parsed.filename) as string;
     const tarball = join(tmp, basename(filename));
@@ -447,7 +455,7 @@ describe("engram-cli packaging (pi extension)", () => {
     // the factory: tools, the /engram command, and the auto-context lifecycle
     // handlers must all register against the extension API surface.
     const extUrl = pathToFileURL(
-      join(installed, "node_modules", "engram-cli", "dist", "pi-extension.js"),
+      join(installed, "node_modules", "foretext", "dist", "pi-extension.js"),
     ).href;
     const home = join(installed, "isolated-home");
     mkdirSync(join(home, ".engram"), { recursive: true });

@@ -15,9 +15,9 @@ const repoRoot = resolve(new URL("../../..", import.meta.url).pathname);
 const cliPkg = (version: string): string =>
   `${JSON.stringify(
     {
-      name: "engram-cli",
+      name: "foretext",
       version,
-      repository: { type: "git", url: "git+https://github.com/tm0h/engram.git" },
+      repository: { type: "git", url: "git+https://github.com/tm0h/foretext.git" },
     },
     null,
     2,
@@ -26,13 +26,13 @@ const cliPkg = (version: string): string =>
 const baseInput = (version: string) => ({
   cliPkg: cliPkg(version),
   indexTs: `program\n  .name("engram")\n  .version("${version}");\n`,
-  harnessesPkg: cliPkg(version).replace("engram-cli", "@engram/harnesses"),
+  harnessesPkg: cliPkg(version).replace("foretext", "@engram/harnesses"),
   pluginJson: `{ "name": "engram", "version": "${version}" }\n`,
-  binSh: `exec npx -y engram-cli@${version} "$@"\n`,
+  binSh: `exec npx -y foretext@${version} "$@"\n`,
   piReadme:
-    `{ "packages": ["npm:engram-cli@${version}"] }\n` +
-    `\`pi install git:github.com/tm0h/engram@v${version}\`.\n`,
-  changelog: `# Changelog\n\n## [Unreleased]\n\n## [${V040}] - 2026-08-28\n\n### Added\n\n- Thing ([#16])\n\n[#16]: https://github.com/tm0h/engram/pull/16\n[${V040}]: https://github.com/tm0h/engram/releases/tag/v${V040}\n\n## [0.3.0] - 2026-08-19\n`,
+    `{ "packages": ["npm:foretext@${version}"] }\n` +
+    `\`pi install git:github.com/tm0h/foretext@v${version}\`.\n`,
+  changelog: `# Changelog\n\n## [Unreleased]\n\n## [${V040}] - 2026-08-28\n\n### Added\n\n- Thing ([#16])\n\n[#16]: https://github.com/tm0h/foretext/pull/16\n[${V040}]: https://github.com/tm0h/foretext/releases/tag/v${V040}\n\n## [0.3.0] - 2026-08-19\n`,
 });
 
 describe("parseVersion", () => {
@@ -66,9 +66,9 @@ describe("prepareRelease", () => {
     expect(out.files.indexTs).toContain('.version("0.5.0")');
     expect(JSON.parse(out.files.harnessesPkg).version).toBe("0.5.0");
     expect(JSON.parse(out.files.pluginJson).version).toBe("0.5.0");
-    expect(out.files.binSh).toContain("engram-cli@0.5.0");
-    expect(out.files.piReadme).toContain("npm:engram-cli@0.5.0");
-    expect(out.files.piReadme).toContain("engram@v0.5.0");
+    expect(out.files.binSh).toContain("foretext@0.5.0");
+    expect(out.files.piReadme).toContain("npm:foretext@0.5.0");
+    expect(out.files.piReadme).toContain("foretext@v0.5.0");
     expect(out.files.piReadme).not.toContain("@0.4.0");
     expect(out.files.binSh).not.toContain("@0.4.0");
   });
@@ -83,7 +83,7 @@ describe("prepareRelease", () => {
   it("rotates the CHANGELOG: moves Unreleased content under the new heading and appends the tag link ref", () => {
     const input = baseInput(V040);
     input.changelog =
-      "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- New thing ([#18])\n\n[#18]: https://github.com/tm0h/engram/pull/18\n\n## [0.4.0] - 2026-08-28\n";
+      "# Changelog\n\n## [Unreleased]\n\n### Added\n\n- New thing ([#18])\n\n[#18]: https://github.com/tm0h/foretext/pull/18\n\n## [0.4.0] - 2026-08-28\n";
     const out = prepareRelease(input, "0.5.0", "2026-09-01");
     expect(out.files.changelog).toBe(
       "# Changelog\n\n" +
@@ -91,8 +91,8 @@ describe("prepareRelease", () => {
         "## [0.5.0] - 2026-09-01\n\n" +
         "### Added\n\n" +
         "- New thing ([#18])\n\n" +
-        "[#18]: https://github.com/tm0h/engram/pull/18\n" +
-        "[0.5.0]: https://github.com/tm0h/engram/releases/tag/v0.5.0\n\n" +
+        "[#18]: https://github.com/tm0h/foretext/pull/18\n" +
+        "[0.5.0]: https://github.com/tm0h/foretext/releases/tag/v0.5.0\n\n" +
         "## [0.4.0] - 2026-08-28\n",
     );
   });
@@ -100,7 +100,7 @@ describe("prepareRelease", () => {
   it("creates an empty section (heading plus link ref) when Unreleased is empty", () => {
     const out = prepareRelease(baseInput(V040), "0.5.0", "2026-09-01");
     expect(out.files.changelog).toContain(
-      "## [Unreleased]\n\n## [0.5.0] - 2026-09-01\n\n[0.5.0]: https://github.com/tm0h/engram/releases/tag/v0.5.0\n\n## [0.4.0]",
+      "## [Unreleased]\n\n## [0.5.0] - 2026-09-01\n\n[0.5.0]: https://github.com/tm0h/foretext/releases/tag/v0.5.0\n\n## [0.4.0]",
     );
   });
 
@@ -163,8 +163,8 @@ describe("release workflow", () => {
     const commands = [
       "pnpm check",
       "pnpm test",
-      "pnpm --filter engram-cli build",
-      "pnpm --filter engram-cli publish",
+      "pnpm --filter foretext build",
+      "pnpm --filter foretext publish",
     ];
     for (const command of commands) {
       expect(publishJob).toContain(command);
@@ -181,7 +181,7 @@ describe("release workflow", () => {
     expect(workflow).toContain("check_all_pins packages/harnesses/src/pi/README.md");
     expect(workflow).toContain('date -u -d "$release_date" +%F');
     expect(workflow).toContain(
-      'grep -Fxq "[$VERSION]: https://github.com/tm0h/engram/releases/tag/v$VERSION"',
+      'grep -Fxq "[$VERSION]: https://github.com/tm0h/foretext/releases/tag/v$VERSION"',
     );
   });
 
@@ -201,7 +201,7 @@ describe("updateChangelog", () => {
       baseInput(V040).changelog,
       "0.5.0",
       "2026-09-01",
-      "https://github.com/tm0h/engram",
+      "https://github.com/tm0h/foretext",
     );
     expect(out.indexOf("## [Unreleased]")).toBeLessThan(out.indexOf("## [0.5.0]"));
     expect(out.indexOf("## [0.5.0]")).toBeLessThan(out.indexOf("## [0.4.0]"));
@@ -213,7 +213,7 @@ describe("updateChangelog", () => {
         "# Changelog\n\n## [0.4.0] - 2026-08-28\n",
         "0.5.0",
         "2026-09-01",
-        "https://github.com/tm0h/engram",
+        "https://github.com/tm0h/foretext",
       ),
     ).toThrow(/Unreleased/);
   });
@@ -221,7 +221,12 @@ describe("updateChangelog", () => {
   it("rejects impossible calendar dates", () => {
     for (const date of ["2026-02-29", "2026-02-31", "2026-13-01", "2026-00-10"]) {
       expect(() =>
-        updateChangelog(baseInput(V040).changelog, "0.5.0", date, "https://github.com/tm0h/engram"),
+        updateChangelog(
+          baseInput(V040).changelog,
+          "0.5.0",
+          date,
+          "https://github.com/tm0h/foretext",
+        ),
       ).toThrow(/real YYYY-MM-DD date/);
     }
   });

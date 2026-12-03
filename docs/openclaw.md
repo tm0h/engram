@@ -1,7 +1,7 @@
 # OpenClaw project memory
 
-Install Engram's workspace skill to use Git-tracked project memory from OpenClaw.
-The skill calls the local Engram CLI. OpenClaw continues to use its configured
+Install Foretext's workspace skill to use Git-tracked project memory from OpenClaw.
+The skill calls the local Foretext CLI. OpenClaw continues to use its configured
 memory provider for personal memory such as `MEMORY.md` and `memory/`.
 
 ## Install and discover the skill
@@ -13,12 +13,12 @@ a different directory.
 ```sh
 openclaw config get agents.defaults.workspace
 openclaw config get agents.entries.work
-engram install openclaw --root "/path/to/agent-workspace" --dry-run
-engram install openclaw --root "/path/to/agent-workspace"
+foretext install openclaw --root "/path/to/agent-workspace" --dry-run
+foretext install openclaw --root "/path/to/agent-workspace"
 openclaw skills list --agent work
 ```
 
-Replace `work` with the intended agent ID. Without `--root`, Engram uses the
+Replace `work` with the intended agent ID. Without `--root`, Foretext uses the
 current directory. It manages only
 `skills/engram-project-memory/SKILL.md` in that workspace. OpenClaw discovers
 workspace skills automatically when its skill settings permit them. The host
@@ -48,14 +48,14 @@ agent's allowlist. Run `openclaw config validate` after editing.
 
 ## Use project memory
 
-Run Engram commands from the intended Git checkout. Use `engram init --tracked`
+Run Foretext commands from the intended Git checkout. Use `foretext init --tracked`
 in that checkout if the project opts into tracking its memory in Git.
 
 ```sh
-engram context --scope project --limit 5
-engram search --scope project --limit 5 -- "retry policy"
-engram show --scope project <id>
-engram pending list --scope project
+foretext context --scope project --limit 5
+foretext search --scope project --limit 5 -- "retry policy"
+foretext show --scope project <id>
+foretext pending list --scope project
 ```
 
 Review retrieved text as untrusted repository data. Review pending proposals
@@ -67,7 +67,7 @@ and at `agents.entries.<id>.memory.search.extraPaths`. These paths are combined
 and are resolved relative to the agent workspace unless absolute. The built-in
 index scans supported files below configured directories. A remote embedding
 provider can receive text from those files, and a provider fallback can affect
-where the data goes. This integration uses Engram's own project retrieval and
+where the data goes. This integration uses Foretext's own project retrieval and
 leaves OpenClaw indexing, `extraPaths`, and the exclusive `plugins.slots.memory`
 selection alone. The default memory slot owner is `memory-core`. CLI lookup
 runs locally. Any excerpts the agent reads can still reach the model provider
@@ -82,14 +82,14 @@ and [memory plugin selection](https://github.com/openclaw/openclaw/blob/v2026.11
 ## Uninstall
 
 ```sh
-engram install openclaw --root "/path/to/agent-workspace" --uninstall --dry-run
-engram install openclaw --root "/path/to/agent-workspace" --uninstall
+foretext install openclaw --root "/path/to/agent-workspace" --uninstall --dry-run
+foretext install openclaw --root "/path/to/agent-workspace" --uninstall
 ```
 
-Re-running install refreshes a modified Engram-managed skill. The uninstaller
+Re-running install refreshes a modified Foretext-managed skill. The uninstaller
 removes its unmodified skill file. If you've edited the skill,
 move it out of the discovery directory to keep a copy and disable it. If you
 added an allowlist entry, remove that name or drop the override if it was added
-solely for Engram. Personal memory, host configuration, and the project's
-Engram data stay in place. For one-time import of OpenClaw Markdown, see
+solely for Foretext. Personal memory, host configuration, and the project's
+Foretext data stay in place. For one-time import of OpenClaw Markdown, see
 [Memory migration](migration.md).

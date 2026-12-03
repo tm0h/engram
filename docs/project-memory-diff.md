@@ -1,11 +1,11 @@
 # Review project memory changes
 
-| Command             | Comparison                                                                                                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `engram diff`       | `HEAD` to the files currently on disk, including staged files as they exist on disk, unstaged changes, and untracked or ignored memory files. Index-only content is outside the comparison. |
-| `engram diff main`  | The given branch, tag, or commit to the same working tree.                                                                                                                                  |
-| `engram diff A..B`  | The snapshot at `A` to the snapshot at `B`.                                                                                                                                                 |
-| `engram diff A...B` | The unique merge base of `A` and `B` to the snapshot at `B`.                                                                                                                                |
+| Command               | Comparison                                                                                                                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `foretext diff`       | `HEAD` to the files currently on disk, including staged files as they exist on disk, unstaged changes, and untracked or ignored memory files. Index-only content is outside the comparison. |
+| `foretext diff main`  | The given branch, tag, or commit to the same working tree.                                                                                                                                  |
+| `foretext diff A..B`  | The snapshot at `A` to the snapshot at `B`.                                                                                                                                                 |
+| `foretext diff A...B` | The unique merge base of `A` and `B` to the snapshot at `B`.                                                                                                                                |
 
 Run inside a Git working tree. The current directory selects the nearest
 initialized project within the repository, with the repository root as the
@@ -27,7 +27,7 @@ infer expiry or review status.
 Duplicate claims and unreadable files leave affected IDs indeterminate. If
 a file has no readable ID, it can obscure any unmatched ID on the other side.
 Readable, unambiguous changes still appear. Diff reports entry-validation
-codes. Use `engram check` for filename, configuration, policy, and broader
+codes. Use `foretext check` for filename, configuration, policy, and broader
 store integrity checks.
 
 Use `--json` for one schema-versioned report on stdout. Schema version 1
