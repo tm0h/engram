@@ -1,6 +1,6 @@
 {
   "name": "foretext",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Persistent memory for Pi and AI coding agents. Remember project decisions, preferences, and lessons across sessions with local, Git-native Markdown storage.",
   "keywords": [
     "adr",

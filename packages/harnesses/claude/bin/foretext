@@ -23,4 +23,4 @@ IFS=$ifs_save
 if [ -n "$found" ]; then
   exec "$found" "$@"
 fi
-exec npx -y foretext@0.7.0 "$@"
+exec npx -y foretext@0.8.0 "$@"

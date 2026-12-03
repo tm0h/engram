@@ -6,6 +6,7 @@ const root = new URL("../", import.meta.url);
 const core = "packages/core/src/";
 const harnesses = "packages/harnesses/src/";
 const corpus = "corpus/capture/";
+const harnessManifest = "packages/harnesses/package.json";
 const sources = [
   ...[
     "atomic-file",
@@ -32,7 +33,7 @@ const sources = [
   ...["pi/capture-hook", "pi/index", "opencode/capture-command", "opencode/index"].map(
     (name) => harnesses + name + ".ts",
   ),
-  "packages/harnesses/package.json",
+  harnessManifest,
   "pnpm-lock.yaml",
   corpus + "manifest.json",
   ...readdirSync(new URL(corpus + "sessions/", root))
@@ -44,7 +45,15 @@ export function captureFingerprint() {
   const hash = createHash("sha256");
   for (const file of sources.sort()) {
     hash.update(file + "\0");
-    hash.update(readFileSync(new URL(file, root)));
+    const contents = readFileSync(new URL(file, root));
+    if (file === harnessManifest) {
+      // Preserve the published fingerprint across version-only releases.
+      const manifest = JSON.parse(contents.toString("utf8")) as Record<string, unknown>;
+      manifest.version = "0.7.0";
+      hash.update(JSON.stringify(manifest, null, 2) + "\n");
+    } else {
+      hash.update(contents);
+    }
     hash.update("\0");
   }
   return hash.digest("hex");
