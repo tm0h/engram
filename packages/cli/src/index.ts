@@ -19,6 +19,7 @@ import * as Init from "./commands/init.js";
 import * as Add from "./commands/add.js";
 import * as List from "./commands/list.js";
 import * as Search from "./commands/search.js";
+import { recallCommand, type RecallOptions } from "./commands/recall.js";
 import * as Show from "./commands/show.js";
 import * as Links from "./commands/links.js";
 import * as Edit from "./commands/edit.js";
@@ -257,6 +258,13 @@ program
       }),
     ),
   );
+
+program
+  .command("recall <prompt>")
+  .description("Preview the shared automatic recall engine for a prompt.")
+  .option("--path <path>", "Repository-relative path for applicability filtering.")
+  .option("--explain", "Print selection diagnostics to stderr.")
+  .action((prompt: string, opts: RecallOptions) => run(recallCommand(prompt, opts)));
 
 program
   .command("show <id>")

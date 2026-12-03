@@ -1,7 +1,11 @@
 import { describe, it, expect } from "@effect/vitest";
 import { Deferred, Effect, Exit, Fiber, Option } from "effect";
 import { ConfigRepo, EngramStore, type Engram, type Scope } from "@engram/core";
-import { contextualRecallOp, type ContextualRecallOptions } from "../src/shared/index.js";
+import {
+  contextualRecallOp,
+  previewContextualRecallOp,
+  type ContextualRecallOptions,
+} from "../src/shared/index.js";
 
 const memory = (id: string, title: string, over: Partial<Engram> = {}): Engram => ({
   id,
@@ -26,9 +30,9 @@ function harness(
   root: string | null = "/repo",
 ) {
   const reads: Scope[] = [];
-  const run = (opts: ContextualRecallOptions = options) =>
+  const run = (opts: ContextualRecallOptions = options, operation = contextualRecallOp) =>
     Effect.runPromise(
-      contextualRecallOp(opts).pipe(
+      operation(opts).pipe(
         Effect.provideService(ConfigRepo, { loadGlobal: () => config } as never),
         Effect.provideService(EngramStore, {
           projectRoot: () => Effect.succeed(Option.fromNullishOr(root)),
@@ -66,6 +70,43 @@ describe("shared contextual recall", () => {
     });
     expect(reads).toEqual(["project", "personal", "project", "personal", "project", "personal"]);
     expect(JSON.stringify(entries)).toBe(before);
+  });
+
+  it("previews the same bounded recall block and counts exclusions", async () => {
+    const entries = [
+      ...Array.from({ length: 7 }, (_, index) =>
+        memory(String(index + 1).padStart(4, "0"), "sqlite migration"),
+      ),
+      memory("0008", "sqlite"),
+      memory("0009", "sqlite migration", { appliesTo: ["src/**"] }),
+    ];
+    const { run } = harness(entries);
+    const preview = await run(options, previewContextualRecallOp);
+    expect(preview.text).toBe((await run()).text);
+    expect(preview.details).toMatchObject({
+      pathExcludedCount: 1,
+      rankedCount: 8,
+      confidentCount: 7,
+      limitedCount: 2,
+      outputLimitedCount: 0,
+    });
+  });
+
+  it("reports entries that would exceed the rendered output budget", async () => {
+    const entries = Array.from({ length: 5 }, (_, index) =>
+      memory(String(index + 1).padStart(4, "0"), "<".repeat(240), {
+        triggers: [options.prompt],
+        body: "<".repeat(240),
+      }),
+    );
+    const { run } = harness(entries);
+    const preview = await run(options, previewContextualRecallOp);
+    expect(preview.text).toBe((await run()).text);
+    expect(preview.details).toMatchObject({
+      confidentCount: 5,
+      limitedCount: 0,
+      outputLimitedCount: 4,
+    });
   });
 
   it("abstains on weak, pinned-only, empty, and type-only evidence", async () => {

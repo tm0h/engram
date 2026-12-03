@@ -77,6 +77,52 @@ printf '%s\n' "$where_output"
 [[ "$where_output" == *"/home/node/.engram"* ]] || fail "personal scope escaped the container home"
 engram init --tracked | grep -F "Already initialized"
 
+(
+  step "Automatic recall preview selects applicable memory without writing"
+  export HOME="$run_root/recall-home" ENGRAM_STATS=on
+  recall_project="$run_root/recall-project"
+  mkdir -p "$HOME" "$recall_project"
+  cd "$recall_project"
+  git init --quiet
+  engram init --tracked
+  engram config set autoContext on
+  engram config set autoContextScope both
+  recall_id=$(engram add --title "Quartz packaging" --applies-to "packages/cli/**" \
+    "Quartz packaging uses the violet manifest." | entry_id)
+  [[ -n "$recall_id" ]] || fail "recall scenario did not create an entry"
+  engram add --scope personal --title "Garden notes" "Remember to water the rosemary." >/dev/null
+  cp -R .engram "$run_root/recall-project-before"
+  cp -R "$HOME/.engram" "$run_root/recall-personal-before"
+
+  mkdir -p packages/cli
+  cd packages/cli
+  recall_output="$run_root/recall.out"
+  recall_explain="$run_root/recall.err"
+  engram recall "quartz packaging" --path packages/cli/package.json --explain \
+    >"$recall_output" 2>"$recall_explain" || fail "confident recall preview failed"
+  grep -F '"id":"'"$recall_id"'"' "$recall_output"
+  grep -F "violet manifest" "$recall_output"
+  grep -Fx "Path exclusions: 0" "$recall_explain"
+
+  engram recall "quartz packaging" --path apps/site/index.ts --explain \
+    >"$recall_output" 2>"$recall_explain" || fail "path-excluded recall preview failed"
+  grep -Fx "No memories selected." "$recall_output"
+  grep -Fx "Path exclusions: 1" "$recall_explain"
+  if grep -F "violet manifest" "$recall_output" "$recall_explain"; then
+    fail "path-excluded recall exposed an unselected excerpt"
+  fi
+
+  engram recall "quartz zirconium" --path packages/cli/package.json --explain \
+    >"$recall_output" 2>"$recall_explain" || fail "weak recall preview failed"
+  grep -Fx "No memories selected." "$recall_output"
+  grep -Fx "Weak matches: 1" "$recall_explain"
+  if grep -F "zirconium" "$recall_output" "$recall_explain"; then
+    fail "recall preview echoed the prompt"
+  fi
+  diff -r "$run_root/recall-project-before" "$recall_project/.engram"
+  diff -r "$run_root/recall-personal-before" "$HOME/.engram"
+)
+
 # The queue has no public intake command. Seed it with the offline fixture
 # and exercise retrieval and review through the installed package.
 fixture_dir="packages/core/node_modules/.cache/engram-pending-e2e"

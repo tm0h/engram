@@ -226,6 +226,8 @@ describe("guidance / skills stay aligned", () => {
       const search = reference(dir, "search");
       expect(search).toMatch(/quoted phrase/i);
       expect(search).toMatch(/bounded prefix/i);
+      expect(search, dir).toContain("engram recall <prompt> --explain");
+      expect(search, dir).toContain("preview of the shared recall engine");
       for (const token of ["tag:", "title:", "type:", "body:", "AND", "OR", "--all"]) {
         expect(search, dir).toContain(token);
       }
