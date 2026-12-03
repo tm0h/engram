@@ -73,10 +73,10 @@ review by default. A local project owner can opt in to automatic recording
 after reviewing a representative sample from the checkout. Personal capture
 always stays in the review queue.
 
-- `engram capture status` shows the mode, required evidence, and local audit.
-- `engram capture evidence < report.json` evaluates the reviewed sample.
-- `engram capture enable --confirm-owner` opts the project in after it qualifies.
-- `engram capture disable` immediately revokes the opt-in.
+- `foretext capture status` shows the mode, required evidence, and local audit.
+- `foretext capture evidence < report.json` evaluates the reviewed sample.
+- `foretext capture enable --confirm-owner` opts the project in after it qualifies.
+- `foretext capture disable` immediately revokes the opt-in.
 
 See the [capture graduation policy](../corpus/capture/graduation.md) for the
 report format, minimum samples, and automatic suspension rules.
