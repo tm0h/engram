@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -261,11 +269,15 @@ try {
     cliVersion ??= cli("--version").trim();
     execFileSync("git", ["init", "--quiet", cwd]);
     cli("init", "--untracked");
+    const currentStore = join(cwd, ".foretext");
+    const store = existsSync(join(currentStore, "config.json"))
+      ? currentStore
+      : join(cwd, ".engram");
     const memories = [...task.memories, distractor];
     const ids = memories.map((memory, index) => {
       const id = String(index + 1).padStart(4, "0");
       writeFileSync(
-        join(cwd, ".engram", "engrams", id + "-fixture.md"),
+        join(store, "engrams", id + "-fixture.md"),
         [
           "---",
           `id: ${JSON.stringify(id)}`,
