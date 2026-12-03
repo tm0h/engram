@@ -75,8 +75,11 @@ const empty = (reason: string, details: Record<string, unknown> = {}): OpResult 
   details: { ...details, reason, selected: [] },
 });
 
-const retrieve = (opts: ContextualRecallOptions, automatic: boolean) =>
+type RecallMode = "recall" | "automatic" | "preview";
+
+const retrieve = (opts: ContextualRecallOptions, mode: RecallMode) =>
   Effect.gen(function* () {
+    const automatic = mode === "automatic";
     if (!validInput(opts)) return empty("invalid-input");
     const query = contextualQuery(opts.prompt);
     // Do not turn empty/punctuation-only prompts into recency retrieval.
@@ -131,6 +134,7 @@ const retrieve = (opts: ContextualRecallOptions, automatic: boolean) =>
     let duplicateCount = 0;
     let confidentCount = 0;
     let limitedCount = 0;
+    let outputLimitedCount = 0;
     const header = personalOnly ? `(${PERSONAL_ONLY_NOTE})\n` : "";
     const evidenceFor = prepareContextualEvidence(query, opts.prompt);
     for (const result of ranked) {
@@ -178,8 +182,10 @@ const retrieve = (opts: ContextualRecallOptions, automatic: boolean) =>
       if (
         text.length > CONTEXTUAL_RECALL_LIMITS.outputChars ||
         new TextEncoder().encode(text).length > CONTEXTUAL_RECALL_LIMITS.outputBytes
-      )
+      ) {
+        outputLimitedCount++;
         continue;
+      }
       rows.push(row);
       selected.push({ id: m.id, scope: m.scope });
     }
@@ -193,6 +199,9 @@ const retrieve = (opts: ContextualRecallOptions, automatic: boolean) =>
       duplicateCount,
       limitedCount,
       intent: opts.intent,
+      ...(mode === "preview"
+        ? { pathExcludedCount: entries.length - eligible.length, outputLimitedCount }
+        : {}),
     };
     const result = selected.length
       ? {
@@ -253,14 +262,14 @@ const retrieve = (opts: ContextualRecallOptions, automatic: boolean) =>
 /** Automatic recall fails open on ordinary failures and internal timeout, while
  * caller interruption propagates. The deadline surrounds config AND store reads.
  * A final monotonic-clock check also discards synchronous ranking overruns. */
-export const contextualRecallOp = (
+const runContextualRecall = (
   opts: ContextualRecallOptions,
-  automatic = false,
+  mode: RecallMode,
 ): Effect.Effect<AutomaticContextResult, never, EngramStore | ConfigRepo> =>
   Effect.gen(function* () {
     const started = performance.now();
     const exit = yield* Effect.exit(
-      retrieve(opts, automatic).pipe(
+      retrieve(opts, mode).pipe(
         Effect.timeoutOption(Duration.millis(CONTEXTUAL_RECALL_LIMITS.timeoutMs)),
       ),
     );
@@ -271,6 +280,13 @@ export const contextualRecallOp = (
       : Option.isNone(exit.value) || elapsedMs >= CONTEXTUAL_RECALL_LIMITS.timeoutMs
         ? empty("timeout")
         : exit.value.value;
-    if (!automatic) yield* recordRecallUsage(Math.round(elapsedMs), result);
+    if (mode === "recall") yield* recordRecallUsage(Math.round(elapsedMs), result);
     return { ...result, details: { schemaVersion: 1, ...result.details, elapsedMs } };
   });
+
+export const contextualRecallOp = (opts: ContextualRecallOptions, automatic = false) =>
+  runContextualRecall(opts, automatic ? "automatic" : "recall");
+
+/** Run the shared query-aware recall block as a read-only preview. */
+export const previewContextualRecallOp = (opts: ContextualRecallOptions) =>
+  runContextualRecall(opts, "preview");

@@ -37,6 +37,31 @@ selection. There is no implicit repeat-call suppression or process-global
 session cache: identical inputs and stores select identical entries; a changed
 prompt is ranked afresh. Adapters own session delivery state.
 
+## Preview from the CLI
+
+```sh
+engram recall "How do we package the Pi extension?" --path packages/cli/package.json --explain
+```
+
+The preview uses the current workspace and the configured automatic recall
+toggle and scope. Pass a repository-relative `--path` to make entries with
+matching `appliesTo` patterns eligible. Omit it to preview without path evidence.
+
+The command prints the shared recall block with selected memory IDs and bounded
+excerpts to stdout. A preview with no selection prints a short message and
+exits successfully. Invalid paths or oversized prompts exit nonzero.
+
+Use `--explain` to report counts on stderr when retrieval provides them. Path
+exclusions count entries filtered before ranking. Weak matches count ranked
+entries below the confidence threshold. Confident matches can be skipped by
+the result count or rendered output budget. The diagnostics omit the supplied
+prompt and unselected memory bodies.
+
+This read-only preview covers the shared query-aware engine for the supplied
+inputs. Actual Pi and OpenCode delivery can depend on session context,
+previously delivered memories, pinned fallbacks, and host-specific budgets.
+The preview runs locally without a model call, memory capture, or usage logging.
+
 ## Retrieval and confidence
 
 Read each configured scope once, filter path-specific entries against the union
