@@ -7,19 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- New project and personal stores use `.foretext/`. Existing `.engram/` stores remain usable in place.
+## [0.8.0] - 2026-12-03
 
 ### Added
 
-- `engram recall <prompt>` shows the shared automatic recall selection for a
+- `foretext recall <prompt>` shows the shared automatic recall selection for a
   workspace. Supply `--path` for path applicability and `--explain` for
   selection diagnostics.
 
 ### Changed
 
-- Engram is now Foretext. Install the `foretext` npm package and run
-  `foretext`. The `engram` command remains available as an alias. Existing
-  project and personal stores and `ENGRAM_*` settings work with either command.
+- Engram is now Foretext. Install the `foretext` npm package and update scripts
+  and integrations to use `foretext`. New project notes live in
+  `.foretext/notes/` and personal notes live in `~/.foretext/notes/`.
+- Existing stores keep working in place. Foretext accepts the earlier
+  environment settings when their new equivalents are unset. See the
+  [upgrade guide](docs/using-memory.md#upgrade-from-engram) for agent integrations.
+
+[0.8.0]: https://github.com/tm0h/foretext/releases/tag/v0.8.0
 
 ## [0.7.0] - 2026-11-26
 
