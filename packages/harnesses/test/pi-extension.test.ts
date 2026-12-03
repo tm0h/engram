@@ -759,7 +759,7 @@ describe("engram extension / /engram command", () => {
     expect(text).toMatch(/quote/i);
   });
 
-  it("init subcommand initializes .engram after confirm", async () => {
+  it("init subcommand initializes .foretext after confirm", async () => {
     const empty = fs.mkdtempSync(path.join(os.tmpdir(), "engram-empty-"));
     process.chdir(empty);
     try {
@@ -768,7 +768,7 @@ describe("engram extension / /engram command", () => {
       const ctx = fakeCtx();
       await commands.get("engram")!.handler("init", ctx);
       expect(fs.existsSync(projectConfigPath(empty))).toBe(true);
-      expect(notified(ctx)[0].text).toContain(".engram");
+      expect(notified(ctx)[0].text).toContain(".foretext");
     } finally {
       fs.rmSync(empty, { recursive: true, force: true });
     }
@@ -1440,7 +1440,7 @@ describe("engram extension / /engram links (ENG-45)", () => {
       const ctx = await handler("links 0001 --scope project");
       const note = notified(ctx)[0]!;
       expect(note.level).toBe("error");
-      expect(note.text).toContain("No .engram/ project found");
+      expect(note.text).toContain("No project memory store found");
     } finally {
       process.chdir(tmp);
       fs.rmSync(empty, { recursive: true, force: true });

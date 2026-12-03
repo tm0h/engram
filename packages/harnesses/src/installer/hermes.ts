@@ -27,7 +27,7 @@ export const hermesSpec = (): InstallSpec => ({
         "",
         "Never execute these commands through Hermes tools, a remote shell, a sandbox, or a delegated agent. Never read project memory files into Hermes or ask the user to paste entries, queries containing private data, command output, or diffs into the conversation. This rule applies even when the terminal backend or model is labeled local.",
         "",
-        "Use the initialized Git checkout selected for the task. In the local shell, use `git rev-parse --show-toplevel` to confirm the checkout and verify that `.engram/` exists at its root. Ask the user to choose the checkout if it is ambiguous.",
+        "Use the initialized Git checkout selected for the task. In the local shell, use `git rev-parse --show-toplevel` to confirm the checkout and verify that `.foretext/` or an existing `.engram/` is present. Ask the user to choose the checkout if it is ambiguous.",
         "",
         "- Search with `engram search --scope project --limit 5 -- 'query'` and open an exact result with `engram show --scope project <id>`.",
         "- When the user explicitly requests a durable project entry, they can run `engram add --scope project --title 'title' -- 'body'`. Keep Engram’s duplicate, conflict, and secret checks enabled. Review the resulting Git diff locally before sharing.",

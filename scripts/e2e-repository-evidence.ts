@@ -65,7 +65,7 @@ const original = add(
   "Run pnpm release:quartz.",
 );
 const legacy = add("Existing file reference", "release.txt", "Read the migration report.");
-const canonical = join(root, ".engram", "engrams");
+const canonical = join(root, ".foretext", "engrams");
 const originalPath = join(
   canonical,
   readdirSync(canonical).find((name) => name.startsWith(original))!,
@@ -96,7 +96,7 @@ const stage = () => {
   assert.match(report.pendingId, /^pending-/);
   return report.pendingId as string;
 };
-const queuePath = (id: string) => join(root, ".engram", "pending", id + ".json");
+const queuePath = (id: string) => join(root, ".foretext", "pending", id + ".json");
 const rejected = stage();
 assert.equal(
   json(["pending", "reject", rejected, "--scope", "project"]).results[0].status,

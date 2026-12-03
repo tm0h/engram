@@ -145,7 +145,7 @@ const project = input;
 assert.ok(process.env.ENGRAM_E2E_BIN, "Set ENGRAM_E2E_BIN to the installed CLI");
 const bin = realpathSync(process.env.ENGRAM_E2E_BIN);
 const dist = dirname(bin);
-const store = ".engram/engrams";
+const store = ".foretext/engrams";
 mkdirSync(project);
 process.chdir(project);
 
@@ -564,7 +564,7 @@ if (scenario === "startup") {
     assert.equal(report.contextBytes.total, bytes);
     assert.equal(report.candidates.recall.selected, events);
   }
-  const history = readFileSync(join(homedir(), ".engram/stats/events.json"), "utf8");
+  const history = readFileSync(join(homedir(), ".foretext/stats/events.json"), "utf8");
   const stored: { events: unknown[] } = JSON.parse(history);
   assert.equal(stored.events.length, events);
   assert.doesNotMatch(history, new RegExp(`${id}|azalea`, "i"));

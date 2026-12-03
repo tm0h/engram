@@ -1,6 +1,8 @@
 .git
 .engram
+.foretext
 **/.engram
+**/.foretext
 .env
 .env.*
 **/.env

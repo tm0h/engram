@@ -33,6 +33,6 @@ export const whereCommand = () =>
       yield* out(`  config:   ${projectConfigPath(root)}`);
       yield* out(`  engrams: ${projectEngramsDir(root)}`);
     } else {
-      yield* out(chalk.gray("  (no .engram/ project initialized here)"));
+      yield* out(chalk.gray("  (no project memory store initialized here)"));
     }
   });

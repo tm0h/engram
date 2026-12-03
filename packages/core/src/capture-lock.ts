@@ -10,7 +10,7 @@ const busy = new ValidationError({ message: "Project capture controls are busy."
 const unavailable = new ValidationError({ message: "Project capture lock is unavailable." });
 const legacy = new ValidationError({
   message:
-    "Project capture has a legacy lock. Stop all capture processes before removing .engram/capture/.lock.",
+    "Project capture has a legacy lock. Stop all capture processes before removing capture/.lock inside the project memory store.",
 });
 
 let namespace: string | undefined;

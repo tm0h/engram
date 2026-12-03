@@ -302,7 +302,7 @@ export const exportCommand = (files: string[], opts: { json?: boolean }) =>
         !/\.md$/i.test(relative) ||
         relative
           .split(path.sep)
-          .some((part) => ["..", ".git", ".engram"].includes(part.toLowerCase()))
+          .some((part) => ["..", ".git", ".foretext", ".engram"].includes(part.toLowerCase()))
       ) {
         results.push(failed(relative, "target_must_be_project_markdown"));
         continue;

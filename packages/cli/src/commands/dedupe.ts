@@ -1,8 +1,8 @@
 /** `engram dedupe` — repair duplicate ids (e.g. after merging branches). */
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
 import chalk from "chalk";
 import { EngramStore } from "@engram/core";
-import { resolveScope, isValidScopeArg } from "@engram/core";
+import { resolveScope, isValidScopeArg, projectStoreName } from "@engram/core";
 import { ValidationError } from "@engram/core";
 import { out } from "../io.js";
 
@@ -34,9 +34,11 @@ export const dedupeCommand = (opts: DedupeOptions) =>
       yield* out(chalk.yellow(`${r.from} → ${r.to}`) + `  ${chalk.bold(r.title)}`);
     }
     yield* out(chalk.green(`✓ Renumbered ${renumbered.length} engram(s); ids are unique again.`));
-    if (scope === "project") {
+    if (scope === "project" && Option.isSome(projectRoot)) {
       yield* out(
-        chalk.gray('  commit the fix: git add .engram && git commit -m "engram: dedupe ids"'),
+        chalk.gray(
+          `  commit the fix: git add ${projectStoreName(projectRoot.value)} && git commit -m "engram: dedupe ids"`,
+        ),
       );
     }
   });

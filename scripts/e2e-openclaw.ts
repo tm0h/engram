@@ -79,14 +79,14 @@ assert.match(
   ),
   /Project retry policy/,
 );
-const canonical = join(checkout, ".engram", "engrams");
+const canonical = join(checkout, ".foretext", "engrams");
 const entries = readdirSync(canonical);
 assert.equal(entries.length, 1);
 const memory = join(canonical, entries[0]);
 const recorded = read(memory);
 assert.match(recorded, /Retry only idempotent jobs/);
-git("add", ".engram");
-assert.match(git("ls-files", ".engram/engrams"), /project-retry-policy\.md/);
+git("add", ".foretext");
+assert.match(git("ls-files", ".foretext/engrams"), /project-retry-policy\.md/);
 engram(
   "add",
   "--scope",

@@ -55,7 +55,7 @@ const HELP = [
   "             clear a field: --clear-status   --clear-supersedes",
   "             --clear-review-after   --clear-expires   --clear-source-type",
   "             --clear-source-ref   --clear-aliases",
-  "  /engram init [tracked|untracked]  initialize .engram/ here",
+  "  /engram init [tracked|untracked]  initialize project memory here",
   "",
   "Agents: prefer the engram_context / engram_search / engram_show / engram_add / engram_edit tools.",
 ].join("\n");

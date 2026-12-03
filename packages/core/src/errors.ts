@@ -100,7 +100,7 @@ export function formatDomainError(err: DomainError): string {
   switch (err._tag) {
     case "ProjectNotInitializedError":
       return (
-        `No .engram/ project found in "${err.cwd}".\n` +
+        `No project memory store found in "${err.cwd}".\n` +
         `Run \`engram init\` here, or use \`--scope personal\` for global memory.`
       );
     case "EngramNotFoundError":

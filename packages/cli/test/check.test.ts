@@ -321,7 +321,7 @@ describe("engram check", () => {
     expect(info._tag).toBe("IntegrityCheckFailedError");
     expect(info.message).toContain("project scope could not be checked");
     expect(output()).toContain("project: could not be checked");
-    expect(output()).toContain('no .engram/ project found in "');
+    expect(output()).toContain('no project memory store found in "');
     expect(output()).toContain("engram init");
   });
 
@@ -592,7 +592,7 @@ describe("engram check", () => {
     // the unchecked scope and its actionable reason live in the document
     expect(doc.uncheckableScopes).toHaveLength(1);
     expect(doc.uncheckableScopes[0].scope).toBe("project");
-    expect(doc.uncheckableScopes[0].message).toContain("no .engram/ project found");
+    expect(doc.uncheckableScopes[0].message).toContain("no project memory store found");
     expect(doc.uncheckableScopes[0].hint).toContain("engram init");
   });
 

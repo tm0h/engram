@@ -21,7 +21,7 @@ import type { AutoContextScope, EngramType, SecretPolicy } from "@engram/core";
 import { ValidationError } from "@engram/core";
 import { findGitRoot } from "@engram/core";
 import { ensureGitignoreLine, removeGitignoreLine } from "@engram/core";
-import { globalConfigPath, projectConfigPath } from "@engram/core";
+import { globalConfigPath, projectConfigPath, projectStoreName } from "@engram/core";
 import { out } from "../io.js";
 
 const isProjectKey = (k: string): boolean =>
@@ -98,7 +98,7 @@ export const configCommand = (action?: string, key?: string, value?: string) =>
         if (Option.isNone(projectRootOpt)) {
           return yield* Effect.fail(
             new ValidationError({
-              message: `"${key}" is a project key, but no .engram/ project is initialized here.`,
+              message: `"${key}" is a project key, but no project memory store is initialized here.`,
             }),
           );
         }
@@ -143,7 +143,7 @@ export const configCommand = (action?: string, key?: string, value?: string) =>
         if (Option.isNone(projectRootOpt)) {
           return yield* Effect.fail(
             new ValidationError({
-              message: `"${key}" is a project key, but no .engram/ project is initialized here.`,
+              message: `"${key}" is a project key, but no project memory store is initialized here.`,
             }),
           );
         }
@@ -177,8 +177,8 @@ export const configCommand = (action?: string, key?: string, value?: string) =>
           const path = yield* Path;
           const gitRoot = yield* findGitRoot(fs, path, process.cwd());
           if (gitRoot !== null) {
-            if (on) yield* removeGitignoreLine(fs, gitRoot, ".engram/");
-            else yield* ensureGitignoreLine(fs, gitRoot, ".engram/");
+            if (on) yield* removeGitignoreLine(fs, gitRoot, `${projectStoreName(root)}/`);
+            else yield* ensureGitignoreLine(fs, gitRoot, `${projectStoreName(root)}/`);
           }
           yield* out(chalk.green("✓ set ") + `project.${key} = ${value}`);
           return;

@@ -69,13 +69,13 @@ cli([
 ]);
 cli(["add", "--title", "Archived fixture", "--status", "archived", "Keep history out of startup."]);
 cli(["add", "--title", "Long fixture", "reference ".repeat(400)]);
-const canonical = ".engram/engrams";
+const canonical = ".foretext/engrams";
 const snapshot = () =>
   readdirSync(join(root, canonical))
     .sort()
     .map((file) => [file, read(join(canonical, file))]);
 const before = snapshot();
-const queue = join(root, ".engram", "pending");
+const queue = join(root, ".foretext", "pending");
 const projectFiles = Object.keys(sources).slice(0, 4);
 
 const preview = json(["import", ...projectFiles], 1);
@@ -133,7 +133,7 @@ const openclaw = json([
 assert.equal(openclaw.results.length, 2);
 const pending = readdirSync(queue)
   .filter((file) => file.endsWith(".json"))
-  .map((file) => JSON.parse(read(join(".engram", "pending", file))));
+  .map((file) => JSON.parse(read(join(".foretext", "pending", file))));
 assert.equal(pending.length, 6);
 const cursor = pending.find((row) => row.importSource.format === "cursor");
 assert.match(cursor.proposed.body, /globs: tests\/\*\*/);
@@ -143,7 +143,9 @@ assert.deepEqual(checkout.importSource, { format: "agents", path: "AGENTS.md", l
 assert.equal(checkout.proposed.body, "Use linked worktrees for independent tasks.");
 assert.equal(checkout.provenanceClass, "file");
 const personal = hermes.results.map((row: { id: string }) =>
-  JSON.parse(readFileSync(join(process.env.HOME!, ".engram", "pending", row.id + ".json"), "utf8")),
+  JSON.parse(
+    readFileSync(join(process.env.HOME!, ".foretext", "pending", row.id + ".json"), "utf8"),
+  ),
 );
 assert.equal(personal[0].proposed.body, "A section sign § inside an entry.");
 assert.equal(personal[1].importSource.line, 3);
@@ -269,7 +271,8 @@ assert.deepEqual(
   ["staged", "staged"],
 );
 const portCandidates = ports.map(
-  (row: { id: string }) => JSON.parse(read(join(".engram", "pending", row.id + ".json"))).proposed,
+  (row: { id: string }) =>
+    JSON.parse(read(join(".foretext", "pending", row.id + ".json"))).proposed,
 );
 assert.deepEqual(
   portCandidates.map(({ title }: { title: string }) => title),

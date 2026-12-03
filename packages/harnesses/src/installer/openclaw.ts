@@ -25,7 +25,7 @@ export const openclawSpec = (): InstallSpec => ({
         "",
         "# Engram project memory",
         "",
-        "Run commands in the Git checkout selected for the current task, with that checkout as the command working directory. Confirm the checkout contains initialized project memory (`.engram/`) before proceeding. If the checkout is missing or ambiguous, ask the user.",
+        "Run commands in the Git checkout selected for the current task, with that checkout as the command working directory. Confirm the checkout contains initialized project memory (`.foretext/` or an existing `.engram/`) before proceeding. If the checkout is missing or ambiguous, ask the user.",
         "",
         "- Read a short digest with `engram context --scope project --limit 5`.",
         "- Find relevant entries with `engram search --scope project --limit 5 -- 'query'`. Read an exact entry with `engram show --scope project <id>`.",

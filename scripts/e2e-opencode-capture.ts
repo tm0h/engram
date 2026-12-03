@@ -93,7 +93,7 @@ if (fixture) {
     await append(message("today", today));
     await append(message("repeat", remember));
     await hooks.event({ event: { type: "session.idle", properties: { sessionID } } });
-    assert.equal(existsSync(join(root, ".engram/pending")), false);
+    assert.equal(existsSync(join(root, ".foretext/pending")), false);
     await capture();
     await capture();
     const rows = JSON.parse(cli(root, ["pending", "list", "--json"])).results;
@@ -104,7 +104,7 @@ if (fixture) {
     );
     assert.ok(row);
     const stored = JSON.parse(
-      readFileSync(join(root, ".engram/pending", row.id + ".json"), "utf8"),
+      readFileSync(join(root, ".foretext/pending", row.id + ".json"), "utf8"),
     );
     assert.deepEqual(
       JSON.parse(cli(root, ["pending", "show", row.id, "--json"])).results[0].candidate,
@@ -158,7 +158,7 @@ if (fixture) {
     const cwd = join(root, fixture);
     mkdirSync(cwd);
     cli(cwd, ["init", "--untracked"]);
-    const pending = join(cwd, ".engram/pending");
+    const pending = join(cwd, ".foretext/pending");
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), cwd, fixture], {
       cwd,
       encoding: "utf8",
@@ -218,7 +218,7 @@ if (fixture) {
       assert.deepEqual(rows, []);
       assert.equal(existsSync(pending), false);
     }
-    assert.deepEqual(readdirSync(join(cwd, ".engram/engrams")), []);
+    assert.deepEqual(readdirSync(join(cwd, ".foretext/engrams")), []);
   }
   console.log(
     "OpenCode command fixtures: 5 sessions, 3 TP, 0 FP, 0 FN, 0 duplicates, 0 unsupported assertions",

@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -53,6 +54,19 @@ function commit() {
 }
 
 describe("project memory diff", () => {
+  it("finds the store at each endpoint when its directory was renamed", async () => {
+    put("0001-original.md", "0001");
+    const from = commit();
+    renameSync(join(repo, ".engram"), join(repo, ".foretext"));
+    const to = commit();
+
+    for (const revision of [undefined, `${from}..${to}`]) {
+      const report = await compareProjectMemory(repo, revision, 100);
+      expect(report.complete).toBe(true);
+      expect(report.totals).toMatchObject({ added: 0, removed: 0, renamed: revision ? 1 : 0 });
+    }
+  });
+
   it("compares parsed fields and stored lifecycle by ID across a rename", async () => {
     put("0001-original.md", "0001", { custom: { a: 1, b: 2 } });
     const from = commit();

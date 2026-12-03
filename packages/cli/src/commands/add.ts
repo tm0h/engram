@@ -3,7 +3,7 @@ import { Effect, Option } from "effect";
 import chalk from "chalk";
 import { EngramStore } from "@engram/core";
 import { ConfigRepo } from "@engram/core";
-import { resolveScope } from "@engram/core";
+import { projectStoreName, resolveScope } from "@engram/core";
 import { ENGRAM_TYPES } from "@engram/core";
 import type { EngramType } from "@engram/core";
 import { InvalidTypeError, ValidationError } from "@engram/core";
@@ -177,7 +177,9 @@ export const addCommand = (opts: AddOptions) =>
       const tracked = (yield* cfg.loadProject(projectRoot.value)).tracked;
       if (tracked) {
         yield* out(
-          chalk.gray(`  commit it: git add .engram && git commit -m "engram: ${mem.title}"`),
+          chalk.gray(
+            `  commit it: git add ${projectStoreName(projectRoot.value)} && git commit -m "engram: ${mem.title}"`,
+          ),
         );
       }
     }

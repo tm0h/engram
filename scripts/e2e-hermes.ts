@@ -86,15 +86,15 @@ engram(
   "--",
   "Personal retry detail.",
 );
-const canonical = join(checkout, ".engram", "engrams");
+const canonical = join(checkout, ".foretext", "engrams");
 const entries = readdirSync(canonical);
 assert.equal(entries.length, 1);
 const memory = join(canonical, entries[0]);
 const recorded = read(memory);
 const id = /^id:\s*(\S+)/m.exec(recorded)?.[1];
 assert.ok(id);
-run("git", ["add", ".engram"]);
-assert.match(run("git", ["ls-files", ".engram/engrams"]).stdout, /idempotent-retry-policy\.md/);
+run("git", ["add", ".foretext"]);
+assert.match(run("git", ["ls-files", ".foretext/engrams"]).stdout, /idempotent-retry-policy\.md/);
 const results = engram("search", "--scope", "project", "--limit", "5", "--", "retry");
 assert.match(results, /Idempotent retry policy/);
 assert.doesNotMatch(results, /Personal retry note/);
@@ -104,7 +104,7 @@ assert.equal(read(skill), installed);
 const candidate = JSON.parse(
   run(process.execPath, [pendingFixture, "write", "project", "Hermes fixture"]).stdout,
 );
-const queued = join(checkout, ".engram", "pending", candidate.id + ".json");
+const queued = join(checkout, ".foretext", "pending", candidate.id + ".json");
 const pending = read(queued);
 assert.match(engram("pending", "list", "--scope", "project"), /Hermes fixture/);
 assert.match(engram("pending", "show", "--scope", "project", candidate.id), /Hermes fixture/);

@@ -46,8 +46,8 @@ manual flow when automatic context is unavailable or they need more detail.
   engram section in the project's `AGENTS.md`; foreign content is
   preserved and `--uninstall` removes only the managed block.
 - **Any other harness or bot**: if it can't run a CLI, it can still **read
-  files**. Point it at `.engram/engrams/*.md` (or `.engram/README.md`),
-  which is self-describing.
+  files**. Use `foretext where` to locate the project store. Point the agent at
+  its `engrams/*.md` files or its `README.md`.
 
 Use `foretext install <target> --dry-run` to preview a managed install,
 `--status` to inspect it, and `--uninstall` to remove its managed content.

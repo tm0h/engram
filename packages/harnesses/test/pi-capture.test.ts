@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { projectConfigPath, projectEngramsDir } from "@engram/core";
+import { projectConfigPath, projectDir, projectEngramsDir } from "@engram/core";
 import engramExtension from "../src/pi/index.js";
 
 const roots: string[] = [];
@@ -27,7 +27,7 @@ function fixture(mode = "tui") {
     projectConfigPath(cwd),
     JSON.stringify({ version: 1, tracked: true, defaultType: "note" }),
   );
-  const queue = join(cwd, ".engram/pending");
+  const queue = join(projectDir(cwd), "pending");
   const notices: string[] = [];
   const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
   engramExtension({
@@ -122,7 +122,7 @@ describe("Pi review-only capture", () => {
 
     const broken = fixture();
     rmSync(projectConfigPath(broken.cwd), { force: true });
-    rmSync(join(broken.cwd, ".engram"), { recursive: true });
+    rmSync(projectDir(broken.cwd), { recursive: true });
     await broken.input("Remember that Violet uses signed fixture bundles.");
     await broken.emit("session_shutdown", { reason: "quit" });
     expect(broken.files()).toEqual([]);

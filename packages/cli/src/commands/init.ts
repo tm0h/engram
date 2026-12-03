@@ -1,11 +1,11 @@
-/** `engram init` — set up .engram/ in a project and choose tracking. */
+/** `engram init` — set up project memory in a project and choose tracking. */
 import { Effect } from "effect";
 import chalk from "chalk";
 import { FileSystem } from "effect/FileSystem";
 import { Path } from "effect/Path";
 import { ConfigRepo } from "@engram/core";
 import { findProjectRoot, findGitRoot } from "@engram/core";
-import { projectEngramsDir, projectReadmePath } from "@engram/core";
+import { projectDir, projectEngramsDir, projectReadmePath, projectStoreName } from "@engram/core";
 import { projectReadmeContent, injectSnippet } from "@engram/core";
 import { isInteractive, promptConfirm, promptText } from "../interactive.js";
 import { ensureGitignoreLine, removeGitignoreLine } from "@engram/core";
@@ -24,7 +24,7 @@ export const initCommand = (opts: InitOptions) =>
 
     const existing = yield* findProjectRoot(fs, path, process.cwd());
     if (existing !== null) {
-      yield* out(`Already initialized: ${existing}/.engram`);
+      yield* out(`Already initialized: ${projectDir(existing)}`);
       return;
     }
 
@@ -47,10 +47,12 @@ export const initCommand = (opts: InitOptions) =>
       }
     }
 
+    const storeName = projectStoreName(root);
+
     // Structure
     yield* fs.makeDirectory(projectEngramsDir(root), { recursive: true });
     yield* cfg.saveProject(root, { version: 1, tracked, defaultType: "note" });
-    yield* fs.writeFileString(projectReadmePath(root), projectReadmeContent(tracked));
+    yield* fs.writeFileString(projectReadmePath(root), projectReadmeContent(tracked, storeName));
 
     // Global author (if missing)
     const global = yield* cfg.loadGlobal();
@@ -65,17 +67,17 @@ export const initCommand = (opts: InitOptions) =>
     // .gitignore handling
     if (gitRoot !== null) {
       if (tracked) {
-        yield* removeGitignoreLine(fs, gitRoot, ".engram/");
-        yield* removeGitignoreLine(fs, gitRoot, ".engram/engrams/");
+        yield* removeGitignoreLine(fs, gitRoot, `${storeName}/`);
+        yield* removeGitignoreLine(fs, gitRoot, `${storeName}/engrams/`);
       } else {
-        yield* ensureGitignoreLine(fs, gitRoot, ".engram/");
+        yield* ensureGitignoreLine(fs, gitRoot, `${storeName}/`);
       }
     }
 
     // Summary
     yield* out("");
     yield* out(chalk.green("✓ Project engram initialized."));
-    yield* out(`  ${chalk.gray("location:")} ${root}/.engram`);
+    yield* out(`  ${chalk.gray("location:")} ${projectDir(root)}`);
     yield* out(
       `  ${chalk.gray("tracking:")} ${
         tracked
@@ -90,7 +92,9 @@ export const initCommand = (opts: InitOptions) =>
       `     ${chalk.cyan('engram add --title "Replaced X with Y" --type decision "because..."')}`,
     );
     yield* out(`  ${chalk.gray("2.")} See what's stored:    ${chalk.cyan("engram list")}`);
-    yield* out(`  ${chalk.gray("3.")} Commit ${chalk.cyan(".engram/")} so teammates inherit it.`);
+    yield* out(
+      `  ${chalk.gray("3.")} Commit ${chalk.cyan(`${storeName}/`)} so teammates inherit it.`,
+    );
     if (!tracked) {
       yield* out(
         `     ${chalk.yellow("(engram is gitignored — toggle with `engram config set tracked on` later)")}`,

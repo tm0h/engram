@@ -102,7 +102,7 @@ if (mode === "lock-owner") {
       : hostname();
   const namespace = createHash("sha256").update(identity).digest("hex");
   writeFileSync(
-    join(root, ".engram/capture/.holder", `${process.pid}-${namespace}-${randomUUID()}`),
+    join(root, ".foretext/capture/.holder", `${process.pid}-${namespace}-${randomUUID()}`),
     "",
     { mode: 0o600, flag: "wx" },
   );
@@ -169,9 +169,9 @@ if (mode === "lock-owner") {
         else resolve(stdout);
       });
     });
-  const statePath = join(root, ".engram/capture/state.json");
-  const configPath = join(root, ".engram/config.json");
-  const canonical = join(root, ".engram/engrams");
+  const statePath = join(root, ".foretext/capture/state.json");
+  const configPath = join(root, ".foretext/config.json");
+  const canonical = join(root, ".foretext/engrams");
   const status = () => JSON.parse(run(["capture", "status"]));
   const pending = (cwd = root) =>
     JSON.parse(run(["pending", "list", "--json"], 0, undefined, cwd)).results;
@@ -220,7 +220,7 @@ if (mode === "lock-owner") {
     /Engram staged 1 candidate/,
   );
   assert.equal(pending(other).length, 1);
-  assert.deepEqual(readdirSync(join(other, ".engram/engrams")), []);
+  assert.deepEqual(readdirSync(join(other, ".foretext/engrams")), []);
 
   const statement = "the cobalt renderer partitions stripes by luminance.";
   const retries = await Promise.all([collect("pi", statement), collect("opencode", statement)]);
@@ -298,7 +298,7 @@ if (mode === "lock-owner") {
   assert.equal(JSON.parse(disable.stdout).status, "review-only");
   assert.equal(status().status, "eligible");
   assert.ok(status().audit.some((row: { result: string }) => row.result === "reconciled"));
-  assert.deepEqual(readdirSync(join(root, ".engram/capture/.holder")), []);
+  assert.deepEqual(readdirSync(join(root, ".foretext/capture/.holder")), []);
   console.log("A killed lock holder is reclaimed and its interrupted write is reconciled.");
   assert.equal(readdirSync(canonical).length, 2);
   assert.equal(pending().length, 60);

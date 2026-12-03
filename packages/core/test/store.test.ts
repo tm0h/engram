@@ -527,12 +527,12 @@ describe("EngramStore / personal scope", () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  it.live("persists to ~/.engram (overridden HOME)", () =>
+  it.live("persists to ~/.foretext (overridden HOME)", () =>
     Effect.gen(function* () {
       const store = yield* EngramStore;
       const m = yield* store.add("personal", input(), NOSCAN);
       expect(m.id).toMatch(ULID);
-      expect(m.path).toContain(".engram");
+      expect(m.path).toContain(".foretext");
       const all = yield* store.list("personal");
       expect(all).toHaveLength(1);
     }).pipe(Effect.provide(StoreLive)),

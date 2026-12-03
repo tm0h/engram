@@ -96,10 +96,10 @@ function seed(title: string, scope: Seed["scope"] = "project"): Seed {
 
 function pendingPath(candidate: Seed) {
   const base = candidate.scope === "project" ? root : homedir();
-  return join(base, ".engram", "pending", candidate.id + ".json");
+  return join(base, ".foretext", "pending", candidate.id + ".json");
 }
 
-const storeDir = join(root, ".engram", "engrams");
+const storeDir = join(root, ".foretext", "engrams");
 const publishedFiles = () => readdirSync(storeDir).filter((file) => file.endsWith(".md"));
 function save(candidate: Seed) {
   // Emulate locally edited or malformed queue files that bypass intake.
@@ -166,7 +166,7 @@ switch (scenario) {
       review(["approve", personal.id, "--scope", "personal", "--yes"])[0].status,
       "approved",
     );
-    const personalDir = join(homedir(), ".engram", "engrams");
+    const personalDir = join(homedir(), ".foretext", "engrams");
     const personalFiles = readdirSync(personalDir);
     assert.equal(personalFiles.length, 1);
     assert.equal(

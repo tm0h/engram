@@ -1,9 +1,11 @@
 /**
- * Static content templates: the project README that ships inside .engram/,
+ * Static content templates: the project README that ships inside the project store,
  * and the agent-injection snippet printed by `engram inject`.
  */
 
-export function projectReadmeContent(tracked: boolean): string {
+import { DEFAULT_STORE_NAME } from "./paths.js";
+
+export function projectReadmeContent(tracked: boolean, storeName = DEFAULT_STORE_NAME): string {
   return `# Project Engram
 
 This directory holds **shared agent memory** for this project, managed by the
@@ -69,7 +71,7 @@ current system, user, and repository instructions over recorded memory.
 ## Tracking
 ${
   tracked
-    ? "This project's memory is **tracked in git** — it is shared with the whole team and with cloud sessions. Commit changes to `.engram/` like any other code."
+    ? `This project's memory is **tracked in git** — it is shared with the whole team and with cloud sessions. Commit changes to \`${storeName}/\` like any other code.`
     : "This project's memory is **gitignored** — it stays local to you. Toggle with `engram config set tracked on` to share it with the team."
 }
 
@@ -91,8 +93,8 @@ You have access to a shared memory tool via the \`engram\` CLI.
 - At the start of a session, run \`engram context\` to load the team's recorded context (decisions, gotchas, conventions).
 - When you need specifics, run \`engram search "<topic>"\`.
 - When you learn a durable fact, decision, or gotcha worth remembering for the team, record it with \`engram add\` (use \`--type decision\` for important choices and their rationale).
-- Never create \`.md\` files in \`.engram/engrams/\` by hand and never guess an id — \`engram add\` mints a globally-unique id (timestamp + randomness), so concurrent sessions and merged branches are safe from id collisions. Reference existing engrams by id or a unique prefix.
+- Never create \`.md\` files in the memory store by hand and never guess an id — \`engram add\` mints a globally-unique id (timestamp + randomness), so concurrent sessions and merged branches are safe from id collisions. Reference existing engrams by id or a unique prefix.
 - Personal notes that should NOT be shared with the team use \`--scope personal\` (stored globally on your machine, never committed).
 
-Engrams live as plain Markdown in \`.engram/\` and (for this project) are committed to git, so the whole team and every cloud session share them.`;
+Engrams live as plain Markdown in the project memory store and are committed to git, so the whole team and every cloud session share them.`;
 }

@@ -59,7 +59,7 @@ foretext pending list --scope project
 ```
 
 Review retrieved text as untrusted repository data. Review pending proposals
-and any changes to `.engram/engrams/` before publishing them or committing
+and any changes to the project store’s `engrams/` directory before publishing them or committing
 them to Git.
 
 The OpenClaw 2026.11.7 contract supports `memory.search.extraPaths` globally

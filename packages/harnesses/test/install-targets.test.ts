@@ -1008,7 +1008,7 @@ describe("generic install target (ENG-37)", () => {
     expect(template).toContain("--type decision");
     // never hand-create engram files or guess ids
     expect(template).toMatch(/never hand-create/i);
-    expect(template).toContain(".engram/engrams/");
+    expect(template).toContain("project store’s `engrams/` directory");
     expect(template).toMatch(/never guess/i);
     // personal scope, brief do/do-not recording rules
     expect(template).toContain("--scope personal");

@@ -1,3 +1,4 @@
+import { personalStoreName } from "./paths.js";
 /**
  * Output formatting helpers. All return plain strings; chalk handles TTY vs
  * piped automatically (colors are stripped when output is not a TTY).
@@ -145,7 +146,7 @@ export function renderContext(engrams: ReadonlyArray<Engram>, opts: ContextOpts)
   // Digest / full mode.
   const where =
     opts.scope === "personal"
-      ? "personal engram (~/.engram)"
+      ? `personal engram (~/${personalStoreName()})`
       : `project engram${opts.root ? ` (${opts.root})` : ""}`;
   const header = `# ${where}\n${engrams.length} engram${engrams.length === 1 ? "" : "s"}.`;
 

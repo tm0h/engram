@@ -77,8 +77,8 @@ if (fixture) {
     const cwd = join(root, name);
     mkdirSync(cwd);
     cli(cwd, ["init", "--untracked"]);
-    const canonical = join(cwd, ".engram/engrams");
-    const queue = join(cwd, ".engram/pending");
+    const canonical = join(cwd, ".foretext/engrams");
+    const queue = join(cwd, ".foretext/pending");
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), cwd, name], {
       cwd,
       encoding: "utf8",

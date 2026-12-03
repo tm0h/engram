@@ -4,7 +4,12 @@ import { lstat, open, readdir, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { promisify } from "node:util";
-import { ValidationError } from "@engram/core";
+import {
+  DEFAULT_STORE_NAME,
+  LEGACY_STORE_NAME,
+  projectStoreName,
+  ValidationError,
+} from "@engram/core";
 import { Effect, Result } from "effect";
 
 const exec = promisify(execFile);
@@ -123,20 +128,24 @@ function projectPrefix(root: string, cwd: string) {
   return Effect.gen(function* () {
     const homeResult = yield* Effect.result(attempt(() => realpath(homedir())));
     const home = Result.isSuccess(homeResult) ? homeResult.success : homedir();
-    const personal = join(home, ".engram");
-    if (cwd === personal || cwd.startsWith(personal + sep)) {
-      return yield* Effect.fail(
-        new ValidationError({
-          message: "Select a Git project directory outside the personal memory store.",
-        }),
-      );
+    for (const name of [DEFAULT_STORE_NAME, LEGACY_STORE_NAME]) {
+      const personal = join(home, name);
+      if (cwd === personal || cwd.startsWith(personal + sep)) {
+        return yield* Effect.fail(
+          new ValidationError({
+            message: "Select a Git project directory outside the personal memory store.",
+          }),
+        );
+      }
     }
     for (let dir = cwd; dir !== root; dir = dirname(dir)) {
       if (dir === home) continue;
-      const memory = join(dir, ".engram");
-      const info = yield* statIfPresent(memory);
-      if (info && (!info.isDirectory() || (yield* statIfPresent(join(memory, "config.json"))))) {
-        return relative(root, dir).split(sep);
+      for (const name of [LEGACY_STORE_NAME, DEFAULT_STORE_NAME]) {
+        const memory = join(dir, name);
+        const info = yield* statIfPresent(memory);
+        if (info && (!info.isDirectory() || (yield* statIfPresent(join(memory, "config.json"))))) {
+          return relative(root, dir).split(sep);
+        }
       }
     }
     if (root === home)
@@ -169,7 +178,8 @@ export function memorySnapshots(cwd: string, revision?: string) {
       );
     const root = found.success;
     const prefix = yield* projectPrefix(root, start);
-    const segments = [...prefix, ".engram", "engrams"];
+    const storeName = projectStoreName(join(root, ...prefix));
+    const segments = [...prefix, storeName, "engrams"];
     const git = gitAt(root);
     const comparison = yield* resolveComparison(git, revision);
     const blobs = new GitBlobReader(root, git);
@@ -177,10 +187,10 @@ export function memorySnapshots(cwd: string, revision?: string) {
       close: blobs.close(),
       comparison,
       project: prefix.join("/") || ".",
-      from: gitSnapshot(git, blobs, comparison.from, segments),
+      from: gitSnapshot(git, blobs, comparison.from, prefix, storeName),
       to:
         comparison.to.kind === "commit"
-          ? gitSnapshot(git, blobs, comparison.to, segments)
+          ? gitSnapshot(git, blobs, comparison.to, prefix, storeName)
           : workingSnapshot(root, segments),
     };
   });
@@ -347,15 +357,15 @@ function gitSnapshot(
   git: Git,
   blobs: GitBlobReader,
   commit: Commit,
-  segments: string[],
+  prefix: string[],
+  storeName: string,
 ): SnapshotSource {
-  const directory = segments.join("/");
   return {
-    directory,
+    directory: [...prefix, storeName, "engrams"].join("/"),
     list: () =>
       Effect.gen(function* () {
         let tree = commit.sha;
-        for (const segment of segments) {
+        for (const segment of prefix) {
           const entries = yield* treeEntries(git, tree, segment);
           if (entries.length === 0) return [];
           const [entry] = entries;
@@ -368,6 +378,29 @@ function gitSnapshot(
           }
           tree = entry.sha;
         }
+        const [legacy] = yield* treeEntries(git, tree, LEGACY_STORE_NAME);
+        const [current] = yield* treeEntries(git, tree, DEFAULT_STORE_NAME);
+        const legacyConfig =
+          legacy?.mode === "040000" ? yield* treeEntries(git, legacy.sha, "config.json") : [];
+        const currentConfig =
+          current?.mode === "040000" ? yield* treeEntries(git, current.sha, "config.json") : [];
+        const store = legacyConfig.length
+          ? legacy
+          : currentConfig.length
+            ? current
+            : (legacy ?? current);
+        if (!store) return [];
+        const name = decodeName(store.name);
+        if (store.mode !== "040000" || name === null) {
+          return yield* Effect.fail(new Error("Expected a Git tree at the store path"));
+        }
+        const [engrams] = yield* treeEntries(git, store.sha, "engrams");
+        if (!engrams) return [];
+        if (engrams.mode !== "040000") {
+          return yield* Effect.fail(new Error("Expected a Git tree at the store path"));
+        }
+        tree = engrams.sha;
+        const directory = [...prefix, name, "engrams"].join("/");
         return (yield* treeEntries(git, tree))
           .filter(({ name }) => name.endsWith(".md"))
           .map(({ name, mode, sha }) => {

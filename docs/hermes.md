@@ -34,7 +34,7 @@ before using it.
 
 Open a local shell on the machine that holds the checkout, outside Hermes.
 Confirm the task checkout with `git rev-parse --show-toplevel` and run the
-commands from that root with an initialized `.engram/` directory. If the
+commands from that root with an initialized `.foretext/` or `.engram/` store. If the
 project has opted into Git-tracked memory and needs initialization, run
 `foretext init --tracked` there.
 

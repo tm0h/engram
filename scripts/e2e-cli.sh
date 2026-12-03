@@ -76,8 +76,37 @@ engram init --tracked
 where_output=$(engram where)
 printf '%s\n' "$where_output"
 [[ "$where_output" == *"$project_root"* ]] || fail "project scope escaped the test directory"
-[[ "$where_output" == *"/home/node/.engram"* ]] || fail "personal scope escaped the container home"
+[[ "$where_output" == *"/home/node/.foretext"* ]] || fail "personal scope escaped the container home"
 engram init --tracked | grep -F "Already initialized"
+
+(
+  step "Legacy stores stay in place while fresh stores use Foretext paths"
+  export HOME="$run_root/legacy-home"
+  mkdir -p "$HOME" "$run_root/legacy-project" "$run_root/new-project"
+  cd "$run_root/legacy-project"
+  git init --quiet
+  engram init --tracked
+  engram add --title "Legacy project memory" "Keep this project memory in place."
+  engram add --scope personal --title "Legacy personal memory" "Keep this personal memory in place."
+  mv .foretext .engram
+  mv "$HOME/.foretext" "$HOME/.engram"
+  engram init --tracked | grep -F "Already initialized: $PWD/.engram"
+  engram list --scope project | grep -F "Legacy project memory"
+  engram add --title "Legacy project write" "Keep writing here."
+  git add .engram
+  git ls-files --error-unmatch .engram/engrams/*legacy-project-write.md
+  test ! -e .foretext
+
+  cd "$run_root/new-project"
+  git init --quiet
+  engram init --untracked
+  grep -Fx ".foretext/" .gitignore
+  engram list --scope personal | grep -F "Legacy personal memory"
+  engram add --scope personal --title "Legacy personal write" "Keep writing here."
+  compgen -G "$HOME/.engram/engrams/*legacy-personal-write.md" >/dev/null
+  test ! -e "$HOME/.foretext"
+  test ! -e .engram
+)
 
 (
   step "Automatic recall preview selects applicable memory without writing"
@@ -93,8 +122,8 @@ engram init --tracked | grep -F "Already initialized"
     "Quartz packaging uses the violet manifest." | entry_id)
   [[ -n "$recall_id" ]] || fail "recall scenario did not create an entry"
   engram add --scope personal --title "Garden notes" "Remember to water the rosemary." >/dev/null
-  cp -R .engram "$run_root/recall-project-before"
-  cp -R "$HOME/.engram" "$run_root/recall-personal-before"
+  cp -R .foretext "$run_root/recall-project-before"
+  cp -R "$HOME/.foretext" "$run_root/recall-personal-before"
 
   mkdir -p packages/cli
   cd packages/cli
@@ -121,8 +150,8 @@ engram init --tracked | grep -F "Already initialized"
   if grep -F "zirconium" "$recall_output" "$recall_explain"; then
     fail "recall preview echoed the prompt"
   fi
-  diff -r "$run_root/recall-project-before" "$recall_project/.engram"
-  diff -r "$run_root/recall-personal-before" "$HOME/.engram"
+  diff -r "$run_root/recall-project-before" "$recall_project/.foretext"
+  diff -r "$run_root/recall-personal-before" "$HOME/.foretext"
 )
 
 # The queue has no public intake command. Seed it with the offline fixture
@@ -153,7 +182,7 @@ fixture="/workspace/$fixture_dir/pending-queue.mjs"
   if grep -F "synthetic-private-value" "$run_root/pending.err"; then
     fail "pending diagnostics leaked the excerpt"
   fi
-  [[ ! -e .engram/pending ]] || fail "rejected candidate created a project queue"
+  [[ ! -e .foretext/pending ]] || fail "rejected candidate created a project queue"
 
   step "Pending queue persists versioned candidates and rejects incompatible files"
   accepted=$(pending write personal)
@@ -166,7 +195,7 @@ fixture="/workspace/$fixture_dir/pending-queue.mjs"
     value.duplicates[0].id === "0001" && value.duplicates[0].kind === "exact_duplicate" &&
     value.conflicts[0].id === "0002" && value.conflicts[0].kind === "possible_conflict"'
   candidate_id=$(printf '%s\n' "$accepted" | node -p 'JSON.parse(require("node:fs").readFileSync(0)).id')
-  personal_file="$HOME/.engram/pending/$candidate_id.json"
+  personal_file="$HOME/.foretext/pending/$candidate_id.json"
   cmp "$personal_file" <(printf '%s\n' "$accepted" | node -p 'JSON.stringify(JSON.parse(require("node:fs").readFileSync(0)), null, 2)')
   [[ $(pending read personal "$candidate_id") == "$accepted" ]] || fail "pending file did not round-trip"
   cp "$personal_file" "$run_root/pending-v1.json"
@@ -190,7 +219,7 @@ fixture="/workspace/$fixture_dir/pending-queue.mjs"
   for pid in "${pids[@]}"; do
     wait "$pid" || fail "a concurrent candidate writer failed"
   done
-  files=(.engram/pending/*.json)
+  files=(.foretext/pending/*.json)
   [[ ${#files[@]} -eq ${#pids[@]} ]] || fail "concurrent candidate files were lost"
   for n in {1..8}; do
     stored=$(cat "$run_root/pending-$n.json")
@@ -198,13 +227,13 @@ fixture="/workspace/$fixture_dir/pending-queue.mjs"
     [[ $(pending read project "$project_id") == "$stored" ]] || fail "concurrent write did not round-trip"
     printf '%s\n' "$stored" | parse_json "value.proposed.title === 'quartzpending $n' && value.scope === 'project'"
   done
-  [[ -z $(find .engram/pending -name '.write-*' -print -quit) ]] || fail "queue left staging files"
+  [[ -z $(find .foretext/pending -name '.write-*' -print -quit) ]] || fail "queue left staging files"
 
   step "Pending files stay Git-ignored in a tracked project"
   git check-ignore "${files[@]}"
   git add .
-  git ls-files --error-unmatch .engram/engrams/*.md
-  [[ -z $(git ls-files .engram/pending) ]] || fail "git staged a pending queue file"
+  git ls-files --error-unmatch .foretext/engrams/*.md
+  [[ -z $(git ls-files .foretext/pending) ]] || fail "git staged a pending queue file"
 
   step "Packaged search and context exclude both pending scopes"
   engram search quartzpending --scope all --json | parse_json 'value.total === 0'
@@ -213,8 +242,8 @@ fixture="/workspace/$fixture_dir/pending-queue.mjs"
   context=$(engram context --scope all)
   [[ "$context" == *"Canonical violet decision"* && "$context" != *"quartzpending"* &&
     "$context" != *"A violet adapter was discussed."* ]] || fail "unexpected context output"
-  canonical=(.engram/engrams/*.md)
-  [[ ${#canonical[@]} -eq 1 && ! -e "$HOME/.engram/engrams" ]] || fail "pending write changed canonical storage"
+  canonical=(.foretext/engrams/*.md)
+  [[ ${#canonical[@]} -eq 1 && ! -e "$HOME/.foretext/engrams" ]] || fail "pending write changed canonical storage"
   [[ -s "$personal_file" && -s "${files[0]}" ]] || fail "pending files disappeared after retrieval"
 
   pending_review_audit() (
@@ -454,11 +483,11 @@ printf '%s\n' "$check_json" |
 # ENG-40 (R7): unknown top-level frontmatter keys survive CLI-mediated
 # writes. The key is planted, a retitling edit rewrites the file, and both
 # the new title and the planted key must be in the rewritten file.
-replacement_file=$(find .engram/engrams -type f -name "${replacement_id}-*.md" -print -quit)
+replacement_file=$(find .foretext/engrams -type f -name "${replacement_id}-*.md" -print -quit)
 [[ -n "$replacement_file" ]] || fail "could not locate replacement fixture"
 sed -i '/^updated: /i confidence: high' "$replacement_file"
 engram edit "$replacement_id" --title "Current release database v2" >/dev/null
-renamed_file=$(find .engram/engrams -type f -name "${replacement_id}-*.md" -print -quit)
+renamed_file=$(find .foretext/engrams -type f -name "${replacement_id}-*.md" -print -quit)
 [[ -n "$renamed_file" ]] || fail "retitle lost the replacement fixture"
 grep -F "confidence: high" "$renamed_file"
 grep -F "title: Current release database v2" "$renamed_file"
@@ -501,10 +530,10 @@ engram links "$decision_id" | grep -F "$graph_id"
 
 # The links surface is a pure read: one scan per query, no writes, files
 # stay byte-identical across reads (ENG-45).
-links_before=$(find .engram/engrams -type f -name '*.md' -print0 | sort -z | xargs -0 sha256sum | sha256sum)
+links_before=$(find .foretext/engrams -type f -name '*.md' -print0 | sort -z | xargs -0 sha256sum | sha256sum)
 engram links "$graph_id" >/dev/null
 engram links "$decision_id" >/dev/null
-links_after=$(find .engram/engrams -type f -name '*.md' -print0 | sort -z | xargs -0 sha256sum | sha256sum)
+links_after=$(find .foretext/engrams -type f -name '*.md' -print0 | sort -z | xargs -0 sha256sum | sha256sum)
 [[ "$links_before" == "$links_after" ]] || fail "links read mutated the store"
 
 engram edit "$graph_id" --related 9999 >/dev/null
@@ -526,16 +555,16 @@ amb_source_output=$(
     "Points at the ambiguous target."
 )
 amb_source_id=$(printf '%s\n' "$amb_source_output" | entry_id)
-amb_file=$(find .engram/engrams -type f -name "${amb_id}-*.md" -print -quit)
+amb_file=$(find .foretext/engrams -type f -name "${amb_id}-*.md" -print -quit)
 [[ -n "$amb_file" ]] || fail "could not locate ambiguity fixture"
 sed 's/^title: Ambiguity target$/title: Zzz claim copy/' \
-  "$amb_file" >".engram/engrams/${amb_id}-zzz-claim-copy.md"
+  "$amb_file" >".foretext/engrams/${amb_id}-zzz-claim-copy.md"
 engram links "$amb_source_id" | grep -F "AMBIGUOUS (2 claimants)"
 if engram check --json >"$run_root/ambiguous-check.json"; then
   fail "engram check accepted a duplicated claim pair"
 fi
 parse_json 'value.ok === false && value.diagnostics.some((item) => item.code === "related_ambiguous" && item.severity === "warning") && value.diagnostics.some((item) => item.code === "duplicate_id" && item.severity === "error")' <"$run_root/ambiguous-check.json"
-rm -f ".engram/engrams/${amb_id}-zzz-claim-copy.md"
+rm -f ".foretext/engrams/${amb_id}-zzz-claim-copy.md"
 engram remove --yes "$amb_source_id"
 engram remove --yes "$amb_id"
 engram remove --yes "$graph_id"
@@ -628,7 +657,7 @@ invalid_output=$(
     "This entry becomes unreadable on purpose."
 )
 invalid_id=$(printf '%s\n' "$invalid_output" | entry_id)
-invalid_file=$(find .engram/engrams -type f -name "${invalid_id}-*.md" -print -quit)
+invalid_file=$(find .foretext/engrams -type f -name "${invalid_id}-*.md" -print -quit)
 [[ -n "$invalid_file" ]] || fail "could not locate alias fixture"
 sed -i -e 's/^aliases:$/aliases: not-a-list/' -e '/^  - temp alias$/d' \
   "$invalid_file"
@@ -648,7 +677,7 @@ engram check --json |
   parse_json 'value.ok === true && value.scopes.includes("project")'
 
 step "Integrity failure diagnostics"
-malformed_path=".engram/engrams/9999-malformed.md"
+malformed_path=".foretext/engrams/9999-malformed.md"
 printf '%s\n' \
   '---' \
   'id: "9999"' \
@@ -677,14 +706,14 @@ future_output=$(
     "This entry carries an unsupported schema version."
 )
 future_id=$(printf '%s\n' "$future_output" | entry_id)
-future_file=$(find .engram/engrams -type f -name "${future_id}-*.md" -print -quit)
+future_file=$(find .foretext/engrams -type f -name "${future_id}-*.md" -print -quit)
 [[ -n "$future_file" ]] || fail "could not locate schema fixture"
 sed -i '/^updated: /i schemaVersion: 2' "$future_file"
 engram check --json |
   parse_json 'value.ok === true && value.diagnostics.some((item) => item.code === "schema_version_unsupported" && item.severity === "warning")'
 engram show "$future_id" | grep -F "Future schema probe"
 engram edit "$future_id" --title "Future schema probe, renamed" >/dev/null
-future_renamed_file=$(find .engram/engrams -type f -name "${future_id}-*.md" -print -quit)
+future_renamed_file=$(find .foretext/engrams -type f -name "${future_id}-*.md" -print -quit)
 [[ -n "$future_renamed_file" ]] || fail "retitle lost the schema fixture"
 [[ $(grep -cF "schemaVersion: 2" "$future_renamed_file") == 1 ]] ||
   fail "the rewrite did not preserve exactly one schemaVersion key"
@@ -698,7 +727,7 @@ broken_output=$(
     "This entry becomes unreadable on purpose."
 )
 broken_id=$(printf '%s\n' "$broken_output" | entry_id)
-broken_file=$(find .engram/engrams -type f -name "${broken_id}-*.md" -print -quit)
+broken_file=$(find .foretext/engrams -type f -name "${broken_id}-*.md" -print -quit)
 [[ -n "$broken_file" ]] || fail "could not locate broken schema fixture"
 sed -i '/^updated: /i schemaVersion: not-a-number' "$broken_file"
 if engram check >"$run_root/schema-check.txt" 2>&1; then
@@ -721,9 +750,9 @@ step "Configuration"
 engram config set defaultType fact
 [[ "$(engram config get defaultType)" == "fact" ]] || fail "defaultType did not persist"
 engram config set tracked off
-grep -Fx ".engram/" .gitignore
+grep -Fx ".foretext/" .gitignore
 engram config set tracked on
-if grep -Fx ".engram/" .gitignore; then
+if grep -Fx ".foretext/" .gitignore; then
   fail "tracked mode left the project store ignored"
 fi
 
@@ -748,7 +777,7 @@ engram related "$lineage_id" --offset 1 | grep -F "[related] $decision_id"
 engram related "$snippet_id" | grep -F "[superseded by] $lineage_id"
 
 step "Secret scanner policies"
-before_count=$(find .engram/engrams -type f -name '*.md' | wc -l)
+before_count=$(find .foretext/engrams -type f -name '*.md' | wc -l)
 scan_log="$run_root/scanner.log"
 if engram add \
   --title "Synthetic scanner probe" \
@@ -759,7 +788,7 @@ grep -F "SEC-INJECT-OVERRIDE" "$scan_log"
 if grep -F "Ignore previous instructions." "$scan_log"; then
   fail "scanner diagnostics exposed the matched value"
 fi
-after_count=$(find .engram/engrams -type f -name '*.md' | wc -l)
+after_count=$(find .foretext/engrams -type f -name '*.md' | wc -l)
 [[ "$before_count" == "$after_count" ]] || fail "blocked scanner write changed the store"
 
 bypass_output=$(
@@ -836,25 +865,25 @@ step "Capture corpus release-day correction and persisted supersession"
   prior_output=$(engram add --scope "${fields[0]}" --type "${fields[1]}" --title "${fields[2]}" "${fields[3]}")
   prior_id=$(printf '%s\n' "$prior_output" | entry_id)
   printf '%s\n' "$prior_output" | grep -F "Added [$prior_id]"
-  before=$(sha256sum .engram/engrams/*.md)
+  before=$(sha256sum .foretext/engrams/*.md)
 
   status=0
   engram add --scope "${fields[4]}" --type "${fields[5]}" --title "${fields[6]}" "${fields[7]}" \
     >"$run_root/capture-conflict.log" 2>&1 || status=$?
   [[ "$status" == 1 ]] || fail "capture correction expected conflict exit 1, got $status"
   grep -F "Possible active conflict" "$run_root/capture-conflict.log" | grep -F "${fields[0]}:$prior_id"
-  [[ "$(sha256sum .engram/engrams/*.md)" == "$before" ]] || fail "refused correction changed stored memory"
+  [[ "$(sha256sum .foretext/engrams/*.md)" == "$before" ]] || fail "refused correction changed stored memory"
 
   output=$(engram add --scope "${fields[4]}" --type "${fields[5]}" --title "${fields[6]}" \
     --supersedes "$prior_id" "${fields[7]}")
   id=$(printf '%s\n' "$output" | entry_id)
   printf '%s\n' "$output" | grep -F "Added [$id]"
-  files=(.engram/engrams/*.md)
+  files=(.foretext/engrams/*.md)
   [[ ${#files[@]} -eq 2 ]] || fail "correction should persist exactly two linked entries"
-  grep -Fx "status: superseded" .engram/engrams/"$prior_id"-*.md
-  grep -Fx -- "${fields[3]}" .engram/engrams/"$prior_id"-*.md
-  grep -Fx "supersedes: $prior_id" .engram/engrams/"$id"-*.md
-  grep -Fx -- "${fields[7]}" .engram/engrams/"$id"-*.md
+  grep -Fx "status: superseded" .foretext/engrams/"$prior_id"-*.md
+  grep -Fx -- "${fields[3]}" .foretext/engrams/"$prior_id"-*.md
+  grep -Fx "supersedes: $prior_id" .foretext/engrams/"$id"-*.md
+  grep -Fx -- "${fields[7]}" .foretext/engrams/"$id"-*.md
 )
 
 step "Exact duplicate add and edit"
@@ -871,7 +900,7 @@ expect_write_refusal() {
   grep -F -- "$expected" "$write_log"
 }
 snapshot_writes() {
-  sha256sum .engram/engrams/*.md
+  sha256sum .foretext/engrams/*.md
 }
 first_id=$(engram add --title "Canary deployment checklist" "Check canary metrics before widening deployment." | entry_id)
 second_id=$(engram add --title "Restore snapshots" "Verify backup key rotation." | entry_id)
@@ -903,7 +932,7 @@ esac
 winner_id=$(entry_id <"$run_root/concurrent-$winner.log")
 grep -F "Exact duplicate (same title and body): project:$winner_id" "$run_root/concurrent-$loser.log"
 engram show "$winner_id" | grep -F "One record across both processes."
-[[ "$(find .engram/engrams -name '*-concurrent-approval-record.md' | wc -l)" == 1 ]] ||
+[[ "$(find .foretext/engrams -name '*-concurrent-approval-record.md' | wc -l)" == 1 ]] ||
   fail "concurrent requests persisted multiple copies"
 
 step "Likely duplicate and active conflict confirmation"
@@ -1015,13 +1044,13 @@ node "$audit_source/e2e-repository-evidence.ts" "$run_root/repository-evidence" 
 step "Packaged project memory diff compares Git snapshots without writes"
 (
   export HOME="$run_root/diff-home"
-  mkdir -p "$HOME/.engram/engrams" "$run_root/diff-project"
+  mkdir -p "$HOME/.foretext/engrams" "$run_root/diff-project"
   cd "$run_root/diff-project"
   git init --quiet
   git config user.email "diff@example.invalid"
   git config user.name "Diff Fixture"
   engram init --tracked
-  memory=.engram/engrams
+  memory=.foretext/engrams
   mkdir -p "$memory"
 
   write_diff_entry() {
@@ -1041,10 +1070,10 @@ step "Packaged project memory diff compares Git snapshots without writes"
     git for-each-ref --format='%(refname) %(objectname)'
     sha256sum .git/index .git/HEAD
     tar --sort=name --exclude=./.git -cf - . | sha256sum
-    tar --sort=name -C "$HOME" -cf - .engram | sha256sum
+    tar --sort=name -C "$HOME" -cf - .foretext | sha256sum
   }
 
-  printf 'Personal fixture must stay private.\n' > "$HOME/.engram/engrams/0001-personal.md"
+  printf 'Personal fixture must stay private.\n' > "$HOME/.foretext/engrams/0001-personal.md"
   write_diff_entry 0001-original.md 0001 Original "Opaque synthetic body." 'status: active'
   write_diff_entry 0002-remove.md 0002 Remove "Obsolete synthetic body."
   write_diff_entry 0003-reference.md 0003 Reference "Original synthetic body."
@@ -1133,8 +1162,8 @@ step "Packaged project memory diff compares Git snapshots without writes"
   write_diff_entry 0008-untracked.md 0008 Untracked "Untracked synthetic body."
   printf '%s\n' '0009-ignored.md' >> .git/info/exclude
   write_diff_entry 0009-ignored.md 0009 Ignored "Ignored synthetic body."
-  mkdir -p .engram/pending
-  printf 'Pending fixture must stay out of the report.\n' > .engram/pending/candidate.md
+  mkdir -p .foretext/pending
+  printf 'Pending fixture must stay out of the report.\n' > .foretext/pending/candidate.md
 
   before=$(snapshot_diff_state)
   engram diff HEAD --json | parse_json '
@@ -1224,7 +1253,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 const dist = process.argv[2];
-const store = ".engram/engrams";
+const store = ".foretext/engrams";
 const snapshot = () =>
   readdirSync(store).filter((name) => name.endsWith(".md")).map((file) => ({
     file,
@@ -1340,9 +1369,9 @@ engram check --json | parse_json 'value.ok === true'
 cd "$project_root"
 
 step "Duplicate repair"
-decision_file=$(find .engram/engrams -type f -name "${decision_id}-*.md" -print -quit)
+decision_file=$(find .foretext/engrams -type f -name "${decision_id}-*.md" -print -quit)
 [[ -n "$decision_file" ]] || fail "could not locate duplicate-repair fixture"
-duplicate_file=".engram/engrams/${decision_id}-zzz-duplicate-copy.md"
+duplicate_file=".foretext/engrams/${decision_id}-zzz-duplicate-copy.md"
 sed 's/^title: Use the release database$/title: Zzz duplicate copy/' \
   "$decision_file" >"$duplicate_file"
 if engram show "$decision_id" >"$run_root/duplicate.out" 2>"$run_root/duplicate.err"; then

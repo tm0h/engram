@@ -3,8 +3,8 @@
  * Foretext — git-native agent memory.
  *
  * Engrams are plain Markdown files (YAML frontmatter + body). The `project`
- * scope lives in <repo>/.engram/ and can be committed so the whole team (and
- * cloud sessions) share it. The `personal` scope lives in ~/.engram/ and
+ * scope lives in <repo>/.foretext/ (or an existing .engram/) and can be committed so the whole team (and
+ * cloud sessions) share it. The `personal` scope lives in ~/.foretext/ (or an existing ~/.engram/) and
  * is never committed.
  *
  * Built with Effect; CLI dispatch via commander.
@@ -124,7 +124,7 @@ program
 
 program
   .command("init")
-  .description("Initialize .engram/ in this project and choose whether to track it in git.")
+  .description("Initialize memory in this project and choose whether to track it in git.")
   .option("--tracked", "Track team memory in git (shared).")
   .option("--untracked", "Gitignore memory (local only).")
   .action((opts: { tracked?: boolean; untracked?: boolean }) => {

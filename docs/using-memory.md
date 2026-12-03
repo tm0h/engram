@@ -42,15 +42,20 @@ using the [harness guides](integrations.md#harness-specific-setup):
 
 ## Scopes
 
-| Scope      | Location          | Committed?                                    | Use for                                    |
-| ---------- | ----------------- | --------------------------------------------- | ------------------------------------------ |
-| `project`  | `<repo>/.engram/` | **your choice** (tracked/untracked at `init`) | Team-shared decisions, facts, gotchas      |
-| `personal` | `~/.engram/`      | never                                         | Your own global notes, across all projects |
+| Scope      | Location            | Committed?                                    | Use for                                    |
+| ---------- | ------------------- | --------------------------------------------- | ------------------------------------------ |
+| `project`  | `<repo>/.foretext/` | **your choice** (tracked/untracked at `init`) | Team-shared decisions, facts, gotchas      |
+| `personal` | `~/.foretext/`      | never                                         | Your own global notes, across all projects |
+
+Foretext chooses the project and personal stores independently. Existing Engram
+stores stay in place. If both stores are initialized in the same project,
+Foretext uses `.engram/`. For personal memory, an existing `~/.engram/` takes
+precedence. Run `foretext where` to see the paths in use.
 
 **"Do I want to keep track of this?"** is a per-project decision made at `init`:
 
-- `foretext init --tracked` → you can commit `.engram/` to share memory with the team.
-- `foretext init --untracked` → `.engram/` is gitignored → stays local to you.
+- `foretext init --tracked` → you can commit the project memory store to share memory with the team.
+- `foretext init --untracked` → the project store is gitignored → stays local to you.
 - Toggle later with `foretext config set tracked on|off` (it keeps `.gitignore` in sync).
 
 Read commands commonly accept `--scope personal|project|all`. Writes accept one
@@ -105,7 +110,7 @@ can combine it with `--type` and `--tag`.
 
 Set `foretext config set contextPinned on` to make manual `foretext context` calls
 pinned-only by default. The setting is stored as `"contextPinned": "on"` in
-`~/.engram/config.json` and defaults to `off`. Use `foretext context --no-pinned`
+the personal store’s `config.json` and defaults to `off`. Use `foretext context --no-pinned`
 to include unpinned entries for a single call. This preference applies to
 manual CLI context. Automatic startup context and `foretext list` have their
 own defaults.

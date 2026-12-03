@@ -969,13 +969,13 @@ describe("shared ops / initOp", () => {
     process.env.HOME = origHome;
   });
 
-  it("creates .engram structure, config, README; seeds global author", async () => {
+  it("creates .foretext structure, config, README; seeds global author", async () => {
     const fresh = fs.mkdtempSync(path.join(os.tmpdir(), "engram-init-"));
     process.chdir(fresh);
     try {
       const res = await run(initOp({ tracked: true }));
       expect(res.isError).toBe(false);
-      expect(res.text).toContain(".engram");
+      expect(res.text).toContain(".foretext");
       expect(res.details).toMatchObject({ root: fresh, tracked: true });
       expect(fs.existsSync(projectEngramsDir(fresh))).toBe(true);
       expect(fs.existsSync(projectReadmePath(fresh))).toBe(true);
@@ -1001,7 +1001,7 @@ describe("shared ops / initOp", () => {
       expect(res.isError).toBe(false);
       expect(res.details).toMatchObject({ tracked: false });
       const gi = fs.readFileSync(path.join(fresh, ".gitignore"), "utf8");
-      expect(gi).toContain(".engram/");
+      expect(gi).toContain(".foretext/");
     } finally {
       fs.rmSync(fresh, { recursive: true, force: true });
     }
@@ -1174,7 +1174,7 @@ describe("shared ops / editOp", () => {
       expect(defaultPersonal.details).toMatchObject({ scope: "personal" });
       const noProject = await run(editOp({ id: "0007", scope: "project", body: "h" }));
       expect(noProject.isError).toBe(true);
-      expect(noProject.details.error).toContain("No .engram/ project found");
+      expect(noProject.details.error).toContain("No project memory store found");
       expect(noProject.details.error).toContain("engram init");
     } finally {
       process.chdir(tmp);
@@ -1987,7 +1987,7 @@ describe("shared ops / linksOp", () => {
     try {
       const res = await run(linksOp({ id: "0001", scope: "project" }));
       expect(res.isError).toBe(true);
-      expect(res.text).toContain("No .engram/ project found");
+      expect(res.text).toContain("No project memory store found");
       expect(res.text).toContain("personal scope");
     } finally {
       fs.rmSync(empty, { recursive: true, force: true });

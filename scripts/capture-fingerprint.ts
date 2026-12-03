@@ -22,6 +22,7 @@ const sources = [
     "integrity",
     "location",
     "pack-source",
+    "paths",
     "pending-store",
     "repository-reference",
     "secrets",

@@ -37,9 +37,9 @@ const entry = (title: string, body: string) => ({
   title,
   body,
 });
-const queue = join(root, ".engram", "pending");
+const queue = join(root, ".foretext", "pending");
 const pending = (id: string) => JSON.parse(readFileSync(join(queue, id + ".json"), "utf8"));
-const canonical = join(root, ".engram", "engrams");
+const canonical = join(root, ".foretext", "engrams");
 const snapshot = (directory: string) =>
   readdirSync(directory, { withFileTypes: true, recursive: true })
     .filter((item) => !item.isDirectory())

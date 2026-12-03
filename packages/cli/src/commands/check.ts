@@ -73,7 +73,7 @@ export const checkCommand = (opts: CheckOptions) =>
     let discoveredRoot: string | undefined;
     const projectUncheckable = (): UncheckableScope => ({
       scope: "project",
-      message: `no .engram/ project found in "${process.cwd()}"`,
+      message: `no project memory store found in "${process.cwd()}"`,
       hint: "Run `engram init` here, or use `--scope personal` for global memory.",
     });
     if (opts.scope === "personal") {

@@ -38,7 +38,10 @@ import {
   formatWriteAdvisory,
   incompleteMemoryWarning,
   normalizeAliases,
+  personalStoreName,
+  projectDir,
   projectEngramsDir,
+  projectStoreName,
   projectReadmeContent,
   projectReadmePath,
   removeGitignoreLine,
@@ -227,7 +230,7 @@ const digestLines = (
   const where =
     sections.length === 1
       ? sections[0].scope === "personal"
-        ? "personal engram (~/.engram)"
+        ? `personal engram (~/${personalStoreName()})`
         : `project engram (${Option.getOrUndefined(root)})`
       : "project + personal engram";
   lines.push(`# Engram context - ${where}`);
@@ -241,7 +244,7 @@ const digestLines = (
       lines.push(
         section.scope === "project"
           ? `## Project (${Option.getOrUndefined(root)})`
-          : "## Personal (~/.engram)",
+          : `## Personal (~/${personalStoreName()})`,
       );
     }
     const head = inPage.filter((m) => m.type === "decision" || m.pinned);
@@ -1018,7 +1021,7 @@ export const addOp = (
         `Added [${m.id}] ${m.title}`,
         `  ${m.path}`,
         tracked
-          ? "  scope: project (git-tracked - commit .engram/ to share with the team)"
+          ? "  scope: project (git-tracked - commit the memory store to share with the team)"
           : `  scope: ${m.scope}`,
         ...scanLines(m.scan),
       ];
@@ -1155,7 +1158,7 @@ export const editOp = (
     }),
   );
 
-/** Non-interactive `engram init`. Creates .engram/, config, README, gitignore line. */
+/** Non-interactive `engram init`. Creates a project store, config, README, gitignore line. */
 export const initOp = (
   opts: InitOptions,
 ): Effect.Effect<OpResult, never, FileSystem | Path | ConfigRepo> =>
@@ -1167,15 +1170,19 @@ export const initOp = (
 
       const existing = yield* findProjectRoot(fs, path, process.cwd());
       if (existing !== null) {
-        return ok(`Already initialized: ${existing}/.engram`, { root: existing });
+        return ok(`Already initialized: ${projectDir(existing)}`, { root: existing });
       }
 
       const gitRoot = yield* findGitRoot(fs, path, process.cwd());
       const root = gitRoot ?? process.cwd();
 
+      const storeName = projectStoreName(root);
       yield* fs.makeDirectory(projectEngramsDir(root), { recursive: true });
       yield* cfg.saveProject(root, { version: 1, tracked: opts.tracked, defaultType: "note" });
-      yield* fs.writeFileString(projectReadmePath(root), projectReadmeContent(opts.tracked));
+      yield* fs.writeFileString(
+        projectReadmePath(root),
+        projectReadmeContent(opts.tracked, storeName),
+      );
 
       const global = yield* cfg.loadGlobal();
       if (global.author === undefined) {
@@ -1184,16 +1191,16 @@ export const initOp = (
 
       if (gitRoot !== null) {
         if (opts.tracked) {
-          yield* removeGitignoreLine(fs, gitRoot, ".engram/");
-          yield* removeGitignoreLine(fs, gitRoot, ".engram/engrams/");
+          yield* removeGitignoreLine(fs, gitRoot, `${storeName}/`);
+          yield* removeGitignoreLine(fs, gitRoot, `${storeName}/engrams/`);
         } else {
-          yield* ensureGitignoreLine(fs, gitRoot, ".engram/");
+          yield* ensureGitignoreLine(fs, gitRoot, `${storeName}/`);
         }
       }
 
       const lines = [
         "Project engram initialized.",
-        `  location: ${root}/.engram`,
+        `  location: ${projectDir(root)}`,
         opts.tracked
           ? "  tracking: git-tracked (shared with team)"
           : "  tracking: gitignored (local only)",
@@ -1260,7 +1267,7 @@ const assembleAutoPayload = (
     curated
       ? [
           ...(personalOnly ? [`(${PERSONAL_ONLY_NOTE})`] : []),
-          `# Engram bootstrap - ${sections.map((section) => (section.scope === "project" ? `project (${Option.getOrUndefined(root)})` : "personal (~/.engram)")).join(" + ")}`,
+          `# Engram bootstrap - ${sections.map((section) => (section.scope === "project" ? `project (${Option.getOrUndefined(root)})` : `personal (~/${personalStoreName()})`)).join(" + ")}`,
           `${page.items.length} curated of ${page.total} eligible engrams.`,
           ...page.items.map((m) => lineOf(m, sections.length > 1)),
         ]

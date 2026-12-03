@@ -10,7 +10,7 @@ export function parseRepositoryReference(ref: string) {
     !match ||
     /[:]/.test(match[2]) ||
     segments(match[2]).some((part) =>
-      ["", ".", "..", ".git", ".engram"].includes(part.toLowerCase()),
+      ["", ".", "..", ".git", ".foretext", ".engram"].includes(part.toLowerCase()),
     )
   )
     return undefined;
